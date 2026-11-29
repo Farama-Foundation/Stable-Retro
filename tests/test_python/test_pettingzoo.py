@@ -1,4 +1,5 @@
 import json
+import pickle
 from contextlib import closing
 from importlib import import_module
 from pathlib import Path
@@ -47,6 +48,36 @@ def test_parallel_api(make_env):
 
     with closing(make_env()) as env:
         parallel_api_test(env, num_cycles=5)
+
+
+@pytest.mark.parametrize("players", [2, 4])
+def test_pickle_roundtrip_preserves_multiplayer_configuration(make_env, players):
+    with closing(
+        make_env(
+            players=players,
+            controller_devices={0: 1025},
+            max_cycles=1,
+            obs_type=retro.Observations.RAM,
+            use_restricted_actions=retro.Actions.DISCRETE,
+        ),
+    ) as env:
+        env.reset()
+        payload = pickle.dumps(env)
+
+    with closing(pickle.loads(payload)) as restored:
+        observations, _ = restored.reset()
+        actions = {f"player_{i}": 0 for i in range(players)}
+        obs, rewards, terminated, truncated, _ = restored.step(actions)
+        assert rewards == {
+            f"player_{i}": reward
+            for i, reward in enumerate([1.0, -2.0, 0.0, 0.0][:players])
+        }
+        for agent in actions:
+            assert observations[agent].ndim == 1
+            assert restored.observation_space(agent).contains(obs[agent])
+        assert not any(terminated.values())
+        assert all(truncated.values())
+        assert not restored.agents
 
 
 @pytest.mark.parametrize("mode", list(retro.Actions))
@@ -105,6 +136,21 @@ def test_image_observations_use_each_players_crop(make_env, monkeypatch):
             assert all(env.observation_space(p).contains(obs[p]) for p in env.agents)
             np.testing.assert_array_equal(obs[p1], obs[p0][:, 8:])
         np.testing.assert_array_equal(env.render(), next_observations[p0])
+
+
+def test_human_render_returns_none(make_env, monkeypatch):
+    render_calls = []
+
+    def render(self):
+        render_calls.append(self.render_mode)
+        return True
+
+    monkeypatch.setattr(retro.RetroEnv, "render", render)
+    with closing(make_env(render_mode="human")) as env:
+        env.reset()
+        render_calls.clear()
+        assert env.render() is None
+        assert render_calls == ["human"]
 
 
 @pytest.mark.parametrize("game_over", [False, True])

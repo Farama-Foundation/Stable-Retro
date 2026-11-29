@@ -4,12 +4,13 @@ import math
 
 import numpy as np
 from gymnasium import spaces
+from gymnasium.utils.ezpickle import EzPickle
 from pettingzoo import ParallelEnv, register
 
 import stable_retro as retro
 
 
-class RetroParallelEnv(ParallelEnv):
+class RetroParallelEnv(ParallelEnv, EzPickle):
     """Expose each controller of a single RetroEnv as a PettingZoo agent."""
 
     metadata = {**retro.RetroEnv.metadata, "name": "stable-retro/Retro-v0"}
@@ -34,6 +35,15 @@ class RetroParallelEnv(ParallelEnv):
         if max_cycles is not None and (type(max_cycles) is not int or max_cycles < 1):
             raise ValueError("max_cycles must be a positive integer or None")
 
+        EzPickle.__init__(
+            self,
+            game,
+            players=players,
+            max_cycles=max_cycles,
+            obs_type=obs_type,
+            render_mode=render_mode,
+            **kwargs,
+        )
         self.possible_agents = [f"player_{i}" for i in range(players)]
         self.agents = []
         self.max_cycles = max_cycles
@@ -152,7 +162,10 @@ class RetroParallelEnv(ParallelEnv):
         )
 
     def render(self):
-        return self._env.render()
+        result = self._env.render()
+        if self.render_mode == "human":
+            return None
+        return result
 
     def close(self):
         self.agents = []
