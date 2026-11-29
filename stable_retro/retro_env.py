@@ -248,12 +248,8 @@ class RetroEnv(gym.Env, EzPickle):
             actions.append(ap)
         return actions
 
-    def step(self, a):
-        """Advance one emulator frame and return Gymnasium step outputs."""
-        if self.img is None and self.ram is None:
-            raise RuntimeError("Please call env.reset() before env.step()")
-
-        for p, ap in enumerate(self.action_to_array(a)):
+    def _step_emulator(self, buttons):
+        for p, ap in enumerate(buttons):
             if self.movie:
                 for i in range(self.num_buttons):
                     self.movie.set_key(i, ap[i], p)
@@ -262,6 +258,41 @@ class RetroEnv(gym.Env, EzPickle):
         if self.movie:
             self.movie.step()
         self.em.step()
+
+    def advance_frames(self, count=1, action=None):
+        """Emulate count frames with a held action and return the final observation.
+
+        Omit action to release all buttons. Scenario evaluation pauses during
+        the advance, and the last frame becomes the baseline for RAM deltas.
+        """
+        if self.img is None and self.ram is None:
+            raise RuntimeError("Please call env.reset() before env.advance_frames()")
+        if (
+            isinstance(count, bool)
+            or not isinstance(count, (int, np.integer))
+            or count < 1
+        ):
+            raise ValueError("count must be a positive integer")
+
+        if action is None:
+            buttons = np.zeros((self.players, self.num_buttons), dtype=np.uint8)
+        else:
+            buttons = self.action_to_array(action)
+        for _ in range(count):
+            self._step_emulator(buttons)
+
+        self.data.update_ram(update_scenario=False)
+        ob = self._update_obs()
+        if self.render_mode == "human":
+            self.render()
+        return ob
+
+    def step(self, a):
+        """Advance one emulator frame and return Gymnasium step outputs."""
+        if self.img is None and self.ram is None:
+            raise RuntimeError("Please call env.reset() before env.step()")
+
+        self._step_emulator(self.action_to_array(a))
         self.data.update_ram()
         ob = self._update_obs()
         rew, done, info = self.compute_step()
