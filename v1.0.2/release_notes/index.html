@@ -1,0 +1,799 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="color-scheme" content="light dark">
+    <meta name="description" content="">
+    <meta property="og:title" content="Stable-Retro Documentation" />
+    <meta property="og:type" content="website" />
+    <meta property="og:description" content="" />
+    <meta property="og:url" content="https://stable-retro.farama.org/release_notes.html" /><meta property="og:image" content="https://stable-retro.farama.org/_static/img/stable-retro-github.svg" /><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="prev" title="Python API" href="../python/" />
+        <link rel="canonical" href="https://stable-retro.farama.org/release_notes.html" />
+
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+        <title>Release Notes - Stable-Retro Documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=88aa31df" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    <header class="farama-header" aria-label="Farama header">
+      <div class="farama-header__container">
+        <div class="farama-header__left--mobile">
+          <label class="nav-overlay-icon" for="__navigation">
+            <div class="visually-hidden">Toggle site navigation sidebar</div>
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <defs></defs>
+              <line x1="0.5" y1="4" x2="23.5" y2="4"></line>
+              <line x1="0.232" y1="12" x2="23.5" y2="12"></line>
+              <line x1="0.232" y1="20" x2="23.5" y2="20"></line>
+            </svg>
+          </label>
+        </div>
+        <div class="farama-header__left farama-header__center--mobile">
+          <a href="../">
+              <img class="farama-header__logo only-light" src="../_static/img/stable_retro_black.svg" alt="Light Logo"/>
+              <img class="farama-header__logo only-dark" src="../_static/img/stable_retro_white.svg" alt="Dark Logo"/>
+            <span class="farama-header__title">Stable-Retro Documentation</span>
+          </a>
+        </div>
+        <div class="farama-header__right">
+          <div class="farama-header-menu">
+            <button class="farama-header-menu__btn" aria-label="Open Farama Menu" aria-expanded="false" aria-haspopup="true" aria-controls="farama-menu">
+              <img class="farama-black-logo-invert" src="../_static/img/farama-logo-header.svg">
+              <svg viewBox="0 0 24 24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <polyline style="stroke-linecap: round; stroke-linejoin: round; fill: none; stroke-width: 2px;" points="1 7 12 18 23 7"></polyline>
+              </svg>
+            </button>
+            <div class="farama-header-menu-container farama-hidden" aria-hidden="true" id="farama-menu">
+              <div class="farama-header-menu__header">
+                <a href="https://farama.org">
+                  <img class="farama-header-menu__logo farama-white-logo-invert" src="../_static/img/farama_solid_white.svg" alt="Farama Foundation logo">
+                  <span>Farama Foundation</span>
+                </a>
+                <div class="farama-header-menu-header__right">
+                  <button id="farama-close-menu">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor"
+                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-close">
+                      <line x1="3" y1="21" x2="21" y2="3"></line>
+                      <line x1="3" y1="3" x2="21" y2="21"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="farama-header-menu__body">
+                <!-- Response from farama.org/api/projects.json -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-half" viewBox="0 0 24 24">
+    <title>Auto light/dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-shadow">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M13 12h5" />
+      <path d="M13 15h4" />
+      <path d="M13 18h1" />
+      <path d="M13 9h4" />
+      <path d="M13 6h1" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc">
+<label class="overlay sidebar-overlay" for="__navigation">
+  <div class="visually-hidden">Hide navigation sidebar</div>
+</label>
+<label class="overlay toc-overlay" for="__toc">
+  <div class="visually-hidden">Hide table of contents sidebar</div>
+</label>
+
+<div class="page">
+  <!--<header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <div class="visually-hidden">Toggle site navigation sidebar</div>
+        <i class="icon"><svg><use href="#svg-menu"></use></svg></i>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../"><div class="brand">Stable-Retro Documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle">
+          <div class="visually-hidden">Toggle Light / Dark / Auto color theme</div>
+          <svg class="theme-icon-when-auto"><use href="#svg-sun-half"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <div class="visually-hidden">Toggle table of contents sidebar</div>
+        <i class="icon"><svg><use href="#svg-toc"></use></svg></i>
+      </label>
+    </div>
+  </header>-->
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="farama-sidebar__title" href="../">
+      <img class="farama-header__logo only-light" src="../_static/img/stable_retro_black.svg" alt="Light Logo"/>
+      <img class="farama-header__logo only-dark" src="../_static/img/stable_retro_white.svg" alt="Dark Logo"/>
+    <span class="farama-header__title">Stable-Retro Documentation</span>
+  </a><form class="sidebar-search-container" method="get" action="../search/" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Introduction</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../getting_started/">Getting Started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../linux_installation/">Linux Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../macos_installation/">macOS Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../included_roms/">Included Roms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../core_bios/">Platforms that needs a BIOS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../supported_emulators/">Supported Emulators</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../supported_games/">Supported Games</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../developing/">Development</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../integration/">Game Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/">Controllers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../python/">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul class="current">
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Release Notes</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro">Github</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/main/docs/README.md">Contribute to the Docs</a></li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main-container">
+
+    
+
+    
+
+    <div class="main">
+      <div class="content">
+        <div class="article-container">
+          <a href="#" class="back-to-top muted-link">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+              <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+            </svg>
+            <span>Back to top</span>
+          </a>
+          <div class="content-icon-container"><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/Farama-Foundation/stable-retro/edit/master/docs/release_notes.md" title="Edit this page">
+    <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+      <path d="M4 20h4l10.5 -10.5a1.5 1.5 0 0 0 -4 -4l-10.5 10.5v4" />
+      <line x1="13.5" y1="6.5" x2="17.5" y2="10.5" />
+    </svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+              <button class="theme-toggle" title="Toggle color theme">
+                <div class="visually-hidden">Toggle Light / Dark / Auto color theme</div>
+                <svg class="theme-icon-when-auto">
+                  <use href="#svg-sun-half"></use>
+                </svg>
+                <svg class="theme-icon-when-dark">
+                  <use href="#svg-moon"></use>
+                </svg>
+                <svg class="theme-icon-when-light">
+                  <use href="#svg-sun"></use>
+                </svg>
+              </button>
+            </div>
+            <label class="toc-overlay-icon toc-content-icon" for="__toc">
+              <div class="visually-hidden">Toggle table of contents sidebar</div>
+              <i class="icon"><svg>
+                  <use href="#svg-toc"></use>
+                </svg></i>
+            </label>
+          </div>
+          <article role="main">
+            
+            <section class="tex2jax_ignore mathjax_ignore" id="release-notes">
+<h1>Release Notes<a class="headerlink" href="#release-notes" title="Link to this heading">¶</a></h1>
+<section id="release-v1-0-2">
+<h2>stable-retro v1.0.2<a class="headerlink" href="#release-v1-0-2" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2026-11-29 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v1.0.2">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Drop Python 3.10 support</li>
+<li>Support four-player controllers and explicit core devices</li>
+<li>Fix Apple Silicon emulator compatibility and Python 3.14 rendering tests</li>
+<li>Re-enable Linux ARM binary wheel builds</li>
+<li>Add NES integrations: Metroid, Batman, Super Mario Bros. 2</li>
+<li>Add experimental NHL94 SNES integration</li>
+<li>Add NHL94 Genesis training savestates</li>
+<li>Fix macOS integration file dialogs</li>
+<li>Fix legacy zlib headers breaking macOS builds</li>
+<li>Replace retired macOS 14 CI runner with macOS 15</li>
+<li>Further migration to Ubuntu latest</li>
+<li>Improve Copilot repository onboarding</li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v1.0.1...v1.0.2"><tt>v1.0.1...v1.0.2</tt></a></p></section>
+<section id="release-v1-0-1">
+<h2>stable-retro v1.0.1<a class="headerlink" href="#release-v1-0-1" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2026-06-25 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v1.0.1">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>drop Python 3.8/3.9 and add Python 3.13/3.14</li>
+<li>doc: add new papers reference to README</li>
+<li>nhl94 state update</li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v1.0.0...v1.0.1"><tt>v1.0.0...v1.0.1</tt></a></p></section>
+<section id="release-v1-0-0">
+<h2>stable-retro v1.0.0<a class="headerlink" href="#release-v1-0-0" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2026-04-07 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v1.0.0">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>feat: add EzPickle support for RetroEnv</li>
+<li>fix: avoid eager retro.rendering import in headless compat shim</li>
+<li>fix: exclude roms from pre-commit check</li>
+<li>docs: add basic docstrings for key stable_retro Python APIs</li>
+</ul></section>
+<section id="release-v0-9-9">
+<h2>stable-retro v0.9.9<a class="headerlink" href="#release-v0-9-9" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2026-02-15 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.9">GitHub</a></em></p>
+<ul>
+<li>add experimental RPG integrations (4)</li>
+<li>fix: nhl94 (all envs) clean-up</li>
+<li>fix(rendering): restore human-mode blit path to prevent blank white window bug</li>
+<li>docs: update readme with table of supported games + add Linux/MacOS pages for installation instructions</li>
+</ul></section>
+<section id="release-v0-9-8">
+<h2>stable-retro v0.9.8<a class="headerlink" href="#release-v0-9-8" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-12-28 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.8">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Fix: empty data/stable folder in 0.9.7 wheels</li>
+</ul></section>
+<section id="release-v0-9-7">
+<h2>stable-retro v0.9.7<a class="headerlink" href="#release-v0-9-7" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-12-27 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.7">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>
+<p>N64 core integration</p>
+</li>
+<li>
+<p>Dreamcast core integration</p>
+</li>
+<li>
+<p>Nintendo DS core integration</p>
+</li>
+<li>
+<p>Fix crash when integrating Arcade games (FBNeo core)</p>
+</li>
+<li>
+<p>Fix render and obs when game is meant for vertical screens</p>
+</li>
+<li>
+<p>Fix Sega Saturn screen dimensions</p>
+</li>
+<li>
+<p>Fix update install instructions and CMakeLists.txt to fix build issue with GL dependencies</p>
+</li>
+<li>
+<p>Support explicit versioning</p>
+</li>
+<li>
+<p>Refactor: rename package from retro to stable_retro with compat shim</p>
+</li>
+<li>
+<p>Add benchmark script for retro cores</p>
+</li>
+<li>
+<p>docs: add supported emulators and games pages</p>
+</li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.6...v0.9.7"><tt>v0.9.6...v0.9.7</tt></a></p></section>
+<section id="release-v0-9-6">
+<h2>v0.9.6: stable-retro 0.9.6<a class="headerlink" href="#release-v0-9-6" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-12-03 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.6">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Add Support for FBNeo core (arcade roms) by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3686060359" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/175" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/175/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/175">#175</a></li>
+<li>NHL94-Genesis: Add the ram addresses for all players by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3201717301" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/155" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/155/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/155">#155</a></li>
+<li>NHL94 (1on1): Add goalie orientation and velocities ram addresses by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3222591285" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/157" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/157/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/157">#157</a></li>
+<li>Bug fixes for scripts in ./retro/examples for modern Gymnasium by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/tylerwight/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/tylerwight">@tylerwight</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3357807633" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/163" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/163/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/163">#163</a></li>
+<li>Add papers section to README by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3670489583" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/170" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/170/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/170">#170</a></li>
+</ul>
+<h2>New Contributors</h2>
+<ul>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/tylerwight/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/tylerwight">@tylerwight</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3357807633" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/163" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/163/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/163">#163</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.5...v0.9.6"><tt>v0.9.5...v0.9.6</tt></a></p></section>
+<section id="release-v0-9-5">
+<h2>v0.9.5: stable-retro 0.9.5<a class="headerlink" href="#release-v0-9-5" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-05-22 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.5">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Fix duplicate name error with upload artifact in build-publish.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3076598927" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/151" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/151/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/151">#151</a></li>
+</ul></section>
+<section id="release-v0-9-4">
+<h2>stable-retro v0.9.4<a class="headerlink" href="#release-v0-9-4" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-04-06 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.4">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Added X and Y positions for player and enemy in Mortal Kombat 2 - Genesis by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/Ibrahim-Benkhedda/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/Ibrahim-Benkhedda">@Ibrahim-Benkhedda</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2816027938" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/132" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/132/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/132">#132</a></li>
+<li>Update build-publish.yml to include macos-14 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2974930103" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/147" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/147/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/147">#147</a></li>
+</ul>
+<h2>New Contributors</h2>
+<ul>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/Ibrahim-Benkhedda/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/Ibrahim-Benkhedda">@Ibrahim-Benkhedda</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2816027938" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/132" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/132/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/132">#132</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.3...v0.9.4"><tt>v0.9.3...v0.9.4</tt></a></p></section>
+<section id="release-v0-9-3">
+<h2>v0.9.3: stable-retro 0.9.3<a class="headerlink" href="#release-v0-9-3" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2025-01-17 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.3">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Updated installation instruction in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1944884101" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/74" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/74/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/74">#74</a></li>
+<li>Update GitHub link to correct repo by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/seanpai96/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/seanpai96">@seanpai96</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1955831678" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/75" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/75/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/75">#75</a></li>
+<li>Added player 2 fullstar variable to NHL941on1 data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1960916245" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/76" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/76/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/76">#76</a></li>
+<li>Disable capnproto in UI CMakeLists.txt to fix link error when building integration tool by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1966841204" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/78" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/78/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/78">#78</a></li>
+<li>Add new state to NHL941on1 env by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1996332745" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/80" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/80/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/80">#80</a></li>
+<li>Py311 + Py312 support by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/thatguy11325/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/thatguy11325">@thatguy11325</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1988384552" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/79" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/79/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/79">#79</a></li>
+<li>Add new states to NHL941on1-Genesis env by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2004207028" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/81" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/81/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/81">#81</a></li>
+<li>Enable building Python 3.12 manylinux wheels  by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mwydmuch/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mwydmuch">@mwydmuch</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2010795056" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/82" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/82/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/82">#82</a></li>
+<li>Updated supported pythons in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2012092122" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/83" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/83/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/83">#83</a></li>
+<li>Update getting_started.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/badfilms/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/badfilms">@badfilms</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2020069730" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/84" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/84/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/84">#84</a></li>
+<li>Added extra vars to NHL941on1 env data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2022492058" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/85" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/85/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/85">#85</a></li>
+<li>Add set_value function to retro_env.py by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2023571092" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/86" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/86/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/86">#86</a></li>
+<li>NHL94 env data.json: fix p1_x variable addr and type by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2026010033" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/87" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/87/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/87">#87</a></li>
+<li>Added link to extra examples in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2028059118" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/88" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/88/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/88">#88</a></li>
+<li>Add Code of conduct file by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2028108940" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/89" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/89/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/89">#89</a></li>
+<li>Add funding yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2028110463" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/90" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/90/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/90">#90</a></li>
+<li>NHL941on1 env: Fix fullstar var ram address in data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2029835869" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/92" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/92/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/92">#92</a></li>
+<li>Added stable-retro black and white logos by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2030129324" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/93" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/93/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/93">#93</a></li>
+<li>NHL94 env: fix bogus some bogus ram addresses in data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2030747363" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/94" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/94/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/94">#94</a></li>
+<li>Added NHL942on2 env by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2032186713" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/95" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/95/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/95">#95</a></li>
+<li>NHL941on1 env:  Added player velocities in data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2037229255" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/96" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/96/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/96">#96</a></li>
+<li>Update logo by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2039322678" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/98" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/98/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/98">#98</a></li>
+<li>Integrate Farama Notifications by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2045207924" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/99" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/99/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/99">#99</a></li>
+<li>NHL942on2 env: Update data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2073861848" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/102" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/102/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/102">#102</a></li>
+<li>Update <strong>init</strong>.py by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2078011257" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/103" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/103/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/103">#103</a></li>
+<li>NHL942on2 env: Update data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2078516463" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/104" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/104/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/104">#104</a></li>
+<li>NHL942on2 env: Update data.json by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2078696213" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/105" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/105/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/105">#105</a></li>
+<li>Updated README.md,: added tutorial, fixed typos by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2081341061" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/106" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/106/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/106">#106</a></li>
+<li>Add gtag by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mgoulao/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mgoulao">@mgoulao</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2179441243" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/109" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/109/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/109">#109</a></li>
+<li>Add dependabot.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2480622520" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/114" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/114/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/114">#114</a></li>
+<li>Bump pypa/cibuildwheel from 2.15.0 to 2.20.0 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2480644585" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/119" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/119/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/119">#119</a></li>
+<li>Bump docker/setup-qemu-action from 2 to 3 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2480644374" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/116" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/116/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/116">#116</a></li>
+<li>Bump actions/setup-python from 4 to 5 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2480644516" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/118" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/118/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/118">#118</a></li>
+<li>Bump setuptools from 65.5.1 to 70.0.0 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2409770074" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/110" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/110/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/110">#110</a></li>
+<li>Bump actions/download-artifact from 3 to 4 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2487324757" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/120" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/120/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/120">#120</a></li>
+<li>Bump pypa/cibuildwheel from 2.20.0 to 2.21.0 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2528969284" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/122" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/122/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/122">#122</a></li>
+<li>Bump pypa/cibuildwheel from 2.21.0 to 2.21.1 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2543205172" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/123" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/123/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/123">#123</a></li>
+<li>Fix build issues on Apple silicon M-series macs by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mode80/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mode80">@mode80</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2554713498" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/124" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/124/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/124">#124</a></li>
+<li>Bump pypa/cibuildwheel from 2.21.1 to 2.21.2 by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2570947734" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/125" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/125/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/125">#125</a></li>
+<li>Update README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2774482447" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/129" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/129/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/129">#129</a></li>
+<li>Fix pre-commit check errors by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2791569721" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/130" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/130/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/130">#130</a></li>
+</ul>
+<h2>New Contributors</h2>
+<ul>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/seanpai96/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/seanpai96">@seanpai96</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1955831678" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/75" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/75/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/75">#75</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/thatguy11325/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/thatguy11325">@thatguy11325</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1988384552" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/79" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/79/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/79">#79</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/badfilms/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/badfilms">@badfilms</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2020069730" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/84" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/84/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/84">#84</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mode80/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mode80">@mode80</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2554713498" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/124" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/124/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/124">#124</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.2...v0.9.3"><tt>v0.9.2...v0.9.3</tt></a></p></section>
+<section id="release-v0-9-2">
+<h2>stable-retro v0.9.2<a class="headerlink" href="#release-v0-9-2" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2023-10-16 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.2">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Add ci testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1720588077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/6" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/6/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/6">#6</a></li>
+<li>Update testing CI by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1723958999" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/9" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/9/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/9">#9</a></li>
+<li>Ci fixes by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724655697" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/12" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/12/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/12">#12</a></li>
+<li>Remove travis by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724123440" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/10" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/10/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/10">#10</a></li>
+<li>Update setup.py by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724146613" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/11" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/11/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/11">#11</a></li>
+<li>Add c++ ci testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1733212654" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/16" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/16/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/16">#16</a></li>
+<li>windows 3.10 build capability by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1725821245" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/15" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/15/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/15">#15</a></li>
+<li>Added example in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1741619304" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/17" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/17/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/17">#17</a></li>
+<li>Remove Docker Gcp code. by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1743955706" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/20" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/20/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/20">#20</a></li>
+<li>Broken link checking by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1750607215" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/25" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/25/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/25">#25</a></li>
+<li>Update testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724850007" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/14" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/14/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/14">#14</a></li>
+<li>Add farama style website by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1747718811" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/23" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/23/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/23">#23</a></li>
+<li>Updates to docs by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mgoulao/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mgoulao">@mgoulao</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1756732786" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/27" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/27/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/27">#27</a></li>
+<li>Fix website build by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1759160736" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/28" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/28/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/28">#28</a></li>
+<li>Add extra data to Pong-Atari2600 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1743882915" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/18" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/18/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/18">#18</a></li>
+<li>Remove /retro/cores as it's a duplicate of /cores by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1760668080" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/30" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/30/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/30">#30</a></li>
+<li>Publish linux by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1762652132" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/31" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/31/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/31">#31</a></li>
+<li>Sega 32x emulator integration by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1764807394" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/32" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/32/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/32">#32</a></li>
+<li>Apple silicon support by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1773564320" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/34" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/34/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/34">#34</a></li>
+<li>Fixed CmakeLists.txt to build libzip again by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1774717303" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/35" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/35/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/35">#35</a></li>
+<li>Integrate MoonPatrol-Atari2600 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1776927059" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/36" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/36/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/36">#36</a></li>
+<li>New pre-commit hooks by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/victorsevero/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/victorsevero">@victorsevero</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1784292843" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/38" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/38/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/38">#38</a></li>
+<li>Fix installation with git via pip by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1777792408" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/37" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/37/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/37">#37</a></li>
+<li>Add badges to match Gymnasium by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/elliottower/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/elliottower">@elliottower</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1806234305" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/43" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/43/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/43">#43</a></li>
+<li>Fix docs version bug by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1812991527" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/45" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/45/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/45">#45</a></li>
+<li>Added placeholder logo + screenshots for website by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1816766643" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/47" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/47/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/47">#47</a></li>
+<li>Fix cores not copying to retro/cores in some cases (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1142629016" data-permission-text="Title is private" data-url="https://github.com/openai/retro/issues/260" data-hovercard-type="issue" data-hovercard-url="/openai/retro/issues/260/hovercard" href="https://github.com/openai/retro/issues/260">openai/retro#260</a>) by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1814157428" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/46" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/46/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/46">#46</a></li>
+<li>Added support to handle emulator core debug logging by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1817083573" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/48" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/48/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/48">#48</a></li>
+<li>Sega Saturn emulator + Virtua Fighter 2 integration by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1818654627" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/49" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/49/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/49">#49</a></li>
+<li>Fix whitespace in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821487412" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/50" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/50/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/50">#50</a></li>
+<li>Bump setuptools from 40.5.0 to 65.5.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/39" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/39/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/39">#39</a></li>
+<li>Bump pip from 18.1 to 21.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805609246" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/41" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/41/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/41">#41</a></li>
+<li>Bump certifi from 2018.10.15 to 2022.12.7 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805610406" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/42" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/42/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/42">#42</a></li>
+<li>Bump wheel from 0.31.1 to 0.38.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606341" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/40" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/40/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/40">#40</a></li>
+<li>Adapted build-publish-linux.yml from PettingZoo's workflow by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821577612" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/51" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/51/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/51">#51</a></li>
+<li>Update build-publish-linux.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821970358" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/52" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/52/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/52">#52</a></li>
+<li>Update build-publish-linux.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824435114" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/54" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/54/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/54">#54</a></li>
+<li>Update playback_movie.py to support gymnasium by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824291031" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/53" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/53/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/53">#53</a></li>
+<li>Added support for Sega CD + Mortal Kombat 1 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824845619" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/55" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/55/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/55">#55</a></li>
+<li>Update README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1848874949" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/58" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/58/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/58">#58</a></li>
+<li>Updated cmd line to build wheels in build-publish-linux.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1850986590" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/59" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/59/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/59">#59</a></li>
+<li>Disable multi rewards by default in retro_env.py by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1860886083" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/61" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/61/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/61">#61</a></li>
+<li>Misc docs fixes by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1866133381" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/62" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/62/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/62">#62</a></li>
+<li>Remove link checker by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1866135652" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/63" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/63/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/63">#63</a></li>
+<li>Update NHL941on1 data.json to add position of full star by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1869369662" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/66" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/66/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/66">#66</a></li>
+<li>Temp fix segmentation fault when compiling integration tool by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1900327798" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/67" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/67/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/67">#67</a></li>
+<li>Update README.md to fix two typos by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1912168209" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/68" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/68/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/68">#68</a></li>
+<li>rename retro/VERSION to retro/VERSION.txt by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1920980937" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/69" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/69/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/69">#69</a></li>
+<li>add file extension to VERSION in package_data by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1924974646" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/71" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/71/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/71">#71</a></li>
+<li>Bulding manylinux wheels using cibuildwheel by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mwydmuch/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mwydmuch">@mwydmuch</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1932921901" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/73" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/73/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/73">#73</a></li>
+</ul>
+<h2>New Contributors</h2>
+<ul>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1720588077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/6" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/6/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/6">#6</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1723958999" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/9" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/9/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/9">#9</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724655697" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/12" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/12/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/12">#12</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1741619304" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/17" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/17/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/17">#17</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mgoulao/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mgoulao">@mgoulao</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1756732786" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/27" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/27/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/27">#27</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/victorsevero/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/victorsevero">@victorsevero</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1784292843" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/38" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/38/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/38">#38</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/elliottower/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/elliottower">@elliottower</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1806234305" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/43" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/43/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/43">#43</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1814157428" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/46" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/46/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/46">#46</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/39" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/39/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/39">#39</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mwydmuch/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mwydmuch">@mwydmuch</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1932921901" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/73" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/73/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/73">#73</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.0...v0.9.2"><tt>v0.9.0...v0.9.2</tt></a></p></section>
+<section id="release-v0-9-1">
+<h2>stable-retro v0.9.1<a class="headerlink" href="#release-v0-9-1" title="Link to this heading">¶</a></h2>
+<p><em>Released on 2023-08-10 - <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/releases/tag/v0.9.1">GitHub</a></em></p>
+<h2>What's Changed</h2>
+<ul>
+<li>Add ci testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1720588077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/6" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/6/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/6">#6</a></li>
+<li>Update testing CI by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1723958999" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/9" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/9/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/9">#9</a></li>
+<li>Ci fixes by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724655697" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/12" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/12/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/12">#12</a></li>
+<li>Remove travis by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724123440" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/10" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/10/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/10">#10</a></li>
+<li>Update setup.py by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724146613" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/11" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/11/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/11">#11</a></li>
+<li>Add c++ ci testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1733212654" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/16" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/16/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/16">#16</a></li>
+<li>windows 3.10 build capability by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1725821245" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/15" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/15/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/15">#15</a></li>
+<li>Added example in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1741619304" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/17" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/17/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/17">#17</a></li>
+<li>Remove Docker Gcp code. by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1743955706" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/20" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/20/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/20">#20</a></li>
+<li>Broken link checking by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1750607215" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/25" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/25/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/25">#25</a></li>
+<li>Update testing by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724850007" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/14" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/14/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/14">#14</a></li>
+<li>Add farama style website by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1747718811" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/23" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/23/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/23">#23</a></li>
+<li>Updates to docs by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mgoulao/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mgoulao">@mgoulao</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1756732786" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/27" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/27/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/27">#27</a></li>
+<li>Fix website build by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1759160736" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/28" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/28/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/28">#28</a></li>
+<li>Add extra data to Pong-Atari2600 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1743882915" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/18" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/18/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/18">#18</a></li>
+<li>Remove /retro/cores as it's a duplicate of /cores by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1760668080" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/30" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/30/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/30">#30</a></li>
+<li>Publish linux by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1762652132" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/31" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/31/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/31">#31</a></li>
+<li>Sega 32x emulator integration by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1764807394" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/32" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/32/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/32">#32</a></li>
+<li>Apple silicon support by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1773564320" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/34" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/34/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/34">#34</a></li>
+<li>Fixed CmakeLists.txt to build libzip again by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1774717303" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/35" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/35/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/35">#35</a></li>
+<li>Integrate MoonPatrol-Atari2600 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1776927059" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/36" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/36/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/36">#36</a></li>
+<li>New pre-commit hooks by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/victorsevero/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/victorsevero">@victorsevero</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1784292843" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/38" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/38/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/38">#38</a></li>
+<li>Fix installation with git via pip by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1777792408" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/37" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/37/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/37">#37</a></li>
+<li>Add badges to match Gymnasium by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/elliottower/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/elliottower">@elliottower</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1806234305" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/43" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/43/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/43">#43</a></li>
+<li>Fix docs version bug by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1812991527" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/45" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/45/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/45">#45</a></li>
+<li>Added placeholder logo + screenshots for website by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1816766643" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/47" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/47/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/47">#47</a></li>
+<li>Fix cores not copying to retro/cores in some cases (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1142629016" data-permission-text="Title is private" data-url="https://github.com/openai/retro/issues/260" data-hovercard-type="issue" data-hovercard-url="/openai/retro/issues/260/hovercard" href="https://github.com/openai/retro/issues/260">openai/retro#260</a>) by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1814157428" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/46" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/46/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/46">#46</a></li>
+<li>Added support to handle emulator core debug logging by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1817083573" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/48" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/48/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/48">#48</a></li>
+<li>Sega Saturn emulator + Virtua Fighter 2 integration by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1818654627" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/49" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/49/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/49">#49</a></li>
+<li>Fix whitespace in README.md by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821487412" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/50" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/50/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/50">#50</a></li>
+<li>Bump setuptools from 40.5.0 to 65.5.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/39" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/39/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/39">#39</a></li>
+<li>Bump pip from 18.1 to 21.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805609246" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/41" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/41/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/41">#41</a></li>
+<li>Bump certifi from 2018.10.15 to 2022.12.7 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805610406" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/42" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/42/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/42">#42</a></li>
+<li>Bump wheel from 0.31.1 to 0.38.1 in /docker/linux/build_scripts by <a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606341" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/40" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/40/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/40">#40</a></li>
+<li>Adapted build-publish-linux.yml from PettingZoo's workflow by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821577612" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/51" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/51/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/51">#51</a></li>
+<li>Update build-publish-linux.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1821970358" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/52" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/52/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/52">#52</a></li>
+<li>Update build-publish-linux.yml by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824435114" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/54" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/54/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/54">#54</a></li>
+<li>Update playback_movie.py to support gymnasium by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824291031" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/53" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/53/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/53">#53</a></li>
+<li>Added support for Sega CD + Mortal Kombat 1 by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1824845619" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/55" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/55/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/55">#55</a></li>
+</ul>
+<h2>New Contributors</h2>
+<ul>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/zbeucler2018/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/zbeucler2018">@zbeucler2018</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1720588077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/6" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/6/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/6">#6</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1723958999" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/9" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/9/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/9">#9</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/onaclov2000/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/onaclov2000">@onaclov2000</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1724655697" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/12" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/12/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/12">#12</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/MatPoliquin/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/MatPoliquin">@MatPoliquin</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1741619304" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/17" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/17/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/17">#17</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/mgoulao/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/mgoulao">@mgoulao</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1756732786" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/27" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/27/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/27">#27</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/victorsevero/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/victorsevero">@victorsevero</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1784292843" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/38" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/38/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/38">#38</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/elliottower/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/elliottower">@elliottower</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1806234305" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/43" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/43/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/43">#43</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/joohei/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/joohei">@joohei</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1814157428" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/46" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/46/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/46">#46</a></li>
+<li><a class="user-mention notranslate" data-hovercard-type="organization" data-hovercard-url="/orgs/dependabot/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/dependabot">@dependabot</a> made their first contribution in <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1805606077" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Stable-Retro/issues/39" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Stable-Retro/pull/39/hovercard" href="https://github.com/Farama-Foundation/Stable-Retro/pull/39">#39</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Stable-Retro/compare/v0.9.0...v0.9.1"><tt>v0.9.0...v0.9.1</tt></a></p></section>
+</section>
+
+          </article>
+        </div>
+        <footer>
+          
+          <div class="related-pages">
+            
+            <a class="prev-page" href="../python/">
+              <svg class="furo-related-icon">
+                <use href="#svg-arrow-right"></use>
+              </svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Python API</div>
+                
+              </div>
+            </a>
+          </div>
+          <div class="bottom-of-page">
+            <div class="left-details">
+              <div class="copyright">
+                Copyright &#169; 2023 Farama Foundation
+              </div>
+              <script defer src="../_static/farama/copyright-year.js"></script>
+              <!--
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            -->
+            </div>
+            <div class="right-details">
+              <div class="icons">
+                <a class="muted-link" href="https://github.com/Farama-Foundation/stable-retro/"
+                  aria-label="On GitHub">
+                  <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 16 16">
+                    <path fill-rule="evenodd"
+                      d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z">
+                    </path>
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          
+        </footer>
+      </div>
+      <aside class="toc-drawer">
+        
+        
+        <div class="toc-sticky toc-scroll">
+          <div class="toc-title-container">
+            <span class="toc-title">
+              On this page
+            </span>
+          </div>
+          <div class="toc-tree-container">
+            <div class="toc-tree">
+              <ul>
+<li><a class="reference internal" href="#">Release Notes</a><ul>
+<li><a class="reference internal" href="#release-v1-0-2">stable-retro v1.0.2</a></li>
+<li><a class="reference internal" href="#release-v1-0-1">stable-retro v1.0.1</a></li>
+<li><a class="reference internal" href="#release-v1-0-0">stable-retro v1.0.0</a></li>
+<li><a class="reference internal" href="#release-v0-9-9">stable-retro v0.9.9</a></li>
+<li><a class="reference internal" href="#release-v0-9-8">stable-retro v0.9.8</a></li>
+<li><a class="reference internal" href="#release-v0-9-7">stable-retro v0.9.7</a></li>
+<li><a class="reference internal" href="#release-v0-9-6">v0.9.6: stable-retro 0.9.6</a></li>
+<li><a class="reference internal" href="#release-v0-9-5">v0.9.5: stable-retro 0.9.5</a></li>
+<li><a class="reference internal" href="#release-v0-9-4">stable-retro v0.9.4</a></li>
+<li><a class="reference internal" href="#release-v0-9-3">v0.9.3: stable-retro 0.9.3</a></li>
+<li><a class="reference internal" href="#release-v0-9-2">stable-retro v0.9.2</a></li>
+<li><a class="reference internal" href="#release-v0-9-1">stable-retro v0.9.1</a></li>
+</ul>
+</li>
+</ul>
+
+            </div>
+          </div>
+        </div>
+        
+        
+      </aside>
+    </div>
+  </div>
+</div>
+    <script>
+      const toggleMenu = () => {
+        const menuBtn = document.querySelector(".farama-header-menu__btn");
+        const menuContainer = document.querySelector(".farama-header-menu-container");
+        if (document.querySelector(".farama-header-menu").classList.contains("active")) {
+          menuBtn.setAttribute("aria-expanded", "false");
+          menuContainer.setAttribute("aria-hidden", "true");
+        } else {
+          menuBtn.setAttribute("aria-expanded", "true");
+          menuContainer.setAttribute("aria-hidden", "false");
+        }
+        document.querySelector(".farama-header-menu").classList.toggle("active");
+      }
+
+      document.querySelector(".farama-header-menu__btn").addEventListener("click", toggleMenu);
+      document.getElementById("farama-close-menu").addEventListener("click", toggleMenu);
+    </script>
+
+    
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0VNK81VVGP"></script>
+      <script>
+        const enableGtag = () => {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-0VNK81VVGP');
+        }
+        (() => {
+            if (!localStorage.getItem("acceptedCookieAlert")) {
+                const boxElem = document.createElement("div");
+                boxElem.classList.add("cookie-alert");
+                const containerElem = document.createElement("div");
+                containerElem.classList.add("cookie-alert__container");
+                const textElem = document.createElement("p");
+                textElem.innerHTML = `This page uses <a href="https://analytics.google.com/">
+                                    Google Analytics</a> to collect statistics.`;
+                                    containerElem.appendChild(textElem);
+
+                const declineBtn = Object.assign(document.createElement("button"),
+                  {
+                    innerText: "Deny",
+                    className: "farama-btn cookie-alert__button",
+                    id: "cookie-alert__decline",
+                  }
+                );
+                declineBtn.addEventListener("click", () => {
+                  localStorage.setItem("acceptedCookieAlert", false);
+                  boxElem.remove();
+                });
+
+                const acceptBtn = Object.assign(document.createElement("button"),
+                  {
+                    innerText: "Allow",
+                    className: "farama-btn cookie-alert__button",
+                    id: "cookie-alert__accept",
+                  }
+                );
+                acceptBtn.addEventListener("click", () => {
+                  localStorage.setItem("acceptedCookieAlert", true);
+                  boxElem.remove();
+                  enableGtag();
+                });
+
+                containerElem.appendChild(declineBtn);
+                containerElem.appendChild(acceptBtn);
+                boxElem.appendChild(containerElem);
+                document.body.appendChild(boxElem);
+            } else if (localStorage.getItem("acceptedCookieAlert") === "true") {
+              enableGtag();
+            }
+        })()
+      </script>
+
+    <script src="../_static/documentation_options.js?v=c8e69ae7"></script>
+    <script src="../_static/doctools.js?v=9a2dae69"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/scripts/celshast.js?v=704c8ef9"></script>
+    
+    <script defer src="https://farama.org/assets/docs/shared.js"></script>
+
+    
+    <script>
+      const versioningConfig = {
+        githubUser: 'Farama-Foundation',
+        githubRepo: 'stable-retro',
+      };
+      fetch('/main/_static/versioning/versioning_menu.html').then(response => {
+        if (response.status === 200) {
+            response.text().then(text => {
+                const container = document.createElement("div");
+                container.innerHTML = text;
+                document.querySelector("body").appendChild(container);
+                // innerHtml doenst evaluate scripts, we need to add them dynamically
+                Array.from(container.querySelectorAll("script")).forEach(oldScript => {
+                    const newScript = document.createElement("script");
+                    Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                    newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                });
+            });
+        } else {
+            console.warn("Unable to load versioning menu", response);
+        }
+      });
+    </script>
+
+    </body>
+</html>
