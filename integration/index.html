@@ -8,10 +8,10 @@
     <meta property="og:type" content="website" />
     <meta property="og:description" content="" />
     <meta property="og:url" content="https://stable-retro.farama.org/integration.html" /><meta property="og:image" content="https://stable-retro.farama.org/_static/img/stable-retro-github.svg" /><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Python API" href="../python/" /><link rel="prev" title="Development" href="../developing/" />
+<link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Controllers" href="../controllers/" /><link rel="prev" title="Development" href="../developing/" />
         <link rel="canonical" href="https://stable-retro.farama.org/integration.html" />
 
-    <link rel="shortcut icon" href="../_static/favicon.png"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
         <title>Game Integration - Stable-Retro Documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
@@ -221,13 +221,14 @@
 <li class="toctree-l1"><a class="reference internal" href="../supported_games/">Supported Games</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developing/">Development</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Game Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/">Controllers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../python/">Python API</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Development</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../release_notes/">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro">Github</a></li>
-<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/master/docs/README.md">Contribute to the Docs</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/main/docs/README.md">Contribute to the Docs</a></li>
 </ul>
 
 </div>
@@ -296,7 +297,7 @@
 <p>If you are going to integrate a new game, you’ll need a ROM for the correct system, see <a class="reference internal" href="#supported-roms"><span class="std std-ref">Supported ROM Types</span></a> for a list.</p>
 <section id="example-integration">
 <h2>Example Integration<a class="headerlink" href="#example-integration" title="Link to this heading">¶</a></h2>
-<p>This is a list of the integration files for the game <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/master/retro/data/stable/Airstriker-Genesis-v0">Airstriker-Genesis-v0</a>.</p>
+<p>This is a list of the integration files for the game <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/data/stable/Airstriker-Genesis-v0">Airstriker-Genesis-v0</a>.</p>
 <section id="level1-state">
 <h3><code class="docutils literal notranslate"><span class="pre">Level1.state</span></code><a class="headerlink" href="#level1-state" title="Link to this heading">¶</a></h3>
 <p>This is a savestate from the beginning of the game, restarting the environment will put the agent at this point in the game.</p>
@@ -304,14 +305,65 @@
 <section id="data-json">
 <h3><code class="docutils literal notranslate"><span class="pre">data.json</span></code><a class="headerlink" href="#data-json" title="Link to this heading">¶</a></h3>
 <p>This file defines the list of game-related variables that python can see based on their memory addresses in the games</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+  <span class="s2">"info"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="s2">"gameover"</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s2">"address"</span><span class="p">:</span> <span class="mi">16712294</span><span class="p">,</span>
+      <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"&gt;u2"</span>
+    <span class="p">},</span>
+    <span class="s2">"lives"</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s2">"address"</span><span class="p">:</span> <span class="mi">16712282</span><span class="p">,</span>
+      <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"&gt;u2"</span>
+    <span class="p">},</span>
+    <span class="s2">"score"</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s2">"address"</span><span class="p">:</span> <span class="mi">16712270</span><span class="p">,</span>
+      <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"&gt;u4"</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
 </section>
 <section id="scenario-json">
 <h3><code class="docutils literal notranslate"><span class="pre">scenario.json</span></code><a class="headerlink" href="#scenario-json" title="Link to this heading">¶</a></h3>
 <p>This file defines the reward function and done condition using the variables defined in <code class="docutils literal notranslate"><span class="pre">data.json</span></code></p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+  <span class="s2">"done"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="s2">"condition"</span><span class="p">:</span> <span class="s2">"all"</span><span class="p">,</span>
+    <span class="s2">"variables"</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s2">"gameover"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"op"</span><span class="p">:</span> <span class="s2">"equal"</span><span class="p">,</span>
+        <span class="s2">"reference"</span><span class="p">:</span> <span class="mi">1</span>
+      <span class="p">},</span>
+      <span class="s2">"lives"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"op"</span><span class="p">:</span> <span class="s2">"zero"</span>
+      <span class="p">}</span>
+    <span class="p">}</span>
+  <span class="p">},</span>
+  <span class="s2">"reward"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="s2">"variables"</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s2">"score"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"reward"</span><span class="p">:</span> <span class="mf">1.0</span>
+      <span class="p">}</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
 </section>
 <section id="metadata-json">
 <h3><code class="docutils literal notranslate"><span class="pre">metadata.json</span></code><a class="headerlink" href="#metadata-json" title="Link to this heading">¶</a></h3>
 <p>This file defines the default starting state if no state is specified by the user as well as some miscellaneous debugging information.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+  <span class="s2">"default_state"</span><span class="p">:</span> <span class="s2">"Level1"</span><span class="p">,</span>
+  <span class="s2">"whitelist"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="s2">"data.json"</span><span class="p">:</span> <span class="p">[</span>
+      <span class="s2">"suspicious type &gt;u2 for lives"</span>
+    <span class="p">]</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
 </section>
 <section id="rom-md">
 <h3><code class="docutils literal notranslate"><span class="pre">rom.md</span></code><a class="headerlink" href="#rom-md" title="Link to this heading">¶</a></h3>
@@ -320,6 +372,9 @@
 <section id="rom-sha">
 <h3><code class="docutils literal notranslate"><span class="pre">rom.sha</span></code><a class="headerlink" href="#rom-sha" title="Link to this heading">¶</a></h3>
 <p>This is the SHA1 hash of the <code class="docutils literal notranslate"><span class="pre">rom.md</span></code> file, used for importing ROMs.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">a8be7b0ca850119b167f9644e6a4a22e983d61a4</span>
+</pre></div>
+</div>
 <p>These are all the files used in an integration.  The next section will describe the files in more detail.</p>
 </section>
 </section>
@@ -428,7 +483,7 @@
 <h2>Integrating a Game<a class="headerlink" href="#integrating-a-game" title="Link to this heading">¶</a></h2>
 <p>To integrate a game you need to define a done condition and a reward function.  The done condition lets Stable Retro know when to end a game session, while the reward function provides a simple numeric goal for machine learning agents to maximize.</p>
 <p>To define these, you find variables from the game’s memory, such as the player’s current score and lives remaining, and use those to create the done condition and reward function.  An example done condition is when the <code class="docutils literal notranslate"><span class="pre">lives</span></code> variable is equal to <code class="docutils literal notranslate"><span class="pre">0</span></code>, an example reward function is the change in the <code class="docutils literal notranslate"><span class="pre">score</span></code> variable.</p>
-<p>Note: if the game requires that you hit the <code class="docutils literal notranslate"><span class="pre">Start</span></code> button to play, for instance after dying, then you need to modify the scenario file to allow this as <code class="docutils literal notranslate"><span class="pre">Start</span></code> is disallowed by default.  See the <code class="docutils literal notranslate"><span class="pre">actions</span></code> key in <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/master/retro/data/stable/KidChameleon-Genesis-v0/scenario.json">KidChameleon-Genesis-v0</a> for an example of this.</p>
+<p>Note: if the game requires that you hit the <code class="docutils literal notranslate"><span class="pre">Start</span></code> button to play, for instance after dying, then you need to modify the scenario file to allow this as <code class="docutils literal notranslate"><span class="pre">Start</span></code> is disallowed by default.  See the <code class="docutils literal notranslate"><span class="pre">actions</span></code> key in <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json">KidChameleon-Genesis-v0</a> for an example of this.</p>
 <section id="done-condition">
 <h3>Done Condition<a class="headerlink" href="#done-condition" title="Link to this heading">¶</a></h3>
 <p>This is usually the easier of the two.  The best done condition to use is the Game Over or Continue screen after you run out of lives.  For some games this is when you have zero lives left, for some <code class="docutils literal notranslate"><span class="pre">-1</span></code> lives, for others, it can be pretty hard.</p>
@@ -627,12 +682,12 @@ Ideally, this should be a power of two, e.g. 1, 2, 4, 8, etc., however non-power
         <footer>
           
           <div class="related-pages">
-            <a class="next-page" href="../python/">
+            <a class="next-page" href="../controllers/">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Python API</div>
+                <div class="title">Controllers</div>
               </div>
               <svg class="furo-related-icon">
                 <use href="#svg-arrow-right"></use>

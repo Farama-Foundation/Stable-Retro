@@ -11,7 +11,7 @@
 <link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Supported Games" href="../supported_games/" /><link rel="prev" title="Platforms that needs a BIOS" href="../core_bios/" />
         <link rel="canonical" href="https://stable-retro.farama.org/supported_emulators.html" />
 
-    <link rel="shortcut icon" href="../_static/favicon.png"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
         <title>Supported Emulators - Stable-Retro Documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
@@ -221,13 +221,14 @@
 <li class="toctree-l1"><a class="reference internal" href="../supported_games/">Supported Games</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developing/">Development</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../integration/">Game Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/">Controllers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../python/">Python API</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Development</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../release_notes/">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro">Github</a></li>
-<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/master/docs/README.md">Contribute to the Docs</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/main/docs/README.md">Contribute to the Docs</a></li>
 </ul>
 
 </div>
@@ -321,7 +322,7 @@
 <tr class="row-even"><td><p>Gambatte (Game Boy)</p></td>
 <td><p>✓</p></td>
 <td><p>✓</p></td>
-<td><p>✓*</p></td>
+<td><p>✓</p></td>
 </tr>
 <tr class="row-odd"><td><p>mGBA (GBA)</p></td>
 <td><p>✓</p></td>
@@ -367,7 +368,6 @@
 </table>
 </div>
 <p><a class="reference external" href="https://emulation.gametechwiki.com/index.php/FinalBurn_Neo">Full list of supported Arcade machines here</a></p>
-<p>* On Apple Silicon (arm64), Gambatte (GB) is skipped by default in the CMake build.</p>
 <p>† Built by default when <code class="docutils literal notranslate"><span class="pre">BUILD_N64=ON</span></code> and OpenGL headers are available. If headers are missing, the build skips the N64 core.</p>
 <p>‡ Only available when hardware rendering is enabled (<code class="docutils literal notranslate"><span class="pre">ENABLE_HW_RENDER=ON</span></code>). Hardware rendering support is currently Linux-only in this project.</p>
 </section>

@@ -11,7 +11,7 @@
 <link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="macOS Installation" href="../macos_installation/" /><link rel="prev" title="Getting Started" href="../getting_started/" />
         <link rel="canonical" href="https://stable-retro.farama.org/linux_installation.html" />
 
-    <link rel="shortcut icon" href="../_static/favicon.png"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
         <title>Linux Installation - Stable-Retro Documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
@@ -221,13 +221,14 @@
 <li class="toctree-l1"><a class="reference internal" href="../supported_games/">Supported Games</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developing/">Development</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../integration/">Game Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/">Controllers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../python/">Python API</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Development</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../release_notes/">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro">Github</a></li>
-<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/master/docs/README.md">Contribute to the Docs</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/Farama-Foundation/stable-retro/blob/main/docs/README.md">Contribute to the Docs</a></li>
 </ul>
 
 </div>
@@ -290,7 +291,7 @@
 <section id="requirements">
 <h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p>Python 3.10 to 3.14</p></li>
+<li><p>Python 3.11 to 3.14</p></li>
 <li><p>Linux (manylinux1 compatible)</p></li>
 <li><p>CPU with SSE3 or better</p></li>
 <li><p>Ubuntu 22.04 is recommended</p></li>
@@ -422,7 +423,7 @@ make<span class="w"> </span>-j<span class="k">$(</span>nproc<span class="k">)</s
 <section id="common-issues">
 <h3>Common Issues<a class="headerlink" href="#common-issues" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><strong>Import errors</strong>: Ensure you have the correct Python version (3.10-3.14)</p></li>
+<li><p><strong>Import errors</strong>: Ensure you have the correct Python version (3.11-3.14)</p></li>
 <li><p><strong>Missing shared libraries</strong>: Install the required system dependencies listed above</p></li>
 <li><p><strong>Permission errors</strong>: You may need to use <code class="docutils literal notranslate"><span class="pre">pip3</span> <span class="pre">install</span> <span class="pre">--user</span></code> or a virtual environment</p></li>
 <li><p><strong>32-bit systems</strong>: Not supported due to compatibility issues with some cores</p></li>
