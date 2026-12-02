@@ -111,9 +111,11 @@ setup(
         "stable_retro.scripts",
         "stable_retro.import",
         "stable_retro.examples",
+        "stable_retro.gpu",
         "stable_retro.testing",
     ],
     package_data={
+        "stable_retro.gpu": ["genesis_profiles.json"],
         "stable_retro": [
             "cores/*.json",
             "cores/*_libretro*",
