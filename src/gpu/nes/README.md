@@ -15,7 +15,7 @@ The selected core source retains its GPL-2.0-or-later notices and the GPL
 text in `cores/nes/Copying`. Generated headers identify the derivative and
 embed the original notices in the extension's `machine_license` attribute.
 Distribute the corresponding `cores/nes` sources, these adaptation/build
-scripts, the shared declaration helpers under `src/gpu/genesis`, and the
+scripts, the shared declaration helpers under `cores/gpu/common`, and the
 licenses with GPU binaries. Do not relabel the emulator as MIT.
 No commercial ROM or save-state data is added.
 

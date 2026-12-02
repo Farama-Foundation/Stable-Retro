@@ -20,6 +20,7 @@ endif()
 set(STABLE_RETRO_CUDA_ARCHITECTURES
     native
     CACHE STRING "CUDA architectures for the GPU backend")
+set(GPU_CODEGEN_INPUTS "${PROJECT_SOURCE_DIR}/cores/gpu/common/codegen.py")
 
 if(BUILD_GPU_NES)
   if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
@@ -41,9 +42,7 @@ if(BUILD_GPU_NES)
            "${CMAKE_CURRENT_SOURCE_DIR}/nes/build/machine_license.h"
     COMMAND "${Python_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/nes/generate_machine.py"
-    DEPENDS ${NES_CUDA_INPUTS}
-            "${CMAKE_CURRENT_SOURCE_DIR}/genesis/generate_machine.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/genesis/generate.py"
+    DEPENDS ${NES_CUDA_INPUTS} ${GPU_CODEGEN_INPUTS}
             "${PROJECT_SOURCE_DIR}/cores/nes/Copying"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM)
@@ -138,6 +137,7 @@ if(BUILD_GPU_GENESIS OR BUILD_GPU_GENESIS_PROBE)
       --nvcc "${CMAKE_CUDA_COMPILER}" --arch "${STABLE_RETRO_GENESIS_CUDA_ARCH}"
       --output-dir "${PYLIB_DIRECTORY}/stable_retro"
     DEPENDS ${GENESIS_CUDA_INPUTS}
+            ${GPU_CODEGEN_INPUTS}
             "${CMAKE_CURRENT_SOURCE_DIR}/execution_cuda.h"
             "${GENESIS_CUDA_CONFIG}"
             "${CMAKE_CURRENT_LIST_FILE}"
