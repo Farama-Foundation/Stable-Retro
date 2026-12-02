@@ -50,5 +50,30 @@
       "VeryEasy.LiuKang-14": "f1cdc479b6b6c8a9a5029fd78799afdfe1f92ccf70a12a325f31ee23ee9d587a",
       "VeryEasy.LiuKang-15": "8e68d91dd76ea4b522edb570021227009d083bbeaf07c39584995880ff82d120"
     }
+  },
+  "SonicTheHedgehog-Genesis-v0": {
+    "rom_size": 524288,
+    "rom_sha1": "69e102855d4389c3fd1a8f3dc7d193f8eee5fe5b",
+    "rom_sha256": "1b7f6635bd713f37f3c2f44f302b872c2e3c5f56e63637918dad4637146900fd",
+    "peripherals": 1,
+    "states": {
+      "GreenHillZone.Act1": "fd74cf17e0f8b63e9b66491b2af444ce9d4fdd5803e642bdbde99cff0fd943d8",
+      "GreenHillZone.Act2": "d6b662d84e83051369d3d20de2b5f9ed87e4f0549302fbaf39e802848745b6de",
+      "GreenHillZone.Act3": "d30c21095cbd226c31d7cb424eba2cd157ee8b63be301af6cc026d9cdad2ed58",
+      "LabyrinthZone.Act1": "310ce2943a268601217f4463f8bc23c0021069b0daa9ffd5225681259343fda5",
+      "LabyrinthZone.Act2": "2f789c963aeb3a7f200300b4060dd3904f635c87918ac60177f9e136b1e1c1df",
+      "LabyrinthZone.Act3": "7afc43abf6e798438195d5c758dd819b4bd39e527259f5ae23691bdbb0f2e683",
+      "MarbleZone.Act1": "615d552dbc0cccc62cd5fceea094dda5bf5963966c371a780fe0a8a027ffad51",
+      "MarbleZone.Act2": "926151fc93bb12fffe7fc2108418436b75516dc31ce1249d33d97846540feda1",
+      "MarbleZone.Act3": "d633b50d670c6d7f0965154d88fc69411a29d68a31cef0313df100e463bf0440",
+      "ScrapBrainZone.Act1": "b7e4865ced4d28ecf655506ddb02dd505f9fb93580c8c25f451dda0af5d201db",
+      "ScrapBrainZone.Act2": "2a7b727f11f9e44cab94d669f06d7e86d8680b77ef08b8745738acb2540cef30",
+      "SpringYardZone.Act1": "3a06300d0dc7d4ac6184eca9d7d242c1992fecec0d0488032a827949f6d1bda5",
+      "SpringYardZone.Act2": "187ed231c06fce5e653a8ca501f2a4bed6060440e0bd9d11723b0f82343a815c",
+      "SpringYardZone.Act3": "d16cbcb43ce09dbb2db406261c3400dd36b08d7d1ac862ed9295089eb3afe763",
+      "StarLightZone.Act1": "642d231b920b84c663523c67e2446cb6cc9e81646a66af98b14a7acb2fb06eff",
+      "StarLightZone.Act2": "3064cc00279064c31e2a378d456953791eb741d6665e7b7c371320527d675f71",
+      "StarLightZone.Act3": "d28f7592815c481d500416e4e83be9fbae4efe5c6e4637a9a0b11558cfbff9c0"
+    }
   }
 }

@@ -196,6 +196,7 @@ def test_device_action_encoders_reject_invalid_pointers(
     params=[
         "Airstriker-Genesis-v0",
         "MortalKombatII-Genesis-v0",
+        "SonicTheHedgehog-Genesis-v0",
         "SuperMarioBros-Nes-v0",
     ],
 )

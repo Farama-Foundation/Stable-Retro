@@ -7,7 +7,7 @@ libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
 | Component | Current implementation |
 | --- | --- |
 | NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
-| Genesis CUDA | Batched Airstriker/Mortal Kombat II references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
+| Genesis CUDA | Batched Airstriker, Mortal Kombat II and Sonic the Hedgehog references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
 
 The NES prototype is restricted to `SuperMarioBros-Nes-v0`, its reference
@@ -23,11 +23,16 @@ both CPUs, VDP, controllers, bus scheduling and sound-chip timing.
 | --- | --- |
 | `Airstriker-Genesis-v0` | `Level1` |
 | `MortalKombatII-Genesis-v0` | All 35 bundled starting states; default `Level1.JaxVsBaraka` |
+| `SonicTheHedgehog-Genesis-v0` | All 17 bundled starting states, default `GreenHillZone.Act1` |
 
-This includes the Very Easy/Very Hard progressions, bosses and alternate
+The MK2 states include the Very Easy/Very Hard progressions, bosses and alternate
 fighters. `Level1.LiuKangVsJax.2P` can be loaded, but only player one is
 controlled; this does not add a second-agent API. Unlisted or modified state
 files, other cartridges, regions and peripherals are not qualified.
+
+Sonic's default JSON scenario rewards score increases and ends the episode at
+zero lives. The separate `contest` and `xpos` scenarios require Lua and can be
+used with the CPU environment.
 
 ## Source layout
 
@@ -73,7 +78,7 @@ Normal imports do not load CUDA, HIP, PyTorch, or SB3.
 
 ## Batched API
 
-Import your own legally obtained Mario or MK2 ROM using the normal import workflow.
+Import your own legally obtained Mario, MK2 or Sonic ROM using the normal import workflow.
 The GPU implementation does not download ROMs.
 
 ```python
@@ -264,6 +269,12 @@ Masked reset, snapshot replay and render-enabled/render-disabled diagnostic
 execution have separate tests. Passing these traces does not establish general
 hardware accuracy.
 
+Sonic matched the CPU emulator over 12,220 frames, comparing all 65,536 RAM
+bytes, raw RGB, rewards, termination, truncation and all 11 info variables.
+The comparisons covered 300 frames from each of 17 bundled states and four
+longer Green Hill traces, including game over and the transition to Act 2.
+Each trace also checked two-console snapshot replay and selective resets.
+
 Airstriker additionally passed three 1,800-frame public-API traces: pulsed
 shooting with horizontal movement, independent seeded random input, and
 no input. Every frame matched CPU canonical RAM, raw RGB, rewards, done and
@@ -298,7 +309,7 @@ scripts/test-python.sh tests/test_python/test_gpu_genesis_integration.py
 STABLE_RETRO_REQUIRE_CUDA=1 \
 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
 STABLE_RETRO_REQUIRE_SB3=1 \
-scripts/test-python.sh tests/test_python/test_gpu_mk2.py
+scripts/test-python.sh tests/test_python/test_gpu_mk2.py tests/test_python/test_gpu_sonic.py
 
 STABLE_RETRO_REQUIRE_CUDA=1 \
 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
@@ -323,6 +334,8 @@ Reference inputs:
 | Mario ROM SHA-1 | `ea343f4e445a9050d4b4fbac2c77d0693b1d0922` |
 | Decompressed Level1-1 SHA-256 | `44d7fade12fe2540342538a28d9af65f204897d5bfc478fedc5148917624a5d7` |
 | Airstriker ROM SHA-1 | `a8be7b0ca850119b167f9644e6a4a22e983d61a4` |
+| Sonic ROM SHA-1 | `69e102855d4389c3fd1a8f3dc7d193f8eee5fe5b` |
+| Decompressed GreenHillZone.Act1 SHA-256 | `fd74cf17e0f8b63e9b66491b2af444ce9d4fdd5803e642bdbde99cff0fd943d8` |
 | Decompressed Level1 SHA-256 | `915ee3eb5efe77ff692bfafbcef642820b0de371467a26cf7981d98f5fd618d1` |
 | MK2 ROM SHA-1 | `af6d2db16f2b76940ff5a9738f1e00c4e7ea485e` |
 | Decompressed Level1.JaxVsBaraka SHA-256 | `11a6e7ce3b59ff6f66dcdc46ff9934235592be434d464533234a94c56d240038` |
@@ -389,6 +402,39 @@ and `n_steps=128`, giving much smaller rollouts and a different update cadence
 than the GPU run. This is not a matched learning-speed comparison. In
 particular, the optimized MK2 GPU result does not establish superiority over
 the 16-worker CPU pipeline.
+
+### Sonic PPO throughput
+
+On a Ryzen 9 7950X and RTX 4060 Ti (16 GiB), both emulator backends trained
+the same stock SB3 CNN policy on the GPU. One step advances one Genesis frame.
+The rates include observation preprocessing, policy inference, rollout storage
+and PPO updates. Timing starts after one complete warm-up rollout and update.
+
+| Emulator | Environments | Timed transitions | Aggregate steps/s |
+| --- | ---: | ---: | ---: |
+| CPU | 8 | 8,192 | 2,450 |
+| CUDA | 8 | 8,192 | 225 |
+| CPU | 16 | 16,384 | 3,009 |
+| CUDA | 512 | 196,608 | 3,321 |
+| CUDA | 1,024 | 393,216 | 3,473 |
+
+The two eight-environment runs produced identical final policy weights.
+Larger batches collected more transitions between updates. All runs started
+at Green Hill Zone Act 1 with four stacked 84×84 grayscale frames, horizontal
+movement and jump, and sign-clipped score rewards. PPO used 128 steps per
+environment per rollout, minibatches of 256, four epochs and seed 42.
+
+To reproduce the table, install the GPU training dependencies and OpenCV,
+then run these commands sequentially from the repository root:
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m scripts.benchmark_sonic_ppo cpu 8 --rollouts 8
+python -m scripts.benchmark_sonic_ppo cuda 8 --rollouts 8
+python -m scripts.benchmark_sonic_ppo cpu 16 --rollouts 8
+python -m scripts.benchmark_sonic_ppo cuda 512
+python -m scripts.benchmark_sonic_ppo cuda 1024
+```
 
 ### Collection and memory
 
