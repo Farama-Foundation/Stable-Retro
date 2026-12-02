@@ -54,8 +54,8 @@ The optional `BUILD_GPU_NES` CMake target generates and compiles the port.
 CPU-only installation is unchanged. Standalone commands:
 
 ```sh
-python src/gpu/nes/build.py --host-only
-python src/gpu/nes/build.py --nvcc /path/to/nvcc --arch 89
+python cores/gpu/nes/build.py --host-only
+python cores/gpu/nes/build.py --nvcc /path/to/nvcc --arch 89
 STABLE_RETRO_REQUIRE_CUDA=1 \
 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
 STABLE_RETRO_REQUIRE_SB3=1 \

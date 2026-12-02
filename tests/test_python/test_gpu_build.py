@@ -18,13 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.mark.parametrize("entry_point", ["generate_machine.py", "build.py"])
 def test_gpu_tools_import_without_the_other_platform(tmp_path, platform, entry_point):
     root = tmp_path / "isolated checkout"
-    port = root / "src/gpu" / platform
+    port = root / "cores/gpu" / platform
     port.mkdir(parents=True)
     names = ["generate_machine.py", "build.py"]
     if platform == "genesis":
         names.append("generate.py")
     for name in names:
-        shutil.copyfile(ROOT / "src/gpu" / platform / name, port / name)
+        shutil.copyfile(ROOT / "cores/gpu" / platform / name, port / name)
     common = root / "cores/gpu/common"
     common.mkdir(parents=True)
     shutil.copyfile(ROOT / "cores/gpu/common/codegen.py", common / "codegen.py")
@@ -68,12 +68,12 @@ def test_nes_build_relative_output_is_resolved_from_callers_directory(
         "generate_machine",
         SimpleNamespace(
             BUILD=root / "generated",
-            HERE=root / "src/gpu/nes",
+            HERE=root / "cores/gpu/nes",
             ROOT=root,
             generate=lambda: None,
         ),
     )
-    source = Path(__file__).resolve().parents[2] / "src/gpu/nes/build.py"
+    source = ROOT / "cores/gpu/nes/build.py"
     spec = spec_from_file_location("nes_build_output_test", source)
     builder = module_from_spec(spec)
     spec.loader.exec_module(builder)

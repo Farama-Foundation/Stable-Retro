@@ -29,6 +29,20 @@ fighters. `Level1.LiuKangVsJax.2P` can be loaded, but only player one is
 controlled; this does not add a second-agent API. Unlisted or modified state
 files, other cartridges, regions and peripherals are not qualified.
 
+## Source layout
+
+| Directory | Responsibility |
+| --- | --- |
+| `cores/nes/`, `cores/genesis/` | Unmodified vendored CPU/libretro cores |
+| `cores/gpu/nes/`, `cores/gpu/genesis/` | Maintained per-platform generators, pinned source hashes, machine implementations, snapshot codecs and license notes |
+| `cores/gpu/common/` | Shared build-time declaration, callback and snapshot-code generation |
+| `src/gpu/` | Shared runtime infrastructure, scenarios, image preprocessing and launch helpers |
+| `stable_retro/gpu/` | Python batch API and stock SB3 adapter |
+
+The GPU ports are first-party adaptations outside the vendored CPU trees.
+Moving the ports and extracting their common generator tooling does not change
+the machine snapshot schemas or public APIs.
+
 ## Build
 
 The optional targets currently require Linux, a CUDA 12+ toolkit, and CMake
@@ -427,7 +441,7 @@ actions, three repeats, 40 warm-up frames and 20 timed frames. Setup, resets,
 warm-up, policy inference and training are excluded. NumPy rates include action
 processing, scenarios, info dictionaries and observation downloads. They are
 not full training rates or performance guarantees for every starting state.
-Detailed batch-size results and methodology are in `src/gpu/genesis/README.md`.
+Detailed batch-size results and methodology are in `cores/gpu/genesis/README.md`.
 
 ## Genesis scope and AMD handoff
 
@@ -453,13 +467,13 @@ legacy explicit diagnostic target remains available:
 ```sh
 cmake -DBUILD_GPU_GENESIS_PROBE=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 .
 cmake --build . --target stable_retro_genesis_cuda_probe
-TMPDIR="$PWD/src/gpu/genesis/build" \
+TMPDIR="$PWD/cores/gpu/genesis/build" \
 scripts/test-python.sh tests/test_python/test_gpu_genesis_cpu.py -q
 ```
 
 With only `BUILD_GPU_GENESIS_PROBE=ON`, that target is excluded from ordinary
 builds. `BUILD_GPU_GENESIS=ON` includes the full module and shared CUDA scenario
-runtime in normal package builds. See `src/gpu/genesis/README.md` for source
+runtime in normal package builds. See `cores/gpu/genesis/README.md` for source
 pinning, generation, checkpoint schema and differential evidence.
 
 `capabilities()["hip"]["implemented"]` is false. Selecting `backend="hip"` or
@@ -475,7 +489,7 @@ The NES backend is a CUDA adaptation of Stable Retro's existing FCEUmm core,
 not a from-scratch emulator and not a NeSLE derivative. It preserves the
 6502, scanline PPU, palette, controller and APU/DMC timing logic, while making
 mutable state and callbacks independent per console. PCM output is disabled.
-The unmodified CPU core remains the reference. See `src/gpu/nes/README.md`
+The unmodified CPU core remains the reference. See `cores/gpu/nes/README.md`
 for source pinning and the host-buildable adaptation.
 
 FCEUmm retains its GPL-2.0-or-later notices and corresponding-source

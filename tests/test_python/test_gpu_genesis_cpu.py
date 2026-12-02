@@ -19,7 +19,7 @@ gpu = (
     else pytest.importorskip("stable_retro._genesis_cuda")
 )
 ROOT = Path(__file__).resolve().parents[2]
-ORACLE = ROOT / "src/gpu/genesis/build/cpu_reference.so"
+ORACLE = ROOT / "cores/gpu/genesis/build/cpu_reference.so"
 
 
 @pytest.fixture(scope="module")

@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-#include "../src/gpu/nes/build/machine_generated.h"
+#include "../cores/gpu/nes/build/machine_generated.h"
 
 using fceumm_machine::Machine;
 

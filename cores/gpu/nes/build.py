@@ -37,6 +37,7 @@ def build(host_only=False, nvcc=None, architecture="89", output_dir=None):
                 "-diag-error=20011,20014",
             ]
         ),
+        "-I" + str(ROOT / "src"),
         "-I" + str(ROOT / "third-party/pybind11/include"),
         "-I" + sysconfig.get_path("include"),
         str(HERE / ("host.cpp" if host_only else "machine.cu")),

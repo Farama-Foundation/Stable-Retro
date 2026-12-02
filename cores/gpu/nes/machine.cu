@@ -1,5 +1,5 @@
 #include <cuda_runtime.h>
-#include "../execution_cuda.h"
+#include "gpu/execution_cuda.h"
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>

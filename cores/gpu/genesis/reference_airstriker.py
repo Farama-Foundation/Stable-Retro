@@ -102,7 +102,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("src/gpu/genesis/build/airstriker_cpu_reference.json"),
+        default=Path("cores/gpu/genesis/build/airstriker_cpu_reference.json"),
     )
     args = parser.parse_args()
     if not 1 <= args.frames <= 100000:
