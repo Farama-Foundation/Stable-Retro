@@ -4,7 +4,7 @@ firstpage:
 lastpage:
 ---
 
-```{project-logo} _static/img/stable-retro-text.png
+```{project-logo} _static/img/stable-retro-text-transparent.png
 :alt: Stable-Retro Logo
 :class: farama-black-logo-invert
 ```

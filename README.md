@@ -2,7 +2,7 @@
 
 <p align="center">
     <a href="https://gymnasium.farama.org/" target = "_blank">
-    <img src="docs/_static/img/stable-retro-text.png" width="500px" />
+    <img src="https://raw.githubusercontent.com/Farama-Foundation/Stable-Retro/main/readme-logo-grey.png" width="500px" />
 </a></p>
 
 A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic video games into Gymnasium environments for reinforcement learning') with additional games, emulators and supported platforms. Since gym-retro is in maintenance now, you can instead submit PRs with new games or features here in stable-retro.
