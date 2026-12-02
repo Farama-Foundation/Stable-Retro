@@ -297,9 +297,11 @@ struct PyGameData {
 		return outer;
 	}
 
-	void updateRam() {
+	void updateRam(bool updateScenario) {
 		m_data.updateRam();
-		m_scen.update();
+		if (updateScenario) {
+			m_scen.update();
+		}
 	}
 
 	py::object lookupValue(py::str name) const {
@@ -541,7 +543,7 @@ PYBIND11_MODULE(_retro, m) {
 		.def("reset", &PyGameData::reset)
 		.def("filter_action", &PyGameData::filterAction)
 		.def("valid_actions", &PyGameData::validActions)
-		.def("update_ram", &PyGameData::updateRam)
+		.def("update_ram", &PyGameData::updateRam, py::arg("update_scenario") = true)
 		.def("lookup_value", &PyGameData::lookupValue)
 		.def("set_value", &PyGameData::setValue)
 		.def("lookup_all", &PyGameData::lookupAll)

@@ -39,6 +39,42 @@ The default observations are RGB images of the game, but you can view RAM values
    :members:
 ```
 
+## Skipping non-gameplay frames
+
+After reset, `env.advance_frames(count=1, action=None)` runs a positive integer
+number of emulator frames and returns the final image or RAM observation. All
+players release their buttons by default. Pass an action from the environment's
+action space to hold it for the entire advance. Movies record every input frame,
+and human rendering displays the final frame.
+
+The scenario clock, reward totals, and termination state stay at their last
+evaluated values during the skip. The next `step()` measures RAM deltas from
+the final skipped frame. Lua reward and done callbacks resume on that step,
+so any history they maintain still reflects their previous call.
+
+For a known-length sequence, call `env.advance_frames(60)` to skip 60 frames.
+For a variable-length sequence, wrap the base `RetroEnv` directly, before any
+observation or action wrappers. This example assumes the game integration
+defines an `in_cutscene` RAM variable in `data.json`.
+
+```python
+import gymnasium as gym
+
+
+class SkipCutscene(gym.Wrapper):
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        if terminated or truncated or not info["in_cutscene"]:
+            return obs, reward, terminated, truncated, info
+
+        for _ in range(3600):
+            obs = self.env.advance_frames()
+            if not self.env.data["in_cutscene"]:
+                info.update(self.env.data.lookup_all())
+                return obs, reward, terminated, truncated, info
+        raise RuntimeError("Cutscene exceeded the 3600-frame limit")
+```
+
 ## Multiplayer Environments
 
 A small number of games support multiplayer. To use this feature, pass
