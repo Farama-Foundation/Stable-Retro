@@ -28,10 +28,10 @@ RETRO_GPU_HD inline int64_t readVariable(const uint8_t* ram, const int64_t* spec
 		const uint8_t byte = ram[spec[0] + (spec[2] ? i : width - i - 1)];
 		switch (spec[3]) {
 		case 2:
-			value = value * 10 + (byte & 15);
+			value = value * 10 + (byte & 15) % 10;
 			break;
 		case 3:
-			value = value * 100 + (byte >> 4) * 10 + (byte & 15);
+			value = value * 100 + ((byte >> 4) % 10) * 10 + (byte & 15) % 10;
 			break;
 		default:
 			value = value * 256 + byte;
@@ -91,7 +91,18 @@ RETRO_GPU_HD inline float reward(const ScenarioProgram& program, const int64_t* 
 	float result = 0;
 	for (int i = 0; i < program.rewardCount; ++i) {
 		const float measured = static_cast<float>(measure(program.rewards + i * 4, values, previous));
-		result += measured * program.weights[i * 2 + (measured < 0)];
+		const float weight = program.weights[i * 2 + (measured < 0)];
+		// The CPU rounds each product before adding it to the running total.
+#ifdef __CUDA_ARCH__
+		const float term = measured == 0 ? measured : __fmul_rn(measured, weight);
+#else
+		const float term = measured == 0 ? measured : measured * weight;
+#endif
+		if (i == 0 && program.rewards[0] == -1) {
+			result = term;
+		} else {
+			result += term;
+		}
 	}
 	return result;
 }

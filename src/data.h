@@ -150,6 +150,8 @@ public:
 		float calculate(int64_t value, int64_t delta) const;
 	};
 
+	using RewardVariables = std::unordered_map<std::string, RewardSpec>;
+
 	struct DoneSpec {
 		Measurement measurement;
 		Operation op;
@@ -206,7 +208,7 @@ private:
 
 	std::vector<std::pair<std::string, std::string>> m_scripts;
 
-	std::unordered_map<std::string, RewardSpec> m_rewardVars[MAX_PLAYERS];
+	RewardVariables m_rewardVars[MAX_PLAYERS];
 	RewardSpec m_rewardTime[MAX_PLAYERS];
 	std::pair<std::string, std::string> m_rewardFunc[MAX_PLAYERS];
 

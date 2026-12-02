@@ -14,6 +14,38 @@ from cores.gpu.common.codegen import snapshot_helpers
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="CUDA extensions target Linux")
+def test_gpu_off_removes_staged_extensions_for_current_python(tmp_path):
+    package = tmp_path / "stable_retro"
+    package.mkdir()
+    abi = sysconfig.get_config_var("SOABI")
+    suffix = sysconfig.get_config_var("EXT_SUFFIX")
+    disabled = [
+        package / (module + ending)
+        for module in ("_nes_cuda", "_genesis_cuda", "_gpu_cuda")
+        for ending in (".so", suffix)
+    ]
+    keep = [package / "_gpu_cuda.other-abi.so", package / ("_retro" + suffix)]
+    for path in disabled + keep:
+        path.touch()
+    subprocess.run(
+        [
+            "cmake",
+            "-DCMAKE_SYSTEM_NAME=Linux",
+            "-DBUILD_GPU_NES=OFF",
+            "-DBUILD_GPU_GENESIS=OFF",
+            "-DBUILD_GPU_GENESIS_PROBE=OFF",
+            f"-DPYLIB_DIRECTORY={tmp_path}",
+            "-DPYEXT_SUFFIX=.so",
+            f"-DPython_SOABI={abi}",
+            "-P",
+            str(ROOT / "src/gpu/CMakeLists.txt"),
+        ],
+        check=True,
+    )
+    assert set(package.iterdir()) == set(keep)
+
+
 @pytest.mark.parametrize("platform", ["nes", "genesis"])
 @pytest.mark.parametrize("entry_point", ["generate_machine.py", "build.py"])
 def test_gpu_tools_import_without_the_other_platform(tmp_path, platform, entry_point):

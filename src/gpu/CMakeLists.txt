@@ -1,3 +1,35 @@
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # An editable install or a reused wheel staging directory can still contain
+  # importable extensions from the previous configuration.
+  set(_disabled_modules)
+  if(NOT BUILD_GPU_NES)
+    list(APPEND _disabled_modules _nes_cuda)
+  endif()
+  if(NOT BUILD_GPU_GENESIS AND NOT BUILD_GPU_GENESIS_PROBE)
+    list(APPEND _disabled_modules _genesis_cuda)
+  endif()
+  if(NOT BUILD_GPU_NES AND NOT BUILD_GPU_GENESIS)
+    list(APPEND _disabled_modules _gpu_cuda)
+  endif()
+  foreach(module IN LISTS _disabled_modules)
+    set(_output "${PYLIB_DIRECTORY}/stable_retro/${module}")
+    file(REMOVE "${_output}${PYEXT_SUFFIX}" "${_output}.so")
+    if(Python_SOABI)
+      file(REMOVE "${_output}.${Python_SOABI}.so")
+    endif()
+  endforeach()
+endif()
+
+if(NOT
+   (BUILD_GPU_NES
+    OR BUILD_GPU_GENESIS
+    OR BUILD_GPU_GENESIS_PROBE))
+  return()
+endif()
+if(NOT BUILD_PYTHON)
+  message(FATAL_ERROR "GPU targets require BUILD_PYTHON")
+endif()
+
 if(CMAKE_VERSION VERSION_LESS 3.24)
   message(FATAL_ERROR "The optional CUDA backend requires CMake 3.24 or newer")
 endif()

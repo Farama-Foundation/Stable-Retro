@@ -501,14 +501,7 @@ if(BUILD_PYTHON)
                         ${STATIC_LDFLAGS})
 endif()
 
-if(BUILD_GPU_NES
-   OR BUILD_GPU_GENESIS
-   OR BUILD_GPU_GENESIS_PROBE)
-  if(NOT BUILD_PYTHON)
-    message(FATAL_ERROR "GPU targets require BUILD_PYTHON")
-  endif()
-  add_subdirectory(src/gpu)
-endif()
+add_subdirectory(src/gpu)
 
 if(BUILD_TESTS)
   enable_testing()

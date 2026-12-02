@@ -50,12 +50,14 @@ Borrowed CUDA and DLPack views retain their Python batch owner.
 
 ## Build and qualify
 
-The optional `BUILD_GPU_NES` CMake target generates and compiles the port.
-CPU-only installation is unchanged. Standalone commands:
+Build the NES extension and shared CUDA scenario runtime from the repository
+root. Architecture 89 selects the RTX 4060 Ti used for qualification.
 
 ```sh
-python cores/gpu/nes/build.py --host-only
-python cores/gpu/nes/build.py --nvcc /path/to/nvcc --arch 89
+CUDACXX=/path/to/cuda/bin/nvcc \
+CMAKE_ARGS="-DBUILD_GPU_NES=ON -DSTABLE_RETRO_CUDA_ARCHITECTURES=89" \
+python -m pip install -e .
+
 STABLE_RETRO_REQUIRE_CUDA=1 \
 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
 STABLE_RETRO_REQUIRE_SB3=1 \
@@ -63,8 +65,8 @@ STABLE_RETRO_GPU_REFERENCE_FRAMES=6000 \
 scripts/test-python.sh tests/test_python/test_gpu_cuda.py
 ```
 
-The host build is an additional diagnostic, not a runtime fallback. CPU-only
-host-port execution and real CUDA execution must both be compared against
+For host-port diagnostics, run `python cores/gpu/nes/build.py --host-only`.
+CPU-only host-port execution and real CUDA execution must both be compared against
 the unmodified libretro core. Pixel/RAM/scenario parity precedes training or
 performance claims. Stock SB3 continues through the existing NumPy VecEnv
 adapter; this does not make its rollout collector GPU-resident.

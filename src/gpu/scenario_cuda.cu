@@ -148,8 +148,10 @@ __global__ void evaluateKernel(Retro::Gpu::ScenarioProgram program, const uint8_
 	for (int i = 0; i < program.variableCount; ++i) {
 		current[i] = Retro::Gpu::readVariable(ram + static_cast<size_t>(env) * stride, program.variables + i * 4);
 	}
-	rewards[env] = resetMask ? 0 : Retro::Gpu::reward(program, current, last);
-	dones[env] = resetMask ? 0 : Retro::Gpu::done(program, current, last);
+	if (rewards) {
+		rewards[env] = resetMask ? 0 : Retro::Gpu::reward(program, current, last);
+		dones[env] = resetMask ? 0 : Retro::Gpu::done(program, current, last);
+	}
 	for (int i = 0; i < program.variableCount; ++i) {
 		last[i] = current[i];
 	}
@@ -205,6 +207,7 @@ public:
 				spec[3] < 0 || spec[3] > 3 || (spec[3] < 2 && spec[1] > 4)) {
 				throw std::invalid_argument("Invalid RAM variable");
 			}
+			hasDecimal_ |= spec[3] >= 2;
 		}
 		for (py::ssize_t i = 0; i < rewards.shape(0); ++i) {
 			validateTerm(rewards.data(i), variableCount, true);
@@ -245,6 +248,11 @@ public:
 	}
 
 	void evaluate(const py::object& ram, const py::object& resetMask) {
+		evaluateRam(ram, resetMask, rewards_.data, dones_.data);
+	}
+
+private:
+	void evaluateRam(const py::object& ram, const py::object& resetMask, float* rewards, uint8_t* dones) {
 		int device;
 		check(cudaGetDevice(&device));
 		if (device != device_) {
@@ -276,11 +284,12 @@ public:
 		waitForProducer(interface);
 		evaluateKernel<<<(count_ + 127) / 128, 128>>>(
 			program_, reinterpret_cast<const uint8_t*>(pointer), count_, stride_, mask,
-			values_.data, previous_.data, rewards_.data, dones_.data);
+			values_.data, previous_.data, rewards, dones);
 		check(cudaGetLastError());
 		check(cudaStreamSynchronize(nullptr));
 	}
 
+public:
 	py::dict results() const {
 		py::dict result;
 		result["values"] = download(values_.data, { count_, program_.variableCount });
@@ -364,9 +373,18 @@ public:
 		}
 	}
 
-	void restoreState(const py::dict& state) {
+	void restoreState(const py::dict& state, const py::object& ram) {
 		validateState(state);
+		// Older snapshots can cache decimal values decoded from non-BCD nibbles.
+		// Rebuild the delta baseline from machine RAM and keep the saved step result.
+		const bool decodeValues = hasDecimal_ && !ram.is_none();
+		if (decodeValues) {
+			evaluateRam(ram, py::none(), nullptr, nullptr);
+		}
 		for (const auto& field : stateFields()) {
+			if (decodeValues && (field.pointer == values_.data || field.pointer == previous_.data)) {
+				continue;
+			}
 			const auto bytes = state[field.name].cast<std::string>();
 			check(cudaMemcpy(field.pointer, bytes.data(), field.size, cudaMemcpyHostToDevice));
 		}
@@ -400,6 +418,7 @@ private:
 	}
 
 	int count_, stride_, device_;
+	bool hasDecimal_ = false;
 	Retro::Gpu::ScenarioProgram program_{};
 	Buffer<int64_t> variables_, rewardTerms_, doneTerms_, values_, previous_;
 	Buffer<float> weights_, rewards_;
@@ -424,6 +443,6 @@ PYBIND11_MODULE(_gpu_cuda, module) {
 		.def("encode_actions", &ScenarioBatch::encodeActions)
 		.def("capture_state", &ScenarioBatch::captureState)
 		.def("validate_state", &ScenarioBatch::validateState)
-		.def("restore_state", &ScenarioBatch::restoreState)
+		.def("restore_state", &ScenarioBatch::restoreState, py::arg("state"), py::arg("ram") = py::none())
 		.def("pointers", &ScenarioBatch::pointers);
 }
