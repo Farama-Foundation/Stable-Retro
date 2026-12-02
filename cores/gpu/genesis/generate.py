@@ -325,7 +325,7 @@ def generate(output):
     ):
         header = (
             "/* Modified for the Stable Retro CUDA CPU feasibility probe.\n"
-            " * Reproduced by src/gpu/genesis/generate.py; see README.md.\n"
+            " * Reproduced by cores/gpu/genesis/generate.py; see README.md.\n"
             f" * Upstream tree: {TREE}\n */\n"
         )
         if name == "m68k":

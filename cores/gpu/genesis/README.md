@@ -80,20 +80,20 @@ Important reference details:
 From the repository root, with CUDA and Python development headers installed:
 
 ```sh
-venv/bin/python src/gpu/genesis/build.py \
+venv/bin/python cores/gpu/genesis/build.py \
   --nvcc /path/to/cuda/bin/nvcc --arch 89
 ```
 
 The helper builds `stable_retro._genesis_cuda` and the separate CPU diagnostic
 oracle. It uses bundled pybind11 headers, C++14, `-arch=sm_89`, and
-`-Xptxas=-O1`. Compiler intermediates stay in `src/gpu/genesis/build`.
+`-Xptxas=-O1`. Compiler intermediates stay in `cores/gpu/genesis/build`.
 `--cpu-only` builds only the original instruction diagnostics.
 
 By default, the extension is published in the source `stable_retro` directory.
 For CMake or wheel staging, supply the destination package directory directly:
 
 ```sh
-venv/bin/python src/gpu/genesis/build.py \
+venv/bin/python cores/gpu/genesis/build.py \
   --nvcc /path/to/cuda/bin/nvcc --arch 89 \
   --output-dir build/lib/stable_retro
 ```
@@ -104,7 +104,7 @@ directory. Missing directories are created. Publication uses a sibling staging
 file and atomic replacement, including when the destination is on a different
 filesystem; failed compilation leaves any existing extension untouched.
 Generated sources, compiler intermediates, and the CPU oracle remain under
-`src/gpu/genesis/build`.
+`cores/gpu/genesis/build`.
 
 The root optional custom target can keep invoking this helper: no separate
 Genesis CMake subdirectory is required. New source dependencies include
@@ -117,12 +117,12 @@ allowlist or maintain a separate copy of its hashes in C++.
 For isolated development, after running `generate_machine.py`:
 
 ```sh
-TMPDIR="$PWD/src/gpu/genesis/build" nvcc \
+TMPDIR="$PWD/cores/gpu/genesis/build" nvcc \
   -std=c++14 -O2 -Xptxas=-O1 -arch=sm_89 --shared \
   --compiler-options=-fPIC -DGENESIS_MACHINE_STANDALONE \
-  -Ithird-party/pybind11/include -I/usr/include/python3.12 \
-  src/gpu/genesis/machine.cu \
-  -o src/gpu/genesis/build/_genesis_machine_cuda.so
+  -Isrc -Ithird-party/pybind11/include -I/usr/include/python3.12 \
+  cores/gpu/genesis/machine.cu \
+  -o cores/gpu/genesis/build/_genesis_machine_cuda.so
 ```
 
 No generated header, object, binary, ROM, or state should be committed.
@@ -181,7 +181,7 @@ suite passes. Shared factories should continue to check that flag.
 Tests use only locally available media; no game content is added here.
 
 ```sh
-TMPDIR="$PWD/src/gpu/genesis/build" PATH="$PWD/venv/bin:$PATH" \
+TMPDIR="$PWD/cores/gpu/genesis/build" PATH="$PWD/venv/bin:$PATH" \
   scripts/test-python.sh tests/test_python/test_gpu_genesis_cpu.py \
   tests/test_python/test_gpu_genesis_cuda.py -q
 ```
@@ -290,8 +290,8 @@ faults; passing them alone is not whole-machine qualification.
 Required repository regression commands:
 
 ```sh
-TMPDIR="$PWD/src/gpu/genesis/build" CMAKE_BUILD_PARALLEL_LEVEL=2 scripts/test-cpp.sh
-TMPDIR="$PWD/src/gpu/genesis/build" PATH="$PWD/venv/bin:$PATH" scripts/test-python.sh -q
+TMPDIR="$PWD/cores/gpu/genesis/build" CMAKE_BUILD_PARALLEL_LEVEL=2 scripts/test-cpp.sh
+TMPDIR="$PWD/cores/gpu/genesis/build" PATH="$PWD/venv/bin:$PATH" scripts/test-python.sh -q
 ```
 
 The required native command passed **all eight suites** after the whole-machine
@@ -338,8 +338,9 @@ files refer to these notices and the unmodified original source.
 
 When distributing a binary, include the complete corresponding source required
 by the upstream license: `cores/genesis`, this directory (including `.inc`,
-`.json`, `.h`, `.cu`, and Python generators/build helpers), and other build
-components such as bundled pybind11 and `stable_retro/gpu/genesis_profiles.json`.
+`.json`, `.h`, `.cu`, and Python generators/build helpers), shared tooling in
+`cores/gpu/common`, runtime headers in `src/gpu`, and other build components
+such as bundled pybind11 and `stable_retro/gpu/genesis_profiles.json`.
 That manifest is both packaged Python data and a native build input. Do not
 ship an unaccompanied wheel or imply
 commercial-use permission. This is not an MIT-licensed emulator port.

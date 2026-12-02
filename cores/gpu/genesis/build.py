@@ -70,6 +70,7 @@ def build(nvcc, architecture, cpu_only=False, output_dir=None):
         f"-arch=sm_{architecture}",
         "--shared",
         "--compiler-options=-fPIC",
+        "-I" + str(ROOT / "src"),
         "-I" + str(ROOT / "third-party" / "pybind11" / "include"),
         "-I" + sysconfig.get_path("include"),
         "--resource-usage",

@@ -32,13 +32,13 @@ source in `cores/nes`, pinned to source tree
 GPL-2.0-or-later source notices and `cores/nes/Copying`; it is not
 relicensed under Stable Retro's MIT license. Distribute its corresponding
 source, adaptation/build scripts and notices with derived binaries.
-See `src/gpu/nes/README.md`. No NeSLE code is included.
+See `cores/gpu/nes/README.md`. No NeSLE code is included.
 
 The Genesis CUDA derivative retains the licenses of
 `cores/genesis/`, including the Genesis Plus GX non-commercial terms and
 the Musashi and Z80 notices. It is not relicensed under Stable Retro's MIT
 license. Distribute its complete corresponding source, generation/build
-scripts, and notices with derived binaries; see `src/gpu/genesis/README.md`.
+scripts, and notices with derived binaries; see `cores/gpu/genesis/README.md`.
 Neither GPU component includes commercial ROMs.
 
 ## JSON

@@ -15,7 +15,7 @@
 #include "build/machine_generated.h"
 #include "build/machine_license.h"
 #include "machine_snapshot.h"
-#include "../execution_cuda.h"
+#include "gpu/execution_cuda.h"
 
 namespace py = pybind11;
 using genesis_machine::Machine;

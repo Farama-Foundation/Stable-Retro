@@ -20,7 +20,8 @@ endif()
 set(STABLE_RETRO_CUDA_ARCHITECTURES
     native
     CACHE STRING "CUDA architectures for the GPU backend")
-set(GPU_CODEGEN_INPUTS "${PROJECT_SOURCE_DIR}/cores/gpu/common/codegen.py")
+set(GPU_CORES_DIR "${PROJECT_SOURCE_DIR}/cores/gpu")
+set(GPU_CODEGEN_INPUTS "${GPU_CORES_DIR}/common/codegen.py")
 
 if(BUILD_GPU_NES)
   if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
@@ -31,27 +32,29 @@ if(BUILD_GPU_NES)
     GLOB_RECURSE
     NES_CUDA_INPUTS
     CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/nes/*.py"
-    "${CMAKE_CURRENT_SOURCE_DIR}/nes/*.inc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/nes/*.json"
+    "${GPU_CORES_DIR}/nes/*.py"
+    "${GPU_CORES_DIR}/nes/*.inc"
+    "${GPU_CORES_DIR}/nes/*.json"
     "${PROJECT_SOURCE_DIR}/cores/nes/src/*.c"
     "${PROJECT_SOURCE_DIR}/cores/nes/src/*.h")
-  list(FILTER NES_CUDA_INPUTS EXCLUDE REGEX "/src/gpu/nes/build/")
+  list(FILTER NES_CUDA_INPUTS EXCLUDE REGEX "/cores/gpu/nes/build/")
   add_custom_command(
-    OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/nes/build/machine_generated.h"
-           "${CMAKE_CURRENT_SOURCE_DIR}/nes/build/machine_license.h"
-    COMMAND "${Python_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/nes/generate_machine.py"
+    OUTPUT "${GPU_CORES_DIR}/nes/build/machine_generated.h"
+           "${GPU_CORES_DIR}/nes/build/machine_license.h"
+    COMMAND "${Python_EXECUTABLE}" "${GPU_CORES_DIR}/nes/generate_machine.py"
     DEPENDS ${NES_CUDA_INPUTS} ${GPU_CODEGEN_INPUTS}
             "${PROJECT_SOURCE_DIR}/cores/nes/Copying"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM)
   add_library(
-    stable_retro_nes_cuda MODULE nes/machine.cu nes/build/machine_generated.h
-                                 nes/build/machine_license.h)
+    stable_retro_nes_cuda MODULE
+    "${GPU_CORES_DIR}/nes/machine.cu"
+    "${GPU_CORES_DIR}/nes/build/machine_generated.h"
+    "${GPU_CORES_DIR}/nes/build/machine_license.h")
   target_include_directories(
     stable_retro_nes_cuda
-    PRIVATE "${PROJECT_SOURCE_DIR}/third-party/pybind11/include"
+    PRIVATE "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/third-party/pybind11/include"
             ${Python_INCLUDE_DIRS})
   target_compile_options(
     stable_retro_nes_cuda
@@ -112,16 +115,16 @@ if(BUILD_GPU_GENESIS OR BUILD_GPU_GENESIS_PROBE)
     GLOB_RECURSE
     GENESIS_CUDA_INPUTS
     CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.py"
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.cu"
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.inc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/genesis/*.json"
+    "${GPU_CORES_DIR}/genesis/*.py"
+    "${GPU_CORES_DIR}/genesis/*.c"
+    "${GPU_CORES_DIR}/genesis/*.cu"
+    "${GPU_CORES_DIR}/genesis/*.h"
+    "${GPU_CORES_DIR}/genesis/*.inc"
+    "${GPU_CORES_DIR}/genesis/*.json"
     "${PROJECT_SOURCE_DIR}/cores/genesis/*.c"
     "${PROJECT_SOURCE_DIR}/cores/genesis/*.h"
     "${PROJECT_SOURCE_DIR}/third-party/pybind11/include/*.h")
-  list(FILTER GENESIS_CUDA_INPUTS EXCLUDE REGEX "/src/gpu/genesis/build/")
+  list(FILTER GENESIS_CUDA_INPUTS EXCLUDE REGEX "/cores/gpu/genesis/build/")
   set(GENESIS_CUDA_CONFIG
       "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/genesis_cuda_build_config.txt")
   file(
@@ -133,8 +136,8 @@ if(BUILD_GPU_GENESIS OR BUILD_GPU_GENESIS_PROBE)
   add_custom_command(
     OUTPUT "${GENESIS_CUDA_MODULE}"
     COMMAND
-      "${Python_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/src/gpu/genesis/build.py"
-      --nvcc "${CMAKE_CUDA_COMPILER}" --arch "${STABLE_RETRO_GENESIS_CUDA_ARCH}"
+      "${Python_EXECUTABLE}" "${GPU_CORES_DIR}/genesis/build.py" --nvcc
+      "${CMAKE_CUDA_COMPILER}" --arch "${STABLE_RETRO_GENESIS_CUDA_ARCH}"
       --output-dir "${PYLIB_DIRECTORY}/stable_retro"
     DEPENDS ${GENESIS_CUDA_INPUTS}
             ${GPU_CODEGEN_INPUTS}

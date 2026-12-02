@@ -10,7 +10,8 @@ Read only the files needed for the changed boundary:
 | Batch semantics and observations | `stable_retro/gpu/batch.py`, `stable_retro/gpu/genesis.py` |
 | Actions and declarative scenarios | `stable_retro/gpu/actions.py`, `stable_retro/gpu/scenario.py`, `src/gpu/scenario.h`, `src/gpu/scenario_cuda.cu` |
 | Stock SB3 compatibility | `stable_retro/gpu/sb3.py` |
-| Per-platform adaptation | `src/gpu/nes/`, `src/gpu/genesis/`, their READMEs and source-hash manifests |
+| Per-platform adaptation | `cores/gpu/nes/`, `cores/gpu/genesis/`, their READMEs and source-hash manifests |
+| Shared generator tooling | `cores/gpu/common/codegen.py`; no dependency from one platform's generator on another |
 | Launch and image processing | `src/gpu/execution_cuda.h`, `src/gpu/image_cuda.h` |
 | Optional builds and packaging | `CMakeLists.txt`, `src/gpu/CMakeLists.txt`, `setup.py`, `MANIFEST.in` |
 | Independent reference | Unmodified `cores/<platform>/` and the existing CPU environment |
