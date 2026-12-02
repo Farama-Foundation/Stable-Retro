@@ -66,6 +66,9 @@ only supported CUDA device identity.
 All GPU CMake options default to `OFF`. To disable them in an existing cached
 build, explicitly pass
 `-DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
+Reconfiguring on Linux removes the disabled extensions for the current Python
+from the package output directory. The shared scenario runtime stays available
+while either emulator backend is enabled.
 Normal imports do not load CUDA, HIP, PyTorch, or SB3.
 
 ## Batched API

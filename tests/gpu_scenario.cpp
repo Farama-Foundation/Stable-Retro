@@ -1,4 +1,5 @@
 #include "../src/gpu/scenario.h"
+#include "../src/memory.h"
 
 #include <gtest/gtest.h>
 
@@ -18,6 +19,18 @@ TEST(GpuScenario, DecodesReferenceMemoryTypes) {
 	EXPECT_EQ(readVariable(ram, littleEndian), 50462976);
 	EXPECT_EQ(readVariable(ram, digits), 12345);
 	EXPECT_EQ(readVariable(ram, packed), 1234);
+}
+
+TEST(GpuScenario, DecodesAllDecimalNibblesLikeCpu) {
+	const Retro::DataType digit("|n1");
+	const Retro::DataType packed("|d1");
+	const int64_t digitSpec[] = { 0, 1, 0, 2 };
+	const int64_t packedSpec[] = { 0, 1, 0, 3 };
+	for (unsigned i = 0; i < 256; ++i) {
+		const auto byte = static_cast<uint8_t>(i);
+		EXPECT_EQ(readVariable(&byte, digitSpec), digit.decode(&byte)) << i;
+		EXPECT_EQ(readVariable(&byte, packedSpec), packed.decode(&byte)) << i;
+	}
 }
 
 TEST(GpuScenario, PreservesDeltaRewardAndTimeSemantics) {

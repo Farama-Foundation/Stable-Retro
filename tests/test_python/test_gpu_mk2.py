@@ -11,7 +11,7 @@ import pytest
 import stable_retro as retro
 from stable_retro.gpu import capabilities
 from stable_retro.gpu.actions import action_table
-from stable_retro.gpu.genesis import GenesisBatch
+from stable_retro.gpu.genesis import REFERENCES, GenesisBatch
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def canonical_ram(cpu):
 
 @pytest.mark.parametrize(
     "state_name",
-    retro.data.list_states("MortalKombatII-Genesis-v0"),
+    sorted(REFERENCES["MortalKombatII-Genesis-v0"]["states"]),
 )
 def test_mk2_all_starting_states_match_cpu(mk2_cuda, state_name):
     frames = int(os.environ.get("STABLE_RETRO_GPU_STATE_REFERENCE_FRAMES", "300"))

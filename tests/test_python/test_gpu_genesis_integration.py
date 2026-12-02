@@ -41,6 +41,26 @@ def test_genesis_action_table_matches_cpu(airstriker):
         )
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_duplicate_action_group_masks_match_cpu(airstriker, tmp_path, reverse):
+    groups = [[["A"], ["B"]], [["A", "B"]]]
+    if reverse:
+        groups.reverse()
+    path = tmp_path / "scenario.json"
+    path.write_text(json.dumps({"actions": groups}))
+    with retro.make(airstriker, scenario=str(path), render_mode="rgb_array") as cpu:
+        masks = np.arange(1 << cpu.num_buttons, dtype=np.uint16)
+        expected = [cpu.data.filter_action(int(mask)) for mask in masks]
+        np.testing.assert_array_equal(
+            action_table("Genesis", True, groups=groups),
+            expected,
+        )
+        np.testing.assert_array_equal(
+            action_table("Genesis", False, groups=groups),
+            masks,
+        )
+
+
 def test_unqualified_genesis_cannot_start_emulation(airstriker, monkeypatch):
     monkeypatch.setattr(
         genesis,

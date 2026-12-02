@@ -25,8 +25,10 @@ static inline T _hypot(T x, T y) {
 #include <cstring>
 #include <map>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace py = pybind11;
 
@@ -574,4 +576,16 @@ PYBIND11_MODULE(_retro, m) {
 
 	m.def("core_path", &::corePath, py::arg("hint") = py::none());
 	m.def("data_path", &::dataPath, py::arg("hint") = py::none());
+	m.def("_scenario_reward_order", [](const std::vector<string>& names) {
+		// Scenario loads JSON object keys in sorted order, then evaluates the native map.
+		Scenario::RewardVariables variables;
+		for (const auto& name : names) {
+			variables.emplace(name, Scenario::RewardSpec{});
+		}
+		std::vector<string> order;
+		for (const auto& variable : variables) {
+			order.push_back(variable.first);
+		}
+		return order;
+	});
 }

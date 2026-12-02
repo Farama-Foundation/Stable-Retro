@@ -99,13 +99,6 @@ class GenesisBatch:
             ram_base=0xFF0000,
             ram_size=65536,
         )
-        self._program_sha256 = hashlib.sha256(
-            json.dumps(self.program.names).encode()
-            + self.program.variables.tobytes()
-            + self.program.rewards.tobytes()
-            + self.program.weights.tobytes()
-            + self.program.done.tobytes(),
-        ).hexdigest()
         if state == retro.State.DEFAULT:
             state = json.loads(integration_file("metadata.json").read_text())[
                 "default_state"
@@ -333,7 +326,7 @@ class GenesisBatch:
             "num_envs": self.num_envs,
             "rom_sha1": self.rom_sha1,
             "initial_state_sha256": self.state_sha256,
-            "scenario_sha256": self._program_sha256,
+            "scenario_sha256": self.program.sha256,
             "actions_sha256": hashlib.sha256(self._action_table.tobytes()).hexdigest(),
         }
 
@@ -364,7 +357,7 @@ class GenesisBatch:
         self._native.validate_state(state["machine"])
         self._scenario.validate_state(state["scenario"])
         self._native.restore_state(state["machine"])
-        self._scenario.restore_state(state["scenario"])
+        self._scenario.restore_state(state["scenario"], self._native.ram_device())
         self._ready[:] = True
 
     def close(self):

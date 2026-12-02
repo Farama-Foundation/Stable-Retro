@@ -1,3 +1,4 @@
+import json
 import os
 import pickle
 import subprocess
@@ -323,6 +324,99 @@ def reference(cuda):
             )
         pytest.skip("Local Super Mario Bros. ROM is not imported")
     return "SuperMarioBros-Nes-v0"
+
+
+def custom_scenario(tmp_path, types, scenario):
+    data_path = tmp_path / "data.json"
+    scenario_path = tmp_path / "scenario.json"
+    data_path.write_text(
+        json.dumps(
+            {"info": {k: {"type": v, "address": 0x160} for k, v in types.items()}},
+        ),
+    )
+    scenario_path.write_text(json.dumps(scenario))
+    return {"info": str(data_path), "scenario": str(scenario_path)}
+
+
+def test_decimal_rewards_done_and_snapshot_match_cpu(reference, tmp_path):
+    config = custom_scenario(
+        tmp_path,
+        {"packed": "|d1", "digit": "|n1"},
+        {
+            "reward": {
+                "variables": {
+                    "digit": {"measurement": "absolute", "reward": 1},
+                    "packed": {"reward": 1, "penalty": 1},
+                },
+            },
+            "done": {"variables": {"packed": {"op": "equal", "reference": 55}}},
+        },
+    )
+    with (
+        retro.make(reference, render_mode="rgb_array", **config) as cpu,
+        retro.make_vec(reference, 1, **config) as gpu,
+    ):
+        cpu.reset()
+        gpu.reset()
+        actions = np.zeros((1, cpu.num_buttons), dtype=np.uint8)
+        for frame in range(2):
+            _, reward, done, _, info = cpu.step(actions[0])
+            _, rewards, dones, _, infos = gpu.step(actions)
+            assert infos[0] == info == {"digit": 5, "packed": 55}
+            assert (rewards[0], dones[0]) == (reward, done)
+            assert done
+            np.testing.assert_array_equal(gpu.program.read(gpu.get_ram()), [[5, 55]])
+            if frame == 0:
+                state = gpu.get_state()
+                # Old snapshots stored 0xff as 15 and 165 in their delta baseline.
+                old_values = np.array([15, 165], dtype=np.int64).tobytes()
+                state["scenario"].update(values=old_values, previous=old_values)
+                gpu.set_state(state)
+                restored = gpu.get_state()["scenario"]
+                assert restored["rewards"] == state["scenario"]["rewards"]
+                assert restored["dones"] == state["scenario"]["dones"]
+                assert (
+                    restored["previous"]
+                    == restored["values"]
+                    == np.array([5, 55], dtype=np.int64).tobytes()
+                )
+            else:
+                assert reward == 5
+
+
+@pytest.mark.parametrize(
+    "time,weights,op",
+    [
+        (1, {"credit": 2**25, "debit": -(2**25)}, "nonzero"),
+        (0, {"a": 2**25, "b": -(2**25), "c": 1}, "nonzero"),
+        (-25.5, {"product": 0.1}, ""),
+    ],
+    ids=["time-first", "variable-order", "rounded-product"],
+)
+def test_reward_accumulation_matches_cpu(reference, tmp_path, time, weights, op):
+    config = custom_scenario(
+        tmp_path,
+        dict.fromkeys(weights, "|u1"),
+        {
+            "reward": {
+                "time": {"reward": time},
+                "variables": {
+                    name: {"measurement": "absolute", "op": op, "reward": value}
+                    for name, value in weights.items()
+                },
+            },
+        },
+    )
+    with (
+        retro.make(reference, render_mode="rgb_array", **config) as cpu,
+        retro.make_vec(reference, 1, **config) as gpu,
+    ):
+        cpu.reset()
+        gpu.reset()
+        actions = np.zeros((1, cpu.num_buttons), dtype=np.uint8)
+        _, reward, _, _, info = cpu.step(actions[0])
+        assert set(info.values()) == {255}
+        assert gpu.step(actions)[1][0] == reward
 
 
 @pytest.mark.parametrize("trace", ["run-jump", "random", "noop"])

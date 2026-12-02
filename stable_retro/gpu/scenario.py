@@ -1,8 +1,12 @@
 """Strict, device-independent compilation of the supported JSON scenario subset."""
 
+import hashlib
+import json
 import re
 
 import numpy as np
+
+from stable_retro._retro import _scenario_reward_order
 
 OPERATIONS = (
     "",
@@ -73,8 +77,9 @@ class ScenarioProgram:
         if not isinstance(reward_vars, dict):
             raise ValueError("reward.variables must be a JSON object")
         terms, weights = [], []
-        for name, spec in sorted(reward_vars.items()):
-            term, weight = self._reward(name, spec)
+        names = sorted(reward_vars)
+        for name in names:
+            term, weight = self._reward(name, reward_vars[name])
             terms.append(term)
             weights.append(weight)
         if "time" in reward:
@@ -88,6 +93,21 @@ class ScenarioProgram:
         instructions = []
         self._done(scenario.get("done", {}), instructions, 0)
         self.done = np.array(instructions, dtype=np.int64).reshape(-1, 6)
+        # Snapshot v1 hashes variables lexically, followed by the time term.
+        self.sha256 = hashlib.sha256(
+            json.dumps(self.names).encode()
+            + self.variables.tobytes()
+            + self.rewards.tobytes()
+            + self.weights.tobytes()
+            + self.done.tobytes(),
+        ).hexdigest()
+
+        indices = {name: i for i, name in enumerate(names)}
+        # CPU Scenario starts with time, then iterates its native reward map.
+        order = [len(names)] if "time" in reward else []
+        order.extend(indices[name] for name in _scenario_reward_order(names))
+        self.rewards = self.rewards[order]
+        self.weights = self.weights[order]
 
     def _term(self, name, spec, default_measurement):
         if name is not None and name not in self.names:
@@ -154,10 +174,12 @@ class ScenarioProgram:
             for byte in order:
                 value = ram[:, offset + byte].astype(np.int64)
                 if kind == 2:
-                    result[:, index] = result[:, index] * 10 + (value & 15)
+                    result[:, index] = result[:, index] * 10 + (value & 15) % 10
                 elif kind == 3:
                     result[:, index] = (
-                        result[:, index] * 100 + (value >> 4) * 10 + (value & 15)
+                        result[:, index] * 100
+                        + (value >> 4) % 10 * 10
+                        + (value & 15) % 10
                     )
                 else:
                     result[:, index] = result[:, index] * 256 + value
