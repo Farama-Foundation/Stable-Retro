@@ -24,6 +24,23 @@ THE SOFTWARE.
 
 # Libraries used
 
+## Optional GPU emulation
+
+The optional NES CUDA prototype is a derivative of the existing FCEUmm
+source in `cores/nes`, pinned to source tree
+`3aaa3a62b80bbb3c3d5056aaac252c92724295bc`. It retains the original
+GPL-2.0-or-later source notices and `cores/nes/Copying`; it is not
+relicensed under Stable Retro's MIT license. Distribute its corresponding
+source, adaptation/build scripts and notices with derived binaries.
+See `src/gpu/nes/README.md`. No NeSLE code is included.
+
+The Genesis CUDA derivative retains the licenses of
+`cores/genesis/`, including the Genesis Plus GX non-commercial terms and
+the Musashi and Z80 notices. It is not relicensed under Stable Retro's MIT
+license. Distribute its complete corresponding source, generation/build
+scripts, and notices with derived binaries; see `src/gpu/genesis/README.md`.
+Neither GPU component includes commercial ROMs.
+
 ## JSON
 ```
     __ _____ _____ _____

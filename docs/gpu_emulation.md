@@ -1,0 +1,489 @@
+# Experimental GPU emulation
+
+This is a **partial implementation**, not a GPU replacement for the supported
+libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
+`retro` compatibility imports remain unchanged.
+
+| Component | Current implementation |
+| --- | --- |
+| NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
+| Genesis CUDA | Batched Airstriker/Mortal Kombat II references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
+| AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
+
+The NES prototype is restricted to `SuperMarioBros-Nes-v0`, its reference
+NTSC mapper-0 ROM and unchanged `Level1-1` state. Other ROMs/states fail
+explicitly. There is no claim of general NES PPU/APU accuracy, other mapper
+support, or a training speedup over a tuned CPU baseline.
+
+The Genesis prototype supports the exact reference ROMs and unchanged states
+listed below. It runs the adapted Genesis Plus GX machine on CUDA, including
+both CPUs, VDP, controllers, bus scheduling and sound-chip timing.
+
+| Integration | Supported state |
+| --- | --- |
+| `Airstriker-Genesis-v0` | `Level1` |
+| `MortalKombatII-Genesis-v0` | All 35 bundled starting states; default `Level1.JaxVsBaraka` |
+
+This includes the Very Easy/Very Hard progressions, bosses and alternate
+fighters. `Level1.LiuKangVsJax.2P` can be loaded, but only player one is
+controlled; this does not add a second-agent API. Unlisted or modified state
+files, other cartridges, regions and peripherals are not qualified.
+
+## Build
+
+The optional targets currently require Linux, a CUDA 12+ toolkit, and CMake
+3.24+. Both emulator targets and the shared scenario evaluator use C++14,
+matching the existing native baseline. Both emulator targets currently require
+an x86-64 host.
+
+```sh
+CUDACXX=/path/to/cuda/bin/nvcc \
+CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 -DSTABLE_RETRO_CUDA_ARCHITECTURES=89" \
+python -m pip install -e .
+```
+
+Add `-DBUILD_GPU_NES=ON` to also build NES. Neither backend requires the other.
+
+Architecture `89` is the tested RTX 4060 Ti. Use the appropriate architecture
+for another GPU; the shared/NES architecture setting also accepts `native`. Other
+hardware is not qualified by the current reference results. Device 0 is the
+only supported CUDA device identity.
+
+All GPU CMake options default to `OFF`. To disable them in an existing cached
+build, explicitly pass
+`-DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
+Normal imports do not load CUDA, HIP, PyTorch, or SB3.
+
+## Batched API
+
+Import your own legally obtained Mario or MK2 ROM using the normal import workflow.
+The GPU implementation does not download ROMs.
+
+```python
+import numpy as np
+import stable_retro as retro
+from stable_retro.gpu import capabilities
+
+print(capabilities())
+with retro.make_vec("Airstriker-Genesis-v0", 32, backend="cuda") as batch:
+    observations, infos = batch.reset()
+    actions = np.zeros((32, batch.num_buttons), dtype=np.uint8)
+    actions[:, batch.buttons.index("RIGHT")] = 1
+    observations, rewards, terminated, truncated, infos = batch.step(actions)
+    if (terminated | truncated).any():
+        batch.reset(mask=terminated | truncated)
+```
+
+One step means one emulated frame. Consoles have independent mutable state and
+actions. Raw batches never auto-reset. Reset restores selected consoles and
+advances their initial no-input frame, matching `RetroEnv.reset()` without
+advancing their neighbors.
+
+Both backends accept the same API. Select `SuperMarioBros-Nes-v0` for NES.
+For MK2, use `retro.make_vec("MortalKombatII-Genesis-v0", 32)`; the supported
+Jax-vs-Baraka state is the default.
+Select another bundled starting state with its name, optionally ending in
+`.state`. Every console in a batch starts from the same selected state:
+
+```python
+print(retro.data.list_states("MortalKombatII-Genesis-v0"))
+with retro.make_vec(
+    "MortalKombatII-Genesis-v0", 32, state="LiuKangVsShaoKahn_VeryHard_15"
+) as batch:
+    observations, infos = batch.reset()
+```
+
+Default observations are RAM; use `obs_type=retro.Observations.IMAGE` for RGB.
+`render()` also works with RAM observations. Both renderers execute on CUDA.
+
+| Reference | RAM shape/dtype | RGB shape/dtype |
+| --- | --- | --- |
+| NES | `(N, 2048)` uint8 | `(N, 224, 240, 3)` uint8 |
+| Genesis | `(N, 65536)` uint8 | `(N, 224, 320, 3)` uint8 |
+
+NES exposes the CPU RAM window, **not** RetroEnv's 10 KiB concatenation
+including cartridge RAM. Its palette/quantization and 8-pixel overscan crop
+match the CPU reference. Genesis exposes canonical big-endian RAM rather than
+the CPU core's host-word byte layout; see the byte-order note below.
+Genesis supports up to 4,096 consoles subject to available memory, using
+approximately 1.25 MB per console before training buffers and checkpoints.
+Immutable renderer lookup tables are generated from the pinned original
+functions, checked against qualified values, and shared across consoles rather
+than rebuilt in every instance.
+
+Actions use each platform's existing button order. `Actions.ALL` and
+`Actions.FILTERED` MultiBinary actions are supported. There is no scalar Gym
+wrapper, multiplayer/peripheral, recording, audio-output, or integration-UI
+support. For image training, both backends also accept
+`obs_type=retro.Observations.IMAGE, image_format="gray84"`. This opt-in path
+converts RGB to grayscale and area-resizes to `(N, 84, 84, 1)` uint8 on CUDA,
+then downloads only that smaller image. It uses 15-bit RGB-to-gray coefficients,
+float32 area weights and round-to-nearest-even output, matching the tested
+OpenCV RGB-to-gray plus `INTER_AREA` pipeline. No OpenCV installation is needed
+to use it. The default remains raw RGB; `render()` always returns raw RGB,
+including when observations are grayscale. Frame stacking remains an SB3
+vector wrapper, not part of emulator state.
+
+JSON scenarios are compiled once and evaluated on CUDA. Supported operations
+match the declarative CPU operations, reward/penalty and time semantics,
+absolute/delta measurements, and nested any/all done conditions. Supported
+types include signed/unsigned binary values of up to four bytes and low-nibble
+decimal/packed BCD values of up to eight bytes. The reference integrations'
+types are covered. Genesis also validates scenario-specific action groups and
+accepts the explicit no-op crop `[0, 0, 0, 0]`. MK2's action groups include START
+and allow only one combat button at a time. Nonzero or malformed crops fail;
+no cropping pipeline is implied. NES still rejects custom action groups.
+Unsupported Lua, callbacks, overlays, data masks, and out-of-range memory fail
+before console execution.
+
+## Stock Stable-Baselines3
+
+Install `stable-retro[gpu-training]` and a PyTorch build appropriate for your
+policy device. Import the adapter only when SB3 is installed:
+
+```python
+from stable_baselines3 import PPO
+from stable_retro.gpu.sb3 import GpuVecEnv
+
+env = GpuVecEnv(
+    retro.make_vec("Airstriker-Genesis-v0", 32),
+    max_episode_steps=4500,
+)
+model = PPO("MlpPolicy", env, device="cuda")
+# model.learn(...) after qualifying your ROM/state/build.
+env.close()
+```
+
+For RGB use `Observations.IMAGE` and `CnnPolicy`. SB3 vector wrappers can wrap
+this adapter. Arbitrary scalar wrappers and per-console attribute mutation
+cannot. The adapter preserves terminal observations, masked auto-reset, and
+`TimeLimit.truncated` bootstrapping metadata.
+
+This is the **NumPy compatibility path**: stock SB3 still transfers actions and
+stores rollouts on the host. It is not fully GPU-resident training.
+
+To avoid downloading and preprocessing full RGB frames for a CNN:
+
+```python
+from stable_baselines3.common.vec_env import VecFrameStack
+
+env = VecFrameStack(
+    GpuVecEnv(
+        retro.make_vec(
+            "Airstriker-Genesis-v0",
+            1024,
+            obs_type=retro.Observations.IMAGE,
+            image_format="gray84",
+        ),
+        max_episode_steps=4500,
+    ),
+    n_stack=4,
+)
+model = PPO("CnnPolicy", env, n_steps=128, batch_size=256, device="cuda")
+model.learn(total_timesteps=1_000_000)
+env.close()
+```
+
+The grayscale path preserves terminal observations and selective resets.
+Device observations use the same selected image format and retain their output
+allocation after the batch closes. Machine snapshots remain independent of
+image encoding, so changing RGB/grayscale does not change emulated state.
+
+The shared-table Genesis optimization changes its experimental native snapshot
+schema. Recreate snapshots from older GPU builds; stale snapshots are rejected
+before mutation. Imported CPU starting states and saved SB3 policy models are
+unaffected.
+
+Kernel launch width is selected from batch size and the GPU's multiprocessor
+count. Small blocks provide more independently scheduled interpreter instruction
+streams than the original fixed 32-thread blocks. The internal native
+`set_execution_width()` diagnostic accepts powers of two from 1 to 128 for
+profiling; it does not change emulation or snapshot semantics. Neither launch
+tuning nor grayscale preprocessing changes the one-frame-per-step contract.
+
+## Device views and snapshots
+
+`step_device()` accepts contiguous CUDA uint16/int64 button masks in **Stable
+Retro button order**. Results contain
+observations, rewards, terminated/truncated flags, and decoded info values as
+CUDA array-interface views. NES RAM also exposes DLPack; Genesis currently
+supports the CUDA array interface only.
+
+```python
+import torch
+
+with retro.make_vec("Airstriker-Genesis-v0", 32) as batch:
+    batch.reset()
+    masks = torch.full((32,), 1 << 7, dtype=torch.int64, device="cuda")
+    result = batch.step_device(masks)
+    # Clone borrowed buffers before storing a rollout.
+    observations = torch.as_tensor(result["observations"], device="cuda").clone()
+```
+
+The initial implementation is synchronous and uses the default CUDA stream.
+Views retain their owners, but **the next step/reset overwrites their contents**.
+NES image views are strided to account for overscan cropping.
+The array interface is writable for PyTorch interoperability; callers must not
+modify borrowed storage in place. Clone it before normalization or retention.
+
+`get_state()` returns a versioned whole-batch dictionary of metadata and named
+byte arrays; `set_state()` validates all fields before restoring machine and
+scenario state. Version 1 uses schema-pinned little-endian fields, replacing
+pointers and callbacks with portable IDs within that backend's schema.
+This is not a raw dump of live device memory or a cross-compiler format.
+ROM, initial-state, scenario, platform/backend and batch
+configuration must match. Only restore trusted snapshots. These are not
+arbitrary CPU `.state` files or portable HIP snapshots.
+Snapshots from batches with different selected starting states are rejected,
+even for the same ROM, so their future resets cannot silently change behavior.
+
+## Accuracy before training
+
+The local RTX 4060 Ti/CUDA 12.8 NES reference run compared **every frame** of three
+6,000-frame traces (run/jump, seeded independent input, and no-input) with
+unchanged FCEUmm: exact CPU RAM, raw RGB, reward, done and info agreement.
+The run/jump trace includes lives 2, 1, 0 and -1, including game-over termination.
+Masked reset, snapshot replay and render-enabled/render-disabled diagnostic
+execution have separate tests. Passing these traces does not establish general
+hardware accuracy.
+
+Airstriker additionally passed three 1,800-frame public-API traces: pulsed
+shooting with horizontal movement, independent seeded random input, and
+no input. Every frame matched CPU canonical RAM, raw RGB, rewards, done and
+info. The shooting trace includes positive rewards and game over. Native
+tests also exercise 33 independent consoles, masked resets across a warp
+boundary, and snapshot replay in a fresh Python/CUDA process.
+MK2 passed three 1,000-frame public-API traces: chasing/crouching with pulsed B,
+seeded random input (excluding pause), and no input. RAM, raw RGB, reward,
+termination and all nine info values match every frame. The combat trace
+includes damage to both fighters and round termination. Masked reset,
+device-action replay and cross-ROM snapshot rejection also pass.
+All 35 MK2 starting states have additional CPU comparisons with no input,
+movement/combat and seeded independent controls, snapshot replay and masked
+reset. The state sweep defaults to 300 frames per state; use
+`STABLE_RETRO_GPU_STATE_REFERENCE_FRAMES` to request a longer sweep.
+RAM/MLP and RGB/CNN SB3 rollout/update smoke checks cover the references;
+these are not full training or end-to-end performance results.
+
+```sh
+scripts/test-python.sh tests/test_python/test_gpu.py
+
+STABLE_RETRO_REQUIRE_CUDA=1 \
+STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
+STABLE_RETRO_GPU_REFERENCE_FRAMES=6000 \
+scripts/test-python.sh tests/test_python/test_gpu_cuda.py
+
+STABLE_RETRO_REQUIRE_CUDA=1 \
+STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
+STABLE_RETRO_REQUIRE_SB3=1 \
+scripts/test-python.sh tests/test_python/test_gpu_genesis_integration.py
+
+STABLE_RETRO_REQUIRE_CUDA=1 \
+STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
+STABLE_RETRO_REQUIRE_SB3=1 \
+scripts/test-python.sh tests/test_python/test_gpu_mk2.py
+
+STABLE_RETRO_REQUIRE_CUDA=1 \
+STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
+STABLE_RETRO_REQUIRE_SB3=1 \
+scripts/test-python.sh tests/test_python/test_gpu_images.py
+```
+
+Ordinary CPU-only runs skip unavailable CUDA/reference inputs. The explicit
+requirements above turn missing devices/ROMs into failures. Public CUDA
+diagnostics generate an original tiny NROM in memory; no commercial ROM or
+save-state bytes are added to tests. Set `STABLE_RETRO_REQUIRE_SB3=1` to require
+the optional RAM/CNN PPO smoke checks rather than skip a missing SB3 install.
+The image-reference tests additionally require PyTorch and OpenCV; the qualified
+OpenCV version is 5.1.0. OpenCV is a test/baseline dependency, not a GPU runtime
+dependency. With `STABLE_RETRO_REQUIRE_CUDA=1`, a missing image-test dependency
+fails rather than skips.
+
+Reference inputs:
+
+| Input | Hash |
+| --- | --- |
+| Mario ROM SHA-1 | `ea343f4e445a9050d4b4fbac2c77d0693b1d0922` |
+| Decompressed Level1-1 SHA-256 | `44d7fade12fe2540342538a28d9af65f204897d5bfc478fedc5148917624a5d7` |
+| Airstriker ROM SHA-1 | `a8be7b0ca850119b167f9644e6a4a22e983d61a4` |
+| Decompressed Level1 SHA-256 | `915ee3eb5efe77ff692bfafbcef642820b0de371467a26cf7981d98f5fd618d1` |
+| MK2 ROM SHA-1 | `af6d2db16f2b76940ff5a9738f1e00c4e7ea485e` |
+| Decompressed Level1.JaxVsBaraka SHA-256 | `11a6e7ce3b59ff6f66dcdc46ff9934235592be434d464533234a94c56d240038` |
+
+`stable_retro/gpu/genesis_profiles.json` lists every accepted Genesis starting
+state and its decompressed SHA-256. The Python loader and generated native
+allowlist use that same packaged manifest; rebuild the native extension after
+changing it. The state bytes themselves are not included in that manifest.
+
+## Optimized performance
+
+These measurements compare the preserved original GPU implementation with the
+optimized build on one **RTX 4060 Ti (16 GiB)** and **Ryzen 9 7950X**, with 16
+CPU cores available and one hardware thread per core. Software was Linux
+x86-64, Python 3.12.3, CUDA 12.8, SB3 2.9.2, PyTorch 2.11.0+cu128, NumPy 2.5.4,
+and OpenCV 5.1.0. Results are local measurements, not guarantees for other
+hardware, games or training configurations.
+
+### Full stock SB3 PPO
+
+Each before/after pair uses the same seed, environment count, transition budget,
+actions, observations and PPO settings. The baseline downloads RGB and uses
+OpenCV on the CPU; the optimized run selects `image_format="gray84"`.
+Rates include collection, preprocessing, resets, policy inference and optimizer
+updates, excluding setup and evaluation. One transition is one emulated frame,
+with no action repeat.
+
+| Game | Environments | Transitions per run | Before steps/s | After steps/s | Speedup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Airstriker | 1,024 | 2,097,152 | 2,235 | 4,035 | 1.81x |
+| Mortal Kombat II (Genesis) | 2,048 | 4,194,304 | 1,696 | 2,888 | 1.70x |
+| Super Mario Bros. | 1,024 | 4,718,592 | 2,921 | 5,294 | 1.81x |
+
+Training times fell from 938 to 520 seconds for Airstriker, 2,473 to 1,452 for
+MK2, and 1,615 to 891 for Mario. These are full rollout/update runs, not native
+emulator timing or short PPO smoke tests.
+
+The common configuration is `CnnPolicy`, 84x84 uint8 grayscale, four-frame
+stacking, `n_steps=128`, `batch_size=256`, `n_epochs=4`, `gamma=0.99`,
+`gae_lambda=0.95`, `clip_range=0.1`, `ent_coef=0.01`, and a linear learning-rate
+schedule from `2.5e-4` to zero. Seed is 42, episodes are limited to 4,500 steps,
+Torch uses four CPU threads, and OpenCV uses one. PPO receives the sign of the
+reward; episode metrics retain the original scenario reward. Airstriker uses
+filtered MultiBinary controls; MK2 uses vertical/horizontal/attack
+`MultiDiscrete([3, 3, 7])` with START disabled; Mario uses vertical/horizontal/A/B
+`MultiDiscrete([3, 3, 2, 2])`. All runs use the default reference starting states.
+The GPU rollout sizes are 131,072 transitions for Airstriker/Mario and 262,144
+for MK2.
+
+Across **22,020,096 GPU training transitions**, every pair produced identical
+final trained parameter hashes and complete episode reward/length/info
+histories, excluding elapsed time. Initial parameters matched within each pair
+and changed through training; all recorded training metrics were finite, and
+saved checkpoints reloaded identically. Each variant completed 966 Airstriker
+episodes, 3,565 MK2 rounds (1,618 wins / 1,947 losses), and 1,024 Mario episodes
+(12 game overs / 1,012 time limits). This is one paired seed per game, with no
+new policy-quality evaluation; it demonstrates preserved training behavior,
+not improved game-playing skill.
+
+**CPU remains competitive.** On the same 7950X, CPU emulation with worker-side
+OpenCV preprocessing and a CUDA PPO policy measured 2,548 steps/s with eight
+workers and 3,002 with 16 workers. Each CPU run used only 131,072 transitions
+and `n_steps=128`, giving much smaller rollouts and a different update cadence
+than the GPU run. This is not a matched learning-speed comparison. In
+particular, the optimized MK2 GPU result does not establish superiority over
+the 16-worker CPU pipeline.
+
+### Collection and memory
+
+At 1,024 environments, the same seeded legal-action traces produced the following
+aggregate frame-step rates. Each value is the median of three 64-frame timed
+blocks after 64 warm-up frames. Setup, resets, policies and optimizer work are
+excluded. Native work includes emulation/rendering and device RAM/RGB
+extraction; public RGB/gray paths additionally include action processing,
+scenarios, info and observation downloads.
+
+| Game | Native before / after | NumPy RGB before / after | Gray before / after | Gray speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Airstriker | 7,722 / 11,942 | 6,027 / 8,439 | 3,835 / 11,626 | 3.03x |
+| Mortal Kombat II (Genesis) | 3,524 / 6,335 | 3,267 / 5,179 | 2,504 / 6,194 | 2.47x |
+| Super Mario Bros. | 16,191 / 33,055 | 9,309 / 13,276 | 5,720 / 29,777 | 5.21x |
+
+Gray compares original RGB download plus CPU OpenCV preprocessing against
+optimized GPU preprocessing plus the smaller download. Final RAM hashes match
+the original build in every mode. These collection-only rates must not be
+reported as full PPO throughput.
+
+Adaptive launch geometry, stream-scoped synchronization where safe, cached NES
+action filtering, and reusable image/staging buffers reduce execution and
+collection overhead. Legacy CUDA producers without stream metadata retain a
+conservative synchronization fallback. Raw RGB remains the default; the full
+pipeline gains require selecting `gray84`.
+
+Sharing immutable Genesis renderer tables reduces machine state from
+1,907,624 to 1,251,240 bytes: **641 KiB per environment, or 34.4%**. All 459,776
+table entries were compared exactly with the original GPU-generated tables.
+With 1/32 of 1,024 consoles reset every frame, table sharing alone improved
+native throughput from 5,621 to 6,589 steps/s for Airstriker and 3,431 to 3,787
+for MK2. It had little effect on ordinary no-reset stepping. Host rollout
+memory is essentially unchanged; this is not a 34% reduction in total training
+memory. Old native Genesis GPU snapshots must be recreated as described above.
+
+More aggressive `ptxas -O3` compilation was about 25% slower on the sampled
+Genesis workloads, so `-O1` remains. No fast-math, action-repeat or emulator
+accuracy shortcuts were introduced.
+
+## Original MK2 throughput baseline
+
+Before the launch/observation optimizations, on the RTX 4060 Ti,
+`Level1.JaxVsBaraka` at 1,024 consoles measured about
+**3,921 aggregate env-steps/s** for native device work, **3,821** through the
+public NumPy RAM API and **3,512** through the public NumPy RGB API.
+One step is one frame: native throughput is only about 3.8 frames/s per console,
+with 261 ms batch latency. The device API, including scenarios but no observation
+downloads, measured approximately 4,000 aggregate env-steps/s.
+
+These short measurements include GPU rendering/extraction and use varied valid
+actions, three repeats, 40 warm-up frames and 20 timed frames. Setup, resets,
+warm-up, policy inference and training are excluded. NumPy rates include action
+processing, scenarios, info dictionaries and observation downloads. They are
+not full training rates or performance guarantees for every starting state.
+Detailed batch-size results and methodology are in `src/gpu/genesis/README.md`.
+
+## Genesis scope and AMD handoff
+
+Genesis uses a pinned, separately generated CUDA adaptation of the existing
+CPU core; the CPU source is unchanged. Its action compiler matches the CPU
+filter for all 4,096 input masks for both platform-default and MK2 scenario
+groups. MK2's 3 MiB cartridge retains ROM rather than fallback SRAM above 2 MiB;
+its controller profile includes the ROM's six-button declaration, without
+changing imported game settings. Sound chips and their timing remain active,
+but PCM output/resampling is not implemented. General address-error behavior
+is not qualified; the reference core's disabled-address-error behavior is
+preserved bytewise. Z80 prefix chains longer than 32 report an explicit fault.
+
+Genesis device RAM uses canonical big-endian address order. The existing CPU
+core exposes host-word-order RAM through `get_ram()`: on little-endian hosts,
+swap each pair of bytes before a RAM comparison. Typed `info` values remain
+unchanged. Do not interpret unconverted CPU RAM as canonical GPU memory or
+assume a RAM policy trained on the CPU layout can consume it unchanged.
+
+The normal optional Genesis build includes its instruction diagnostics. The
+legacy explicit diagnostic target remains available:
+
+```sh
+cmake -DBUILD_GPU_GENESIS_PROBE=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 .
+cmake --build . --target stable_retro_genesis_cuda_probe
+TMPDIR="$PWD/src/gpu/genesis/build" \
+scripts/test-python.sh tests/test_python/test_gpu_genesis_cpu.py -q
+```
+
+With only `BUILD_GPU_GENESIS_PROBE=ON`, that target is excluded from ordinary
+builds. `BUILD_GPU_GENESIS=ON` includes the full module and shared CUDA scenario
+runtime in normal package builds. See `src/gpu/genesis/README.md` for source
+pinning, generation, checkpoint schema and differential evidence.
+
+`capabilities()["hip"]["implemented"]` is false. Selecting `backend="hip"` or
+`"amd"` fails explicitly without a ROCm dependency or CUDA/CPU fallback.
+The reusable declarative program is in `src/gpu/scenario.h`; its array
+compiler/validation is in `stable_retro/gpu/scenario.py`. A future backend must
+own per-console buffers, preserve reset/scenario/action semantics, export
+correct stream/lifetime-aware views, and pass the same reference gates.
+`scenario_cuda.cu` and the CUDA-specific emulator execution still require a real
+HIP port; a stub is not proof of portability.
+
+The NES backend is a CUDA adaptation of Stable Retro's existing FCEUmm core,
+not a from-scratch emulator and not a NeSLE derivative. It preserves the
+6502, scanline PPU, palette, controller and APU/DMC timing logic, while making
+mutable state and callbacks independent per console. PCM output is disabled.
+The unmodified CPU core remains the reference. See `src/gpu/nes/README.md`
+for source pinning and the host-buildable adaptation.
+
+FCEUmm retains its GPL-2.0-or-later notices and corresponding-source
+requirements. Old NeSLE-native GPU snapshots are incompatible; start from the
+qualified FCEU `Level1-1` state or capture a new FCEUmm GPU snapshot.
+The Genesis derivative retains its existing non-commercial component licenses.
+GPU binary releases must include their notices and required corresponding
+source. GPU preprocessing and the paired performance runs above are complete.
+Release GPU CI, additional hardware/seeds, training-quality tuning and a fully
+device-resident trainer remain separate roadmap work. Atari 2600 and Game Boy
+are planned but not implemented; HIP remains a stub.

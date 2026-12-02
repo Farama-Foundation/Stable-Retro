@@ -1,4 +1,12 @@
 recursive-include third-party **
 recursive-include cores **
+recursive-include src/gpu *.h *.c *.cpp *.cu *.inc *.py *.json CMakeLists.txt
+include src/gpu/genesis/README.md
+include src/gpu/nes/README.md
+include stable_retro/gpu/genesis_profiles.json
+prune src/gpu/genesis/build
+prune src/gpu/genesis/__pycache__
+prune src/gpu/nes/build
+prune src/gpu/nes/__pycache__
 global-exclude .git* .*.yml *.o *.a *.dylib *.so *.dll
 recursive-exclude stable_retro/cores *-version

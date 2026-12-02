@@ -152,6 +152,7 @@ macos_installation.md
 included_roms.md
 core_bios.md
 supported_emulators.md
+gpu_emulation.md
 supported_games.md
 developing.md
 integration.md
