@@ -1,8 +1,58 @@
+import os
+import shutil
+import subprocess
 import sys
 import sysconfig
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
+
+from cores.gpu.common.codegen import snapshot_helpers
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("platform", ["nes", "genesis"])
+@pytest.mark.parametrize("entry_point", ["generate_machine.py", "build.py"])
+def test_gpu_tools_import_without_the_other_platform(tmp_path, platform, entry_point):
+    root = tmp_path / "isolated checkout"
+    port = root / "src/gpu" / platform
+    port.mkdir(parents=True)
+    names = ["generate_machine.py", "build.py"]
+    if platform == "genesis":
+        names.append("generate.py")
+    for name in names:
+        shutil.copyfile(ROOT / "src/gpu" / platform / name, port / name)
+    common = root / "cores/gpu/common"
+    common.mkdir(parents=True)
+    shutil.copyfile(ROOT / "cores/gpu/common/codegen.py", common / "codegen.py")
+    result = subprocess.run(
+        [sys.executable, "-B", str(port / entry_point), "--help"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": ""},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "usage:" in result.stdout
+
+
+@pytest.mark.parametrize("selected", [None, "md_cart", "other"])
+def test_snapshot_union_selection_is_supplied_by_the_platform(selected):
+    generated = snapshot_helpers(
+        ["typedef union { unsigned char *md_cart; unsigned char *other; } External;"],
+        ["External ext;"],
+        [],
+        [],
+        union_members=None if selected is None else {"value.ext": selected},
+    )
+    for name in ("md_cart", "other"):
+        assert (f"codec.pointer(value.ext.{name});" in generated) == (
+            selected is None or selected == name
+        )
 
 
 def test_nes_build_relative_output_is_resolved_from_callers_directory(

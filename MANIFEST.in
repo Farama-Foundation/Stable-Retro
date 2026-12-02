@@ -8,5 +8,6 @@ prune src/gpu/genesis/build
 prune src/gpu/genesis/__pycache__
 prune src/gpu/nes/build
 prune src/gpu/nes/__pycache__
+recursive-exclude cores/gpu *.py[cod]
 global-exclude .git* .*.yml *.o *.a *.dylib *.so *.dll
 recursive-exclude stable_retro/cores *-version

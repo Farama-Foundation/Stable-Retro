@@ -2,7 +2,6 @@
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import re
 import subprocess
@@ -15,20 +14,15 @@ CORE = ROOT / "cores/nes"
 BUILD = HERE / "build"
 TREE = "3aaa3a62b80bbb3c3d5056aaac252c92724295bc"
 
-# The source-independent C declaration/callback helpers are shared with Genesis.
-sys.path.insert(0, str(HERE.parent / "genesis"))
-_spec = importlib.util.spec_from_file_location(
-    "_genesis_machine_generator",
-    HERE.parent / "genesis/generate_machine.py",
+sys.path.insert(0, str(ROOT))
+from cores.gpu.common.codegen import (  # noqa: E402
+    FUNCTION,
+    callbacks,
+    chunks,
+    extract_function,
+    global_name,
+    snapshot_helpers,
 )
-_helpers = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_helpers)
-FUNCTION = _helpers.FUNCTION
-callbacks = _helpers.callbacks
-chunks = _helpers.chunks
-extract_function = _helpers.extract_function
-global_name = _helpers.global_name
-snapshot_helpers = _helpers.snapshot_helpers
 
 UNITS = (
     "x6502.c",
