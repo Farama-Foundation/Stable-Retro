@@ -3,8 +3,8 @@
 This page lists the emulator cores that Stable-Retro can build, and whether they are supported on each platform.
 
 These are CPU/libretro cores. The separate [experimental GPU path](gpu_emulation.md)
-supports the Super Mario Bros. NES and Airstriker/Mortal Kombat II Genesis reference
-integrations on CUDA. AMD/HIP is an unimplemented stub.
+supports Super Mario Bros. on NES and Airstriker, Mortal Kombat II and Sonic the
+Hedgehog on Genesis through CUDA. AMD/HIP is an unimplemented stub.
 
 Legend: ✓ supported, — not supported.
 

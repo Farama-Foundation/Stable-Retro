@@ -81,11 +81,11 @@ def make_vec(game, num_envs, *, backend="cuda", **kwargs):
         "SuperMarioBros-Nes-v0": "Nes",
         "Airstriker-Genesis-v0": "Genesis",
         "MortalKombatII-Genesis-v0": "Genesis",
+        "SonicTheHedgehog-Genesis-v0": "Genesis",
     }
     if game not in systems:
         raise NotImplementedError(
-            "GPU batches support only the SuperMarioBros-Nes-v0, "
-            "Airstriker-Genesis-v0 and MortalKombatII-Genesis-v0 references",
+            f"Unsupported GPU game {game!r}. Supported games: {', '.join(systems)}",
         )
     capability = capabilities()["cuda"]["platforms"][systems[game]]
     if not capability["implemented"]:

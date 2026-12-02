@@ -1,7 +1,7 @@
 # Genesis Plus GX on CUDA
 
 This optional, **non-commercial** derivative executes the complete selected
-Airstriker and Mortal Kombat II machines on CUDA. It is not a CPU-worker fallback. The original
+Airstriker, Mortal Kombat II and Sonic the Hedgehog machines on CUDA. It is not a CPU-worker fallback. The original
 libretro core and NES implementations are unchanged.
 
 The supported configuration is deliberately narrow: Linux x86-64, CUDA 12.8,
@@ -11,6 +11,7 @@ RTX 4060 Ti (`sm_89`), and these local ROM/starting-state pairs:
 | --- | --- |
 | `Airstriker-Genesis-v0` | `Level1` |
 | `MortalKombatII-Genesis-v0` | All 35 bundled states; default `Level1.JaxVsBaraka` |
+| `SonicTheHedgehog-Genesis-v0` | All 17 bundled states, default `GreenHillZone.Act1` |
 
 Other games/states, cartridge hardware, BIOS configurations, platforms, and
 graphics architectures are not qualified. MK2's Very Easy/Very Hard progressions,
