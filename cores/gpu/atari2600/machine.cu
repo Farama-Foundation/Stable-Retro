@@ -3,6 +3,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include "gpu/execution_cuda.h"
+#include "gpu/batch_cuda.h"
 #include "legacy_state.h"
 #include "cartridge.h"
 #include <cstring>
@@ -12,10 +13,9 @@
 namespace py = pybind11;
 namespace Atari2600 {
 
-void check(cudaError_t e) {
-	if (e != cudaSuccess)
-		throw std::runtime_error(cudaGetErrorString(e));
-}
+using Retro::Gpu::check;
+using Retro::Gpu::currentDevice;
+using Retro::Gpu::DeviceStorage;
 
 using Bytes = py::array_t<uint8_t, py::array::c_style>;
 using Actions = py::array_t<uint16_t, py::array::c_style>;
@@ -46,39 +46,12 @@ __global__ void extract(const State* states, const Tables* tables, uint8_t* ram,
 	out[2] = c;
 }
 
-int currentDevice() {
-	int d;
-	check(cudaGetDevice(&d));
-	return d;
-}
-
-struct Storage {
-	int device = currentDevice();
-	std::vector<void*> allocations;
-	Storage() { allocations.reserve(10); }
-	~Storage() {
-		int previous = device;
-		cudaGetDevice(&previous);
-		cudaSetDevice(device);
-		for (void* p : allocations)
-			cudaFree(p);
-		cudaSetDevice(previous);
-	}
-	template<class T>
-	T* allocate(size_t count) {
-		T* p;
-		check(cudaMalloc(&p, count * sizeof(T)));
-		allocations.push_back(p);
-		return p;
-	}
-};
-
 std::string hash(py::bytes buffer, const char* algorithm = "sha256") {
 	return py::module_::import("hashlib").attr(algorithm)(buffer).attr("hexdigest")().cast<std::string>();
 }
 
 class Batch {
-	Storage storage;
+	DeviceStorage storage;
 	unsigned n, width;
 	const Cartridge& cartridge;
 	State *states, *initial;
@@ -159,30 +132,7 @@ public:
 	}
 	void stepDevice(py::object input) {
 		checkDevice();
-		const py::dict a = input.attr("__cuda_array_interface__").cast<py::dict>();
-		if (a["shape"].cast<std::vector<unsigned>>() != std::vector<unsigned>{ n } ||
-			a["typestr"].cast<std::string>() != "<u2" ||
-			(a.contains("strides") && !a["strides"].is_none() &&
-				a["strides"].cast<std::vector<int>>() != std::vector<int>{ 2 }))
-			throw py::value_error("Expected contiguous uint16 masks");
-		auto addr = a["data"].cast<py::tuple>()[0].cast<uintptr_t>();
-		if (!addr || addr % 2)
-			throw py::value_error("Invalid CUDA action pointer");
-		const auto* p = reinterpret_cast<const uint16_t*>(addr);
-		cudaPointerAttributes info{};
-		check(cudaPointerGetAttributes(&info, p));
-		if ((info.type != cudaMemoryTypeDevice && info.type != cudaMemoryTypeManaged) ||
-			info.device != storage.device)
-			throw py::value_error("CUDA actions must belong to the batch device");
-		if (!a.contains("stream") || a["stream"].is_none())
-			check(cudaDeviceSynchronize());
-		else {
-			const auto stream = a["stream"].cast<uintptr_t>();
-			if (!stream)
-				throw py::value_error("Invalid CUDA producer stream");
-			if (stream != 1)
-				check(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)));
-		}
+		const auto* p = Retro::Gpu::deviceActionMasks(input, n, storage.device);
 		run(p, nullptr);
 	}
 	Bytes getRam() { return download(ram, { n, 128 }); }

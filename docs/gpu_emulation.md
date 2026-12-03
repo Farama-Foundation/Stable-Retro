@@ -7,6 +7,7 @@ libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
 | Component | Current implementation |
 | --- | --- |
 | Atari 2600 CUDA | Stella NTSC Pong (paddles) and Berzerk (joystick and fire) with their one-player `Start` states, RIOT RAM, RGB, masked resets and native snapshots |
+| Game Boy CUDA | Gambatte DMG Battle Bull with MBC1, JSON score and lives, RAM/RGB, masked resets and replayable checkpoints |
 | NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | Genesis CUDA | Batched Airstriker, Mortal Kombat II and Sonic the Hedgehog references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
@@ -39,8 +40,8 @@ used with the CPU environment.
 
 | Directory | Responsibility |
 | --- | --- |
-| `cores/atari2600/`, `cores/nes/`, `cores/genesis/` | Unmodified vendored CPU/libretro cores |
-| `cores/gpu/atari2600/`, `cores/gpu/nes/`, `cores/gpu/genesis/` | Maintained per-platform generators, pinned source hashes, machine implementations, snapshot codecs and license notes |
+| `cores/atari2600/`, `cores/gb/`, `cores/nes/`, `cores/genesis/` | Unmodified vendored CPU/libretro cores |
+| `cores/gpu/atari2600/`, `cores/gpu/gb/`, `cores/gpu/nes/`, `cores/gpu/genesis/` | Maintained per-platform generators, pinned source hashes, machine implementations, snapshot codecs and license notes |
 | `cores/gpu/common/` | Shared build-time declaration, callback and snapshot-code generation |
 | `src/gpu/` | Shared runtime infrastructure, scenarios, image preprocessing and launch helpers |
 | `stable_retro/gpu/` | Python batch API and stock SB3 adapter |
@@ -60,7 +61,9 @@ CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 -DSTABLE_
 python -m pip install -e .
 ```
 
-Enable each platform independently with `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
+The Game Boy build also uses WASI SDK 25.0 and wasm2c 1.0.34. The `gpu-gameboy` extra installs the host state importer. See `cores/gpu/gb/README.md` for the build and qualification commands.
+
+Enable each platform independently with `-DBUILD_GPU_GB=ON`, `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
 
 Architecture `89` is the tested RTX 4060 Ti. Use the appropriate architecture
 for another GPU; the shared, Atari and NES architecture setting also accepts `native`. Other
@@ -69,7 +72,7 @@ only supported CUDA device identity.
 
 All GPU CMake options default to `OFF`. To disable them in an existing cached
 build, explicitly pass
-`-DBUILD_GPU_ATARI2600=OFF -DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
+`-DBUILD_GPU_GB=OFF -DBUILD_GPU_ATARI2600=OFF -DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
 Reconfiguring on Linux removes the disabled extensions for the current Python
 from the package output directory. The shared scenario runtime stays available
 while any emulator backend is enabled.
@@ -100,7 +103,7 @@ actions. Raw batches never auto-reset. Reset restores selected consoles and
 advances their initial no-input frame, matching `RetroEnv.reset()` without
 advancing their neighbors.
 
-Select `Pong-Atari2600-v0` or `Berzerk-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
+Select `BattleBull-GameBoy-v0` for Game Boy. Select `Pong-Atari2600-v0` or `Berzerk-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
 For MK2, use `retro.make_vec("MortalKombatII-Genesis-v0", 32)`; the supported
 Jax-vs-Baraka state is the default.
 Select another bundled starting state with its name, optionally ending in
@@ -119,6 +122,7 @@ Default observations are RAM; use `obs_type=retro.Observations.IMAGE` for RGB.
 
 | Reference | RAM shape/dtype | RGB shape/dtype |
 | --- | --- | --- |
+| Game Boy | `(N, 24864)` uint8 | `(N, 144, 160, 3)` uint8 |
 | Atari 2600 | `(N, 128)` uint8 | `(N, 210, 160, 3)` uint8 |
 | NES | `(N, 2048)` uint8 | `(N, 224, 240, 3)` uint8 |
 | Genesis | `(N, 65536)` uint8 | `(N, 224, 320, 3)` uint8 |
@@ -491,6 +495,12 @@ processing, scenarios, info dictionaries and observation downloads. They are
 not full training rates or performance guarantees for every starting state.
 Detailed batch-size results and methodology are in `cores/gpu/genesis/README.md`.
 
+## Game Boy Battle Bull
+
+Use `retro.make_vec("BattleBull-GameBoy-v0", 32)` after importing the matching cartridge. The qualified DMG start is `1Player.Engine.Level1`. Each of three 10,000-frame input traces matched stock Gambatte for RAM, RGB, score rewards, game variables and episode endings. The backend also supports 84 × 84 grayscale and masked resets.
+
+On an RTX 4060 Ti, 256 CUDA consoles collected 10,027,008 PPO decisions at 4,266 decisions/s with one raw frame per decision. Only 1,507 decisions earned a reward. In eight CPU evaluation games, the trained policy averaged 112.5 points, uniform random actions averaged 1,125 and the untrained policy averaged 850. At 33 environments with 12-frame action repeat, matched end-to-end PPO runs had median rates of 2,183 decisions/s for a Ryzen 9 7950X running CPU Gambatte and 213 for CUDA emulation. Both used the same CUDA policy.
+
 ## Atari 2600 Pong
 
 The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. The Berzerk joystick configuration is described below.
@@ -601,4 +611,4 @@ The Genesis derivative retains its existing non-commercial component licenses.
 GPU binary releases must include their notices and required corresponding
 source. GPU preprocessing and the paired performance runs above are complete.
 Release GPU CI, additional hardware/seeds, training-quality tuning and a fully
-device-resident trainer remain separate roadmap work. Additional Atari cartridges and Game Boy are future work. HIP remains a stub.
+device-resident trainer remain separate roadmap work. Additional Atari cartridges and Game Boy Color are future work. HIP remains a stub.

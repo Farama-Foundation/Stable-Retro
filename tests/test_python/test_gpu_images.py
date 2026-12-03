@@ -11,6 +11,7 @@ import stable_retro as retro
 from stable_retro.gpu import capabilities
 from stable_retro.gpu.atari2600 import Atari2600Batch
 from stable_retro.gpu.batch import DeviceArray, NesBatch
+from stable_retro.gpu.gameboy import GameBoyBatch
 from stable_retro.gpu.genesis import GenesisBatch
 from stable_retro.gpu.scenario import ScenarioProgram
 
@@ -19,6 +20,7 @@ from stable_retro.gpu.scenario import ScenarioProgram
     "cls,game",
     [
         (Atari2600Batch, "Pong-Atari2600-v0"),
+        (GameBoyBatch, "BattleBull-GameBoy-v0"),
         (NesBatch, "SuperMarioBros-Nes-v0"),
         (GenesisBatch, "Airstriker-Genesis-v0"),
     ],
@@ -200,6 +202,7 @@ def test_device_action_encoders_reject_invalid_pointers(
 
 @pytest.fixture(
     params=[
+        "BattleBull-GameBoy-v0",
         "Airstriker-Genesis-v0",
         "MortalKombatII-Genesis-v0",
         "SonicTheHedgehog-Genesis-v0",

@@ -5,6 +5,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   if(NOT BUILD_GPU_ATARI2600)
     list(APPEND _disabled_modules _atari2600_cuda)
   endif()
+  if(NOT BUILD_GPU_GB)
+    list(APPEND _disabled_modules _gb_cuda)
+  endif()
   if(NOT BUILD_GPU_NES)
     list(APPEND _disabled_modules _nes_cuda)
   endif()
@@ -13,7 +16,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   endif()
   if(NOT BUILD_GPU_NES
      AND NOT BUILD_GPU_GENESIS
-     AND NOT BUILD_GPU_ATARI2600)
+     AND NOT BUILD_GPU_ATARI2600
+     AND NOT BUILD_GPU_GB)
     list(APPEND _disabled_modules _gpu_cuda)
   endif()
   foreach(module IN LISTS _disabled_modules)
@@ -27,6 +31,7 @@ endif()
 
 if(NOT
    (BUILD_GPU_ATARI2600
+    OR BUILD_GPU_GB
     OR BUILD_GPU_NES
     OR BUILD_GPU_GENESIS
     OR BUILD_GPU_GENESIS_PROBE))
@@ -60,6 +65,62 @@ set(STABLE_RETRO_CUDA_ARCHITECTURES
     CACHE STRING "CUDA architectures for the GPU backend")
 set(GPU_CORES_DIR "${PROJECT_SOURCE_DIR}/cores/gpu")
 set(GPU_CODEGEN_INPUTS "${GPU_CORES_DIR}/common/codegen.py")
+
+if(BUILD_GPU_GB)
+  set(GB_PORT "${GPU_CORES_DIR}/gb")
+  set(GB_GEN "${CMAKE_CURRENT_BINARY_DIR}/gambatte-generated")
+  set(WASI_SDK_PREFIX
+      "$ENV{WASI_SDK_PREFIX}"
+      CACHE PATH "Path to WASI SDK 25.0")
+  find_program(GB_WASM2C wasm2c REQUIRED)
+  if(NOT EXISTS "${WASI_SDK_PREFIX}/bin/clang++")
+    message(
+      FATAL_ERROR "BUILD_GPU_GB requires WASI SDK 25.0. Set WASI_SDK_PREFIX.")
+  endif()
+  file(
+    GLOB_RECURSE
+    GB_INPUTS
+    CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/cores/gb/common/*.h"
+    "${PROJECT_SOURCE_DIR}/cores/gb/libgambatte/*.h"
+    "${PROJECT_SOURCE_DIR}/cores/gb/libgambatte/src/*.cpp")
+  add_custom_command(
+    OUTPUT "${GB_GEN}/frame.inc" "${GB_GEN}/module.inc"
+    COMMAND "${Python_EXECUTABLE}" "${GB_PORT}/build.py" "${GB_GEN}"
+            "${WASI_SDK_PREFIX}" "${GB_WASM2C}"
+    DEPENDS "${GB_PORT}/build.py"
+            "${GB_PORT}/frontend.cpp"
+            "${GB_PORT}/profile.h"
+            "${GB_PORT}/generate_device.py"
+            "${PROJECT_SOURCE_DIR}/cores/gb/Makefile.common"
+            "${PROJECT_SOURCE_DIR}/cores/gb/COPYING"
+            ${GB_INPUTS}
+    VERBATIM)
+  add_library(
+    stable_retro_gb_cuda MODULE "${GB_PORT}/batch.cu" "${GB_PORT}/frame.cu"
+                                "${GB_GEN}/frame.inc" "${GB_GEN}/module.inc")
+  target_include_directories(
+    stable_retro_gb_cuda
+    PRIVATE "${GB_GEN}" "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/third-party/pybind11/include"
+            ${Python_INCLUDE_DIRS})
+  target_compile_options(
+    stable_retro_gb_cuda
+    PRIVATE
+      $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas=-O1;-Xcompiler=-fvisibility=hidden>)
+  target_link_libraries(stable_retro_gb_cuda PRIVATE Python::Module)
+  set_target_properties(
+    stable_retro_gb_cuda
+    PROPERTIES CUDA_STANDARD 14
+               CUDA_STANDARD_REQUIRED ON
+               CUDA_RUNTIME_LIBRARY Static
+               CUDA_ARCHITECTURES "${STABLE_RETRO_CUDA_ARCHITECTURES}"
+               PREFIX ""
+               OUTPUT_NAME "_gb_cuda"
+               SUFFIX "${PYEXT_SUFFIX}"
+               LIBRARY_OUTPUT_DIRECTORY "${PYLIB_DIRECTORY}/stable_retro")
+  add_dependencies(stable_retro stable_retro_gb_cuda)
+endif()
 
 if(BUILD_GPU_ATARI2600)
   set(ATARI_PORT "${GPU_CORES_DIR}/atari2600")
@@ -181,6 +242,7 @@ if(BUILD_GPU_NES)
 endif()
 
 if(BUILD_GPU_ATARI2600
+   OR BUILD_GPU_GB
    OR BUILD_GPU_NES
    OR BUILD_GPU_GENESIS)
   add_library(stable_retro_gpu_cuda MODULE scenario_cuda.cu)

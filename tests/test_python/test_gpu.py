@@ -28,6 +28,8 @@ def test_gpu_import_is_lazy_and_compatibility_alias_works():
             "import sys, stable_retro, retro.gpu; "
             "assert retro.gpu.make_vec is stable_retro.gpu.make_vec; "
             "assert 'stable_retro._atari2600_cuda' not in sys.modules; "
+            "assert 'stable_retro._gb_cuda' not in sys.modules; "
+            "assert 'wasmtime' not in sys.modules; "
             "assert 'stable_retro._nes_cuda' not in sys.modules; "
             "assert 'stable_retro._gpu_cuda' not in sys.modules; "
             "assert 'stable_retro._genesis_cuda' not in sys.modules; "
@@ -79,11 +81,13 @@ def test_atari_only_build_and_lazy_import(monkeypatch):
     [
         ("_atari2600_cuda", "_nes_cuda", "_genesis_cuda"),
         ("_genesis_cuda", "_nes_cuda", "_atari2600_cuda"),
+        ("_gb_cuda", "_atari2600_cuda", "_nes_cuda", "_genesis_cuda"),
+        ("_genesis_cuda", "_nes_cuda", "_atari2600_cuda", "_gb_cuda"),
     ],
 )
 def test_stella_coexists_with_other_cores(order):
     if not all(gpu.find_spec("stable_retro." + name) for name in order):
-        pytest.skip("Requires all three optional CUDA emulators")
+        pytest.skip("Requires all selected CUDA emulators")
     subprocess.run(
         [
             sys.executable,

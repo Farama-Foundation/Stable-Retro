@@ -94,6 +94,7 @@ class ReferenceBatch:
             scenario_config,
             ram_base=self.ram_base,
             ram_size=self.ram_size,
+            ram_blocks=getattr(self, "ram_blocks", None),
         )
         if state == retro.State.DEFAULT:
             state = json.loads(integration_file("metadata.json").read_text())[
