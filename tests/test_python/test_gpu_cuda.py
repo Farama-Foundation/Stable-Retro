@@ -535,7 +535,8 @@ def test_sb3_cuda_smoke(reference, obs_type, policy):
         env.close()
 
 
-def test_torch_device_views_keep_owners_alive(reference):
+@pytest.mark.parametrize("obs_type", [retro.Observations.RAM, retro.Observations.IMAGE])
+def test_torch_device_views_keep_owners_alive(reference, obs_type):
     import weakref
 
     torch = (
@@ -543,18 +544,24 @@ def test_torch_device_views_keep_owners_alive(reference):
         if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1"
         else pytest.importorskip("torch")
     )
-    gpu = retro.make_vec(reference, 2, obs_type=retro.Observations.IMAGE)
+    gpu = retro.make_vec(reference, 2, obs_type=obs_type)
     gpu.reset()
     owner = weakref.ref(gpu._native)
     result = gpu.step_device(torch.zeros(2, dtype=torch.int64, device="cuda"))
-    pixels = torch.as_tensor(result["observations"], device="cuda")
+    observations = torch.as_tensor(result["observations"], device="cuda")
+    assert (
+        observations.data_ptr()
+        == result["observations"].__cuda_array_interface__["data"][0]
+    )
     rewards = torch.as_tensor(result["rewards"], device="cuda")
-    expected = gpu.render()
+    expected = gpu.get_ram() if obs_type == retro.Observations.RAM else gpu.render()
     del result
     gpu.close()
     assert owner() is not None
-    np.testing.assert_array_equal(pixels.cpu().numpy(), expected)
+    np.testing.assert_array_equal(observations.cpu().numpy(), expected)
     assert rewards.shape == (2,)
+    del observations
+    assert owner() is None
 
 
 @pytest.mark.parametrize("restricted", [retro.Actions.ALL, retro.Actions.FILTERED])
