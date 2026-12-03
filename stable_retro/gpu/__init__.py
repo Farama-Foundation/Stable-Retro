@@ -17,7 +17,10 @@ def _cuda_platform(system, module_name, build_option):
     if find_spec(module_name) and find_spec("stable_retro._gpu_cuda"):
         try:
             native = import_module(module_name)
-            if system == "Nes" and getattr(native, "core", None) != "FCEUmm":
+            if system == "Nes" and (
+                getattr(native, "core", None) != "FCEUmm"
+                or not hasattr(native, "Batch")
+            ):
                 result["reason"] = (
                     "Rebuild with -DBUILD_GPU_NES=ON for the FCEUmm CUDA backend"
                 )

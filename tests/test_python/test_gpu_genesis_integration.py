@@ -339,3 +339,30 @@ def test_genesis_sb3_cuda_smoke(genesis_reference, obs_type, policy):
         assert model._n_updates == 1
     finally:
         env.close()
+
+
+def test_public_checkpoint_bytes_restore_legacy_arrays(airstriker, cuda_runtime):
+    if not capabilities()["cuda"]["platforms"]["Genesis"]["available"]:
+        if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1":
+            pytest.fail("Build the Genesis CUDA backend")
+        pytest.skip("Genesis CUDA backend unavailable")
+    with retro.make_vec(airstriker, 2) as batch:
+        batch.reset()
+        checkpoint = batch.get_state()
+        machine = checkpoint["machine"]
+        assert isinstance(machine["pixels"], bytes)
+        assert all(isinstance(field, bytes) for field in machine["fields"].values())
+        legacy = dict(checkpoint, machine=batch._native.capture_state())
+        actions = np.ones((2, batch.num_buttons), np.uint8)
+        expected = batch.step(actions)
+        for saved in (legacy, checkpoint):
+            batch.set_state(saved)
+            actual = batch.step(actions)
+            for a, b in zip(actual[:4], expected[:4]):
+                np.testing.assert_array_equal(a, b)
+            assert actual[4] == expected[4]
+        invalid = dict(machine, pixels=machine["pixels"][:-1])
+        before = batch.render()
+        with pytest.raises(ValueError, match="checkpoint array"):
+            batch.set_state(dict(checkpoint, machine=invalid))
+        np.testing.assert_array_equal(batch.render(), before)

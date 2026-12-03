@@ -184,8 +184,27 @@ this adapter. Arbitrary scalar wrappers and per-console attribute mutation
 cannot. The adapter preserves terminal observations, masked auto-reset, and
 `TimeLimit.truncated` bootstrapping metadata.
 
-This is the **NumPy compatibility path**: stock SB3 still transfers actions and
-stores rollouts on the host. It is not fully GPU-resident training.
+Stock SB3 receives NumPy observations and actions through its standard `VecEnv`
+interface and stores rollouts on the host. PPO and A2C use their normal
+training implementations.
+
+`GpuVecEnv(batch, info_policy="full")` returns every decoded scenario variable
+for every decision by default. Choose `"terminal"` if your callbacks or
+`VecMonitor(info_keywords=...)` only read these values at episode boundaries.
+Choose `"none"` to skip scenario info entirely. Both modes preserve the
+terminal observation and timeout flag SB3 needs to bootstrap. The repeat
+wrapper also reports `raw_frames` per decision. Batch users can call
+`batch.step(actions, with_info=False)` and then `batch.get_infos([0, 3])` to
+read just those lanes before their next step or reset. Rewards and episode
+flags use one host transfer per raw frame. The scenario runtime gathers
+scattered values on the device before downloading the requested rows.
+
+`ActionRepeatVecEnv(batch, repeat=4, max_pool=True)` sums rewards and counts
+time limits in raw frames. RGB max pooling takes the last two available frames
+before grayscale conversion. The wrapper captures early terminal images and
+scenario values for the affected lanes, then downloads surviving lanes at the
+end of the repeat. The Game Boy backend can freeze finished lanes and collect
+unpooled images together at the end.
 
 To avoid downloading and preprocessing full RGB frames for a CNN:
 
@@ -231,8 +250,8 @@ tuning nor grayscale preprocessing changes the one-frame-per-step contract.
 `step_device()` accepts contiguous CUDA uint16/int64 button masks in **Stable
 Retro button order**. Results contain
 observations, rewards, terminated/truncated flags, and decoded info values as
-CUDA array-interface views. NES RAM also exposes DLPack; Genesis currently
-supports the CUDA array interface only.
+borrowed views supporting the CUDA array interface and DLPack on all four
+platforms, including strided NES RGB observations and boolean flags.
 
 ```python
 import torch
@@ -252,7 +271,8 @@ The array interface is writable for PyTorch interoperability; callers must not
 modify borrowed storage in place. Clone it before normalization or retention.
 
 `get_state()` returns a versioned whole-batch dictionary of metadata and named
-byte arrays; `set_state()` validates all fields before restoring machine and
+byte arrays. Genesis also accepts checkpoints containing the earlier shaped
+NumPy arrays. `set_state()` validates all fields before restoring machine and
 scenario state. Version 1 uses schema-pinned little-endian fields, replacing
 pointers and callbacks with portable IDs within that backend's schema.
 This is not a raw dump of live device memory or a cross-compiler format.
@@ -405,6 +425,32 @@ and `n_steps=128`, giving much smaller rollouts and a different update cadence
 than the GPU run. This is not a matched learning-speed comparison. In
 particular, the optimized MK2 GPU result does not establish superiority over
 the 16-worker CPU pipeline.
+
+### SB3 scenario info and repeated actions
+
+The Pong and Battle Bull scripts accept `--info-policy full` (default) or
+`--info-policy terminal` for CUDA training. These measurements use a CUDA CNN
+policy on an RTX 4060 Ti, seed 42, four stacked gray84 frames, 128 decisions
+per console per rollout and four PPO epochs. Rates include collection and
+policy updates for three rollouts after one complete warm-up rollout.
+
+| Game | Consoles | Raw frames per decision | Earlier full info (decisions/s) | Terminal info (decisions/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Pong | 32 | 4 | 565 | 596 |
+| Battle Bull | 32 | up to 12 | 198 | 208 |
+| Pong | 256 | 4 | — | 2,827 |
+
+The earlier 32-console runs used commit `7e4c15ac`. The measured windows
+contained 12,288 decisions at 32 consoles and 98,304 at 256. Matching runs
+produced identical final policy parameter hashes and episode histories.
+These short, single-seed comparisons cover the combined changes to scenario
+transfers and action repeat.
+
+A separate four-lane Pong regression forces timeouts on raw frames one,
+two and three of a four-frame decision. The adapter downloads three terminal
+images, one surviving image and three reset images, for seven gray84 images
+in total. The former full-batch path downloaded twenty. Terminal-only info
+reads the three corresponding scenario rows.
 
 ### Sonic PPO throughput
 

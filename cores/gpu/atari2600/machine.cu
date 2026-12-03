@@ -73,9 +73,7 @@ class Batch {
 	}
 	py::object view(uint8_t* p, py::tuple shape) {
 		checkDevice();
-		return py::module_::import("stable_retro.gpu.batch")
-			.attr("DeviceArray")(py::cast(this, py::return_value_policy::reference),
-				reinterpret_cast<uintptr_t>(p), shape, "|u1");
+		return Retro::Gpu::deviceView(py::cast(this, py::return_value_policy::reference), p, shape);
 	}
 	Bytes download(uint8_t* p, std::vector<py::ssize_t> shape) {
 		checkDevice();
@@ -118,8 +116,9 @@ public:
 	}
 	void reset(Bytes selected, bool advanceFrame) {
 		checkDevice();
-		if (!advanceFrame || selected.ndim() != 1 || selected.size() != n)
-			throw py::value_error("Invalid Atari reset");
+		Retro::Gpu::validateResetMask(selected, n);
+		if (!advanceFrame)
+			throw py::value_error("Reset requires advancing the initial frame");
 		check(cudaMemcpy(mask, selected.data(), n, cudaMemcpyHostToDevice));
 		run(nullptr, mask);
 	}
@@ -196,7 +195,7 @@ PYBIND11_MODULE(_atari2600_cuda, m) {
 	m.def("current_device", &currentDevice);
 	py::class_<Batch>(m, "Batch")
 		.def(py::init<unsigned, py::bytes, py::bytes>())
-		.def("reset_envs", &Batch::reset, py::arg("mask"), py::arg("advance") = true)
+		.def("reset_envs", &Batch::reset, py::arg("mask").noconvert(), py::arg("advance") = true)
 		.def("set_execution_width", &Batch::setExecutionWidth)
 		.def("step", &Batch::step)
 		.def("step_device", &Batch::stepDevice)

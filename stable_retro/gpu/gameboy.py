@@ -122,6 +122,7 @@ class GambatteHost:
 
 
 class GameBoyBatch(ReferenceBatch):
+    supports_active_mask = True
     references = {GAME: {"rom_sha1": ROM_SHA1, "states": {STATE: STATE_SHA256}}}
     system = "GameBoy"
     native_module = "stable_retro._gb_cuda"

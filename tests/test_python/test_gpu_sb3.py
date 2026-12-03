@@ -72,3 +72,37 @@ def test_async_contract_and_explicit_unsupported_methods():
     env.step_wait()
     with pytest.raises(NotImplementedError):
         env.set_attr("anything", True)
+
+
+@pytest.mark.parametrize("policy", ["terminal", "none"])
+def test_lean_info_preserves_sb3_episode_boundaries(policy):
+    class MetricsBatch(Batch):
+        def __init__(self):
+            super().__init__()
+            self.reads = []
+
+        def step(self, actions, *, with_info=True):
+            assert not with_info
+            return super().step(actions)
+
+        def get_infos(self, indices):
+            self.reads.append(tuple(indices))
+            return [{"value": self.values[i, 0]} for i in indices]
+
+    batch = MetricsBatch()
+    env = GpuVecEnv(batch, max_episode_steps=3, info_policy=policy)
+    env.reset()
+    actions = np.zeros((2, 1), np.uint8)
+    assert env.step(actions)[3] == [{}, {}]
+    infos = env.step(actions)[3]
+    assert infos[1] == {} and infos[0]["TimeLimit.truncated"] is False
+    np.testing.assert_array_equal(infos[0]["terminal_observation"], [2])
+    last = env.step(actions)[3]
+    assert last[0] == {} and last[1]["TimeLimit.truncated"] is True
+    np.testing.assert_array_equal(last[1]["terminal_observation"], [3])
+    if policy == "terminal":
+        assert infos[0]["value"] == 2 and last[1]["value"] == 3
+        assert batch.reads == [(0,), (1,)]
+    else:
+        assert "value" not in infos[0] and "value" not in last[1] and not batch.reads
+    env.close()

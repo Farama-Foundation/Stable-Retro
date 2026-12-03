@@ -39,7 +39,14 @@ def cpu_game(frame_skip=1, max_episode_steps=LIMIT):
     return WarpFrame(env)
 
 
-def pong_batch(emulator, num_envs, frame_skip=1, max_episode_steps=LIMIT):
+def pong_batch(
+    emulator,
+    num_envs,
+    frame_skip=1,
+    max_episode_steps=LIMIT,
+    *,
+    info_policy="full",
+):
     if emulator == "cpu":
         make_env = partial(cpu_game, frame_skip, max_episode_steps)
         return SubprocVecEnv([make_env] * num_envs, start_method="fork")
@@ -50,8 +57,17 @@ def pong_batch(emulator, num_envs, frame_skip=1, max_episode_steps=LIMIT):
         image_format="gray84",
     )
     if frame_skip == 1:
-        return GpuVecEnv(batch, max_episode_steps=max_episode_steps)
-    return AtariFrameSkipVecEnv(batch, frame_skip, max_episode_steps=max_episode_steps)
+        return GpuVecEnv(
+            batch,
+            max_episode_steps=max_episode_steps,
+            info_policy=info_policy,
+        )
+    return AtariFrameSkipVecEnv(
+        batch,
+        frame_skip,
+        max_episode_steps=max_episode_steps,
+        info_policy=info_policy,
+    )
 
 
 class PaddleControls(VecEnvWrapper):
@@ -103,12 +119,27 @@ def main():
         default=1,
         help="Maximum raw frames per decision",
     )
+    parser.add_argument(
+        "--info-policy",
+        choices=("full", "terminal"),
+        default="full",
+        help="CUDA scenario info returned to SB3",
+    )
     args = parser.parse_args()
+    if args.emulator == "cpu" and args.info_policy != "full":
+        parser.error("--info-policy terminal requires the CUDA emulator")
     if min(args.num_envs, args.rollouts, args.frame_skip) < 1:
         parser.error("num_envs, rollouts and frame-skip must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
     cv2.setNumThreads(1)
-    controls = PaddleControls(pong_batch(args.emulator, args.num_envs, args.frame_skip))
+    controls = PaddleControls(
+        pong_batch(
+            args.emulator,
+            args.num_envs,
+            args.frame_skip,
+            info_policy=args.info_policy,
+        ),
+    )
     env = VecTransposeImage(VecFrameStack(controls, 4, channels_order="last"))
     try:
         if not torch.cuda.is_available():
@@ -163,6 +194,7 @@ def main():
             raise RuntimeError("Checkpoint reload mismatch")
         result = dict(
             emulator=args.emulator,
+            info_policy=args.info_policy,
             num_envs=args.num_envs,
             rollout_size=rollout,
             transitions=model.num_timesteps,

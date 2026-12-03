@@ -310,6 +310,7 @@ if(BUILD_GPU_GENESIS OR BUILD_GPU_GENESIS_PROBE)
     DEPENDS ${GENESIS_CUDA_INPUTS}
             ${GPU_CODEGEN_INPUTS}
             "${CMAKE_CURRENT_SOURCE_DIR}/execution_cuda.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/batch_cuda.h"
             "${GENESIS_CUDA_CONFIG}"
             "${CMAKE_CURRENT_LIST_FILE}"
             "${PROJECT_SOURCE_DIR}/stable_retro/gpu/genesis_profiles.json"

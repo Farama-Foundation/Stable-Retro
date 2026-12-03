@@ -102,7 +102,8 @@ def test_stella_coexists_with_other_cores(order):
     )
 
 
-def test_stale_nes_binary_requires_a_rebuild(monkeypatch):
+@pytest.mark.parametrize("attrs", [{}, {"core": "FCEUmm"}])
+def test_stale_nes_binary_requires_a_rebuild(monkeypatch, attrs):
     monkeypatch.setattr(
         gpu,
         "find_spec",
@@ -111,7 +112,7 @@ def test_stale_nes_binary_requires_a_rebuild(monkeypatch):
     monkeypatch.setattr(
         gpu,
         "import_module",
-        lambda name: SimpleNamespace(device_count=lambda: 1),
+        lambda name: SimpleNamespace(device_count=lambda: 1, **attrs),
     )
     assert not gpu.capabilities()["cuda"]["platforms"]["Nes"]["available"]
     with pytest.raises(RuntimeError, match="Rebuild.*FCEUmm"):
