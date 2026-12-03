@@ -12,13 +12,40 @@ import numpy as np
 
 import stable_retro as retro
 from stable_retro.gpu.actions import action_table
-from stable_retro.gpu.batch import DeviceArray
 from stable_retro.gpu.scenario import ScenarioProgram
+
+
+class DeviceArray:
+    """Borrowed CUDA view. Its owner survives until all views are released."""
+
+    def __init__(self, owner, pointer, shape, typestr, strides=None):
+        self._owner = owner
+        self.__cuda_array_interface__ = {
+            "version": 3,
+            "shape": tuple(shape),
+            "strides": strides,
+            "typestr": typestr,
+            "data": (pointer, False),
+            "stream": 1,
+        }
+
+    def __dlpack_device__(self):
+        from stable_retro import _gpu_cuda
+
+        pointer = self.__cuda_array_interface__["data"][0]
+        return (2, _gpu_cuda.view_device(pointer))
+
+    def __dlpack__(self, stream=None):
+        from stable_retro import _gpu_cuda
+
+        return _gpu_cuda.export_dlpack(self)
 
 
 class ReferenceBatch:
     """Independent CUDA consoles with a pinned ROM and CPU starting state."""
 
+    supports_active_mask = False
+    max_envs = 4096
     metadata = {"render_modes": ["rgb_array"], "render_fps": 60}
     render_mode = "rgb_array"
 
@@ -43,9 +70,11 @@ class ReferenceBatch:
         if (
             isinstance(num_envs, bool)
             or not isinstance(num_envs, int)
-            or not 1 <= num_envs <= 4096
+            or not 1 <= num_envs <= self.max_envs
         ):
-            raise ValueError(f"{self.system} num_envs must be an integer in 1..4096")
+            raise ValueError(
+                f"{self.system} num_envs must be an integer in 1..{self.max_envs}",
+            )
         if obs_type not in (retro.Observations.RAM, retro.Observations.IMAGE):
             raise ValueError("GPU observations must be RAM or IMAGE")
         if image_format not in ("rgb", "gray84") or (
@@ -74,21 +103,8 @@ class ReferenceBatch:
         scenario_config = configuration(scenario, "scenario")
         if not isinstance(scenario_config, dict):
             raise ValueError("GPU scenario must be a JSON object")
-        groups = scenario_config.pop(
-            "actions",
-            retro.get_system_info(self.system)["actions"],
-        )
-        crop = scenario_config.pop("crop", [0, 0, 0, 0])
-        if (
-            not isinstance(crop, list)
-            or len(crop) != 4
-            or any(type(value) is not int or value != 0 for value in crop)
-        ):
-            raise NotImplementedError(
-                f"{self.system} GPU scenarios currently support only the no-op crop",
-            )
         self._filtered = use_restricted_actions == retro.Actions.FILTERED
-        self._action_table = action_table(self.system, self._filtered, groups=groups)
+        self._action_table = self._make_action_table(scenario_config)
         self.program = ScenarioProgram(
             configuration(info, "data"),
             scenario_config,
@@ -173,6 +189,22 @@ class ReferenceBatch:
         )
         self._action_encoder = runtime.ActionEncoder(num_envs, self._action_table)
 
+    def _make_action_table(self, scenario_config):
+        groups = scenario_config.pop(
+            "actions",
+            retro.get_system_info(self.system)["actions"],
+        )
+        crop = scenario_config.pop("crop", [0, 0, 0, 0])
+        if (
+            not isinstance(crop, list)
+            or len(crop) != 4
+            or any(type(value) is not int or value != 0 for value in crop)
+        ):
+            raise NotImplementedError(
+                f"{self.system} GPU scenarios currently support only the no-op crop",
+            )
+        return action_table(self.system, self._filtered, groups=groups)
+
     def _check_open(self):
         if self._native is None:
             raise RuntimeError("GPU batch is closed")
@@ -185,13 +217,15 @@ class ReferenceBatch:
             raise RuntimeError("Call reset() for every environment before stepping")
 
     def _check_faults(self):
-        faults = {
-            index: int(code) for index, code in enumerate(self._native.faults()) if code
-        }
-        if faults:
+        codes = self._native.faults()
+        if codes.any():
+            faults = self._fault_details(codes)
             raise RuntimeError(f"CUDA {self.system} emulation fault: {faults}")
 
-    def reset(self, *, seed=None, options=None, mask=None):
+    def _fault_details(self, codes):
+        return {int(i): int(codes[i]) for i in np.flatnonzero(codes)}
+
+    def reset(self, *, seed=None, options=None, mask=None, selected_only=False):
         """Restore selected consoles and advance only their initial no-input frame."""
         self._check_open()
         if options:
@@ -209,7 +243,9 @@ class ReferenceBatch:
         self._check_faults()
         self._scenario.evaluate(self._native.ram_device(), mask)
         self._ready[mask.astype(bool)] = True
-        return self._observation(), [{} for _ in range(self.num_envs)]
+        indices = np.flatnonzero(mask) if selected_only else None
+        obs = self._observation(indices)
+        return obs, [{} for _ in range(len(obs))]
 
     def encode_actions(self, actions):
         """Return filtered masks in the platform button order."""
@@ -229,36 +265,50 @@ class ReferenceBatch:
         )
         return self._action_table[masks]
 
-    def _step_encoded(self, masks):
-        self._native.step(masks)
+    def _step_encoded(self, masks, active=None):
+        if active is None:
+            self._native.step(masks)
+        else:
+            self._native.step(masks, active)
         self._check_faults()
         self._scenario.evaluate(self._native.ram_device())
-        return self._scenario.results()
+        return self._scenario.download_step_results()
 
-    def step(self, actions):
+    def get_infos(self, indices=None):
+        """Read current scenario values for all lanes or selected integer indices."""
+        self._check_ready()
+        if indices is not None:
+            indices = np.asarray(indices)
+            if indices.ndim != 1 or (indices.size and indices.dtype.kind not in "iu"):
+                raise ValueError("Expected integer lane indices")
+            indices = np.ascontiguousarray(indices, dtype=np.int64)
+        return [
+            dict(zip(self.program.names, map(int, row)))
+            for row in self._scenario.download_values(indices)
+        ]
+
+    def step(self, actions, *, with_info=True):
         self._check_ready()
         result = self._step_encoded(self.encode_actions(actions))
-        info = [
-            {name: int(value) for name, value in zip(self.program.names, row)}
-            for row in result["values"]
-        ]
+        infos = self.get_infos() if with_info else [{} for _ in range(self.num_envs)]
         return (
             self._observation(),
             result["rewards"],
             result["dones"].astype(bool),
             np.zeros(self.num_envs, dtype=bool),
-            info,
+            infos,
         )
 
-    def _observation(self):
+    def _observation(self, indices=None, previous=None):
         if self._image_processor is not None:
-            self.observation_device()
+            self._image_processor.process(self._rgb_device(), indices, previous)
             return self._image_processor.download()
-        return (
+        obs = (
             self.get_ram()
             if self._obs_type == retro.Observations.RAM
             else self.render()
         )
+        return obs if indices is None else obs[indices]
 
     def get_ram(self):
         self._check_open()
@@ -268,19 +318,22 @@ class ReferenceBatch:
         self._check_open()
         return self._native.render()
 
+    def _rgb_device(self):
+        return self._native.frames_device()
+
     def observation_device(self):
         self._check_open()
         if self._image_processor is not None:
             return DeviceArray(
                 self._image_processor,
-                self._image_processor.process(self._native.frames_device()),
+                self._image_processor.process(self._rgb_device()),
                 (self.num_envs, 84, 84, 1),
                 "|u1",
             )
         return (
             self._native.ram_device()
             if self._obs_type == retro.Observations.RAM
-            else self._native.frames_device()
+            else self._rgb_device()
         )
 
     def step_device(self, action_masks):
@@ -333,6 +386,9 @@ class ReferenceBatch:
             "actions_sha256": hashlib.sha256(self._action_table.tobytes()).hexdigest(),
         }
 
+    def _capture_machine(self):
+        return self._native.capture_state()
+
     def get_state(self):
         self._check_ready()
         if sys.byteorder != "little":
@@ -341,7 +397,7 @@ class ReferenceBatch:
             )
         return {
             "metadata": self._state_metadata(),
-            "machine": self._native.capture_state(),
+            "machine": self._capture_machine(),
             "scenario": self._scenario.capture_state(),
         }
 

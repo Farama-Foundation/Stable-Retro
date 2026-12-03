@@ -385,3 +385,60 @@ def test_gray84_sb3_frame_stacking_and_time_limit_update(image_game):
         assert model._n_updates == 1
     finally:
         env.close()
+
+
+def test_split_step_results_and_dlpack_lifetimes(image_game, cuda_images):
+    _, torch, cv2 = cuda_images
+    with retro.make_vec(image_game, 3, obs_type=retro.Observations.IMAGE) as batch:
+        batch.reset()
+        actions = np.zeros((3, batch.num_buttons), np.uint8)
+        actions[1, batch.buttons.index("RIGHT")] = 1
+        _, rewards, dones, _, infos = batch.step(actions)
+        result = batch._scenario.download_step_results()
+        assert set(result) == {"rewards", "dones"}
+        assert result["rewards"].base is result["dones"].base
+        assert not np.shares_memory(result["rewards"], result["dones"])
+        np.testing.assert_array_equal(result["rewards"], rewards)
+        np.testing.assert_array_equal(result["dones"], dones)
+        assert batch.get_infos([2, 0, 1]) == [infos[2], infos[0], infos[1]]
+        assert batch.get_infos([2, 2, 0]) == [infos[2], infos[2], infos[0]]
+        assert batch.get_infos([]) == []
+        for invalid in ([-1], [3], [[1]], [0.5]):
+            with pytest.raises(ValueError):
+                batch.get_infos(invalid)
+        bad_mask = np.array([1, 2, 0], np.uint8)
+        with pytest.raises(ValueError, match="reset mask"):
+            batch._native.reset_envs(bad_mask)
+        views = batch.step_device(torch.zeros(3, dtype=torch.int64, device="cuda"))
+        tensors = {name: torch.from_dlpack(view) for name, view in views.items()}
+        expected = {
+            name: torch.as_tensor(view, device="cuda").cpu().numpy()
+            for name, view in views.items()
+        }
+        for name, tensor in tensors.items():
+            assert tensor.data_ptr() == views[name].__cuda_array_interface__["data"][0]
+        np.testing.assert_array_equal(expected["observations"], batch.render())
+        np.testing.assert_array_equal(result["rewards"], rewards)
+        np.testing.assert_array_equal(result["dones"], dones)
+        del views
+    for name, tensor in tensors.items():
+        np.testing.assert_array_equal(tensor.cpu().numpy(), expected[name])
+
+
+def test_selected_gray84_pooling_matches_opencv(cuda_images):
+    runtime, torch, cv2 = cuda_images
+    rng = np.random.default_rng(71)
+    current, previous = rng.integers(0, 256, size=(2, 4, 210, 160, 3), dtype=np.uint8)
+    images = torch.as_tensor(current, device="cuda")
+    prior = torch.as_tensor(previous, device="cuda")
+    proc = runtime.ImageProcessor(4, 210, 160)
+    indices = np.array([3, 1], np.int64)
+    proc.process(images, indices, prior)
+    np.testing.assert_array_equal(
+        proc.download(),
+        expected_gray(cv2, np.maximum(current, previous)[indices]),
+    )
+    proc.process(images, np.array([], np.int64))
+    assert proc.download().shape == (0, 84, 84, 1)
+    with pytest.raises(ValueError, match="index"):
+        proc.process(images, np.array([4], np.int64))

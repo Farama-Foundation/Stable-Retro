@@ -16,6 +16,7 @@
 #include "build/machine_license.h"
 #include "machine_snapshot.h"
 #include "gpu/execution_cuda.h"
+#include "gpu/batch_cuda.h"
 
 namespace py = pybind11;
 using genesis_machine::Machine;
@@ -34,40 +35,7 @@ static void cuda_check(cudaError_t error) {
 	if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }
 
-struct DeviceStorage {
-	int device;
-	std::vector<void*> allocations;
-	explicit DeviceStorage(int device_) : device(device_) { allocations.reserve(10); }
-	~DeviceStorage() {
-		int previous = device;
-		cudaGetDevice(&previous);
-		cudaSetDevice(device);
-		for (void* pointer : allocations) cudaFree(pointer);
-		cudaSetDevice(previous);
-	}
-	template<typename T> void allocate(T** pointer, std::size_t size) {
-		cuda_check(cudaMalloc(pointer, size));
-		allocations.push_back(*pointer);
-	}
-};
-
-struct DeviceArray {
-	std::shared_ptr<DeviceStorage> storage;
-	void* pointer;
-	std::vector<py::ssize_t> shape;
-	py::dict interface() const {
-		py::dict result;
-		py::tuple dimensions(shape.size());
-		for (std::size_t i = 0; i < shape.size(); ++i) dimensions[i] = shape[i];
-		result["shape"] = dimensions;
-		result["strides"] = py::none();
-		result["typestr"] = "|u1";
-		result["data"] = py::make_tuple(reinterpret_cast<std::uintptr_t>(pointer), false);
-		result["version"] = 3;
-		result["stream"] = 1;
-		return result;
-	}
-};
+using Retro::Gpu::DeviceStorage;
 
 __device__ void configure_machine(Machine& machine, unsigned char* rom,
                                   unsigned rom_size, unsigned peripherals, unsigned char* pixels) {
@@ -185,20 +153,20 @@ public:
 			int device;
 			cuda_check(cudaGetDevice(&device));
 			m_execution_width = Retro::Gpu::executionWidth(count, device);
-			m_storage = std::make_shared<DeviceStorage>(device);
+			m_storage = std::make_shared<DeviceStorage>();
 			Retro::Gpu::ensureStackSize(16384);
-			m_storage->allocate(&m_machines, count * sizeof(Machine));
-			m_storage->allocate(&m_rom, mapped_rom.size());
+			m_storage->allocateBytes(m_machines, count * sizeof(Machine));
+			m_storage->allocateBytes(m_rom, mapped_rom.size());
 			cuda_check(cudaMemcpy(m_rom, mapped_rom.data(), mapped_rom.size(), cudaMemcpyHostToDevice));
-			m_storage->allocate(&m_state, state.size());
+			m_storage->allocateBytes(m_state, state.size());
 			cuda_check(cudaMemcpy(m_state, state.data(), state.size(), cudaMemcpyHostToDevice));
-			m_storage->allocate(&m_pixels, std::size_t(count) * 640 * 313);
-			m_storage->allocate(&m_ram, std::size_t(count) * 65536);
-			m_storage->allocate(&m_rgb, std::size_t(count) * 224 * 320 * 3);
-			m_storage->allocate(&m_actions, count * sizeof(std::uint16_t));
+			m_storage->allocateBytes(m_pixels, std::size_t(count) * 640 * 313);
+			m_storage->allocateBytes(m_ram, std::size_t(count) * 65536);
+			m_storage->allocateBytes(m_rgb, std::size_t(count) * 224 * 320 * 3);
+			m_storage->allocateBytes(m_actions, count * sizeof(std::uint16_t));
 			cuda_check(cudaMemset(m_actions, 0, count * sizeof(std::uint16_t)));
-			m_storage->allocate(&m_faults, count * sizeof(unsigned));
-			m_storage->allocate(&m_mask, count);
+			m_storage->allocateBytes(m_faults, count * sizeof(unsigned));
+			m_storage->allocateBytes(m_mask, count);
 			initialize(nullptr);
 			extract();
 		} catch (...) {
@@ -219,8 +187,7 @@ public:
 	}
 	void reset_envs(py::array_t<unsigned char, py::array::c_style> mask, bool advance) {
 		check_open();
-		if (mask.ndim() != 1 || mask.size() != m_count)
-			throw py::value_error("Expected one uint8 reset mask per instance");
+		Retro::Gpu::validateResetMask(mask, m_count);
 		cuda_check(cudaMemcpy(m_mask, mask.data(), m_count, cudaMemcpyHostToDevice));
 		initialize(m_mask);
 		if (advance) {
@@ -241,50 +208,27 @@ public:
 		check_open();
 		if (!py::hasattr(actions, "__cuda_array_interface__"))
 			throw py::type_error("Expected a CUDA array of uint16 action masks");
-		py::dict interface = actions.attr("__cuda_array_interface__").cast<py::dict>();
-		auto shape = interface["shape"].cast<std::vector<py::ssize_t>>();
-		auto type = interface["typestr"].cast<std::string>();
-		if (shape.size() != 1 || shape[0] != m_count || type != "<u2")
-			throw py::value_error("Expected a CUDA uint16 array shaped (num_envs,)");
-		if (interface.contains("strides") && !interface["strides"].is_none() &&
-		    interface["strides"].cast<std::vector<py::ssize_t>>() != std::vector<py::ssize_t>{2})
-			throw py::value_error("CUDA action masks must be contiguous");
-		auto data = interface["data"].cast<py::tuple>();
-		auto address = data[0].cast<std::uintptr_t>();
-		if (!address || address % alignof(std::uint16_t))
-			throw py::value_error("CUDA action pointer must be non-null and uint16-aligned");
-		const auto* pointer = reinterpret_cast<const std::uint16_t*>(address);
-		cudaPointerAttributes attributes{};
-		cuda_check(cudaPointerGetAttributes(&attributes, pointer));
-		if ((attributes.type != cudaMemoryTypeDevice && attributes.type != cudaMemoryTypeManaged) ||
-		    attributes.device != m_storage->device)
-			throw py::value_error("CUDA actions must belong to the batch device");
-		if (!interface.contains("stream") || interface["stream"].is_none()) {
-			// Legacy CUDA interfaces cannot identify a non-default producer stream.
-			cuda_check(cudaDeviceSynchronize());
-		} else {
-			auto stream = interface["stream"].cast<std::uintptr_t>();
-			if (!stream) throw py::value_error("CUDA array stream zero is invalid");
-			if (stream != 1) cuda_check(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)));
-		}
+		const auto* pointer = Retro::Gpu::deviceActionMasks(actions, m_count, m_storage->device);
 		run(pointer, nullptr);
 		extract();
 	}
-	DeviceArray ram_device() {
+	py::object view(void* pointer, py::tuple shape) {
 		check_open();
-		return {m_storage, m_ram, {py::ssize_t(m_count), 65536}};
+		// Native close() can release the batch before the consumer releases its view.
+		auto storage = std::unique_ptr<std::shared_ptr<DeviceStorage>>(new std::shared_ptr<DeviceStorage>(m_storage));
+		py::capsule owner(storage.get(), [](void* p) { delete static_cast<std::shared_ptr<DeviceStorage>*>(p); });
+		storage.release();
+		return Retro::Gpu::deviceView(owner, pointer, shape);
 	}
-	DeviceArray frames_device() {
+	py::object ram_device() { return view(m_ram, py::make_tuple(m_count, 65536)); }
+	py::object frames_device() { return view(m_rgb, py::make_tuple(m_count, 224, 320, 3)); }
+	py::dict capture_state(bool as_bytes) {
 		check_open();
-		return {m_storage, m_rgb, {py::ssize_t(m_count), 224, 320, 3}};
-	}
-	py::dict capture_state() {
-		check_open();
-		DeviceStorage scratch(m_storage->device);
+		DeviceStorage scratch;
 		Machine* encoded;
 		unsigned* errors;
-		scratch.allocate(&encoded, std::size_t(m_count) * sizeof(Machine));
-		scratch.allocate(&errors, m_count * sizeof(unsigned));
+		scratch.allocateBytes(encoded, std::size_t(m_count) * sizeof(Machine));
+		scratch.allocateBytes(errors, m_count * sizeof(unsigned));
 		cuda_check(cudaMemcpy(encoded, m_machines, std::size_t(m_count) * sizeof(Machine), cudaMemcpyDeviceToDevice));
 		code_snapshot<<<(m_count + 31) / 32, 32>>>(encoded, m_machines, m_rom, m_pixels, errors, m_count, true);
 		check_snapshot_errors(errors);
@@ -296,7 +240,7 @@ public:
 			for (unsigned i = 0; i < m_count; ++i)
 				std::memcpy(values.mutable_data() + i * field.size,
 				            reinterpret_cast<const unsigned char*>(host.get() + i) + field.offset, field.size);
-			fields[field.name] = values;
+			fields[field.name] = checkpoint_field(values, as_bytes);
 		}
 		py::array_t<std::uint16_t> pixels({py::ssize_t(m_count), py::ssize_t(313), py::ssize_t(320)});
 		cuda_check(cudaMemcpy(pixels.mutable_data(), m_pixels, std::size_t(m_count) * 640 * 313, cudaMemcpyDeviceToHost));
@@ -306,7 +250,7 @@ public:
 		result["rom_sha256"] = m_rom_sha256;
 		result["initial_state_sha256"] = m_state_sha256;
 		result["fields"] = fields;
-		result["pixels"] = pixels;
+		result["pixels"] = checkpoint_field(pixels, as_bytes);
 		return result;
 	}
 	void validate_state(py::dict state) { load_state(state, false); }
@@ -346,6 +290,28 @@ public:
 		return result;
 	}
 private:
+	template<class T>
+	static py::object checkpoint_field(const py::array_t<T>& field, bool as_bytes) {
+		if (as_bytes)
+			return py::bytes(reinterpret_cast<const char*>(field.data()), field.size() * sizeof(T));
+		return field;
+	}
+
+	// Older public checkpoints and the diagnostic API use shaped NumPy arrays.
+	template<class T>
+	static const char* checkpoint_data(py::handle field, const std::vector<py::ssize_t>& shape) {
+		if (py::isinstance<py::bytes>(field)) {
+			size_t length = sizeof(T);
+			for (auto dim : shape) length *= dim;
+			if (py::len(field) == length) return PyBytes_AS_STRING(field.ptr());
+		} else if (py::array_t<T, py::array::c_style>::check_(field)) {
+			auto array = py::reinterpret_borrow<py::array>(field);
+			if (array.ndim() == py::ssize_t(shape.size()) && std::equal(shape.begin(), shape.end(), array.shape()))
+				return static_cast<const char*>(array.data());
+		}
+		throw py::value_error("Invalid checkpoint array size or type");
+	}
+
 	void check_snapshot_errors(unsigned* device_errors) {
 		cuda_check(cudaGetLastError());
 		std::vector<unsigned> errors(m_count);
@@ -368,32 +334,25 @@ private:
 		auto host = std::unique_ptr<Machine[]>(new Machine[m_count]);
 		std::memset(host.get(), 0, std::size_t(m_count) * sizeof(Machine));
 		for (const auto& field : genesis_machine::snapshot_fields) {
-			if (!fields.contains(field.name) || !py::isinstance<py::array>(fields[field.name]))
+			if (!fields.contains(field.name))
 				throw py::value_error("Missing checkpoint array: " + std::string(field.name));
-			auto values = fields[field.name].cast<py::array>();
-			if (!values.dtype().equal(py::dtype::of<unsigned char>()) || !(values.flags() & py::array::c_style) ||
-			    values.ndim() != 2 || values.shape(0) != m_count || values.shape(1) != py::ssize_t(field.size))
-				throw py::value_error("Invalid checkpoint array: " + std::string(field.name));
+			const auto* values = checkpoint_data<uint8_t>(fields[field.name], {m_count, py::ssize_t(field.size)});
 			for (unsigned i = 0; i < m_count; ++i)
 				std::memcpy(reinterpret_cast<unsigned char*>(host.get() + i) + field.offset,
-				            static_cast<const unsigned char*>(values.data()) + i * field.size, field.size);
+				            values + i * field.size, field.size);
 		}
-		if (!py::isinstance<py::array>(state["pixels"])) throw py::value_error("Invalid checkpoint pixels");
-		auto pixels = state["pixels"].cast<py::array>();
-		if (!pixels.dtype().equal(py::dtype::of<std::uint16_t>()) || !(pixels.flags() & py::array::c_style) ||
-		    pixels.ndim() != 3 || pixels.shape(0) != m_count || pixels.shape(1) != 313 || pixels.shape(2) != 320)
-			throw py::value_error("Invalid checkpoint pixels");
-		DeviceStorage scratch(m_storage->device);
+		const auto* pixels = checkpoint_data<uint16_t>(state["pixels"], {m_count, 313, 320});
+		DeviceStorage scratch;
 		Machine* decoded;
 		unsigned* errors;
-		scratch.allocate(&decoded, std::size_t(m_count) * sizeof(Machine));
-		scratch.allocate(&errors, m_count * sizeof(unsigned));
+		scratch.allocateBytes(decoded, std::size_t(m_count) * sizeof(Machine));
+		scratch.allocateBytes(errors, m_count * sizeof(unsigned));
 		cuda_check(cudaMemcpy(decoded, host.get(), std::size_t(m_count) * sizeof(Machine), cudaMemcpyHostToDevice));
 		code_snapshot<<<(m_count + 31) / 32, 32>>>(decoded, m_machines, m_rom, m_pixels, errors, m_count, false);
 		check_snapshot_errors(errors);
 		if (restore) {
 			cuda_check(cudaMemcpy(m_machines, decoded, std::size_t(m_count) * sizeof(Machine), cudaMemcpyDeviceToDevice));
-			cuda_check(cudaMemcpy(m_pixels, pixels.data(), std::size_t(m_count) * 640 * 313, cudaMemcpyHostToDevice));
+			cuda_check(cudaMemcpy(m_pixels, pixels, std::size_t(m_count) * 640 * 313, cudaMemcpyHostToDevice));
 			extract();
 		}
 	}
@@ -437,9 +396,7 @@ void bind_whole_machine(py::module& module) {
 	module.attr("machine_license") = genesis_machine_license;
 	module.def("current_device", []() { int value; cuda_check(cudaGetDevice(&value)); return value; });
 	module.def("device_count", []() { int value; cuda_check(cudaGetDeviceCount(&value)); return value; });
-	py::class_<DeviceArray>(module, "MachineDeviceArray")
-	    .def_property_readonly("__cuda_array_interface__", &DeviceArray::interface)
-	    .def("__dlpack_device__", [](const DeviceArray& value) { return py::make_tuple(2, value.storage->device); });
+	module.attr("MachineDeviceArray") = py::module_::import("stable_retro.gpu.reference").attr("DeviceArray");
 	py::class_<MachineBatch>(module, "Batch")
 	    .def(py::init<unsigned, py::bytes, py::bytes>())
 	    .def("set_execution_width", &MachineBatch::set_execution_width)
@@ -450,7 +407,7 @@ void bind_whole_machine(py::module& module) {
 	    .def("ram_device", &MachineBatch::ram_device)
 	    .def("render", &MachineBatch::render)
 	    .def("frames_device", &MachineBatch::frames_device)
-	    .def("capture_state", &MachineBatch::capture_state)
+	    .def("capture_state", &MachineBatch::capture_state, py::arg("as_bytes") = false)
 	    .def("validate_state", &MachineBatch::validate_state)
 	    .def("restore_state", &MachineBatch::restore_state)
 	    .def("faults", &MachineBatch::faults)

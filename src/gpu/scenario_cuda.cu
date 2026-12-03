@@ -1,5 +1,6 @@
 #include "scenario.h"
 #include "image_cuda.h"
+#include "dlpack_cuda.h"
 
 #include <cuda_runtime.h>
 #include <pybind11/numpy.h>
@@ -22,16 +23,7 @@ void check(cudaError_t error) {
 	}
 }
 
-void waitForProducer(const py::dict& interface) {
-	if (!interface.contains("stream") || interface["stream"].is_none()) {
-		// Torch's version-2 interface cannot identify work on a non-default stream.
-		check(cudaDeviceSynchronize());
-		return;
-	}
-	const auto stream = interface["stream"].cast<uintptr_t>();
-	if (!stream) throw std::invalid_argument("CUDA array stream zero is invalid");
-	if (stream != 1) check(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)));
-}
+using Retro::Gpu::waitForProducer;
 
 template<typename T>
 struct Buffer {
@@ -56,7 +48,7 @@ struct Buffer {
 
 using Integers = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
 using Floats = py::array_t<float, py::array::c_style | py::array::forcecast>;
-using Bytes = py::array_t<uint8_t, py::array::c_style | py::array::forcecast>;
+using Bytes = py::array_t<uint8_t, py::array::c_style>;
 using Words = py::array_t<uint16_t, py::array::c_style | py::array::forcecast>;
 
 __global__ void lookupActionsKernel(const void* input, bool wide, int count,
@@ -179,6 +171,13 @@ __global__ void encodeActionsKernel(const void* input, bool wide, bool filtered,
 	output[env] = static_cast<uint8_t>((mask & 0xFC) | ((mask & 1) << 1) | ((mask >> 8) & 1));
 }
 
+__global__ void gatherValues(const int64_t* values, int width, const int64_t* indices, int64_t* selected) {
+	const int row = blockIdx.x;
+	const int column = threadIdx.x;
+	if (column < width)
+		selected[size_t(row) * width + column] = values[indices[row] * width + column];
+}
+
 template<typename T>
 py::array_t<T> download(const T* pointer, const std::vector<py::ssize_t>& shape) {
 	py::array_t<T> array(shape);
@@ -239,8 +238,10 @@ public:
 			variableCount, static_cast<int>(rewards.shape(0)), static_cast<int>(done.shape(0)) };
 		values_.allocate(static_cast<size_t>(count) * variableCount);
 		previous_.allocate(static_cast<size_t>(count) * variableCount);
-		rewards_.allocate(count);
-		dones_.allocate(count);
+		// A stock SB3 step needs these two host arrays together on every frame.
+		stepResults_.allocate(stepResultBytes());
+		rewards_ = reinterpret_cast<float*>(stepResults_.data);
+		dones_ = stepResults_.data + count * sizeof(float);
 		resetMask_.allocate(count);
 		actions_.allocate(count);
 		zeroFlags_.allocate(count);
@@ -248,7 +249,7 @@ public:
 	}
 
 	void evaluate(const py::object& ram, const py::object& resetMask) {
-		evaluateRam(ram, resetMask, rewards_.data, dones_.data);
+		evaluateRam(ram, resetMask, rewards_, dones_);
 	}
 
 private:
@@ -274,10 +275,10 @@ private:
 		}
 		const uint8_t* mask = nullptr;
 		if (!resetMask.is_none()) {
+			if (!Bytes::check_(resetMask))
+				throw py::value_error("Expected a contiguous uint8 reset mask");
 			const auto array = resetMask.cast<Bytes>();
-			if (array.ndim() != 1 || array.shape(0) != count_) {
-				throw std::invalid_argument("Reset mask must have shape (num_envs,)");
-			}
+			Retro::Gpu::validateResetMask(array, count_);
 			check(cudaMemcpy(resetMask_.data, array.data(), count_, cudaMemcpyHostToDevice));
 			mask = resetMask_.data;
 		}
@@ -290,19 +291,59 @@ private:
 	}
 
 public:
-	py::dict results() const {
+	py::dict downloadStepResults() const {
 		py::dict result;
-		result["values"] = download(values_.data, { count_, program_.variableCount });
-		result["rewards"] = download(rewards_.data, { count_ });
-		result["dones"] = download(dones_.data, { count_ });
+		auto host = download(stepResults_.data, { py::ssize_t(stepResultBytes()) });
+		result["rewards"] = py::array_t<float>({count_}, {sizeof(float)},
+			reinterpret_cast<const float*>(host.data()), host);
+		result["dones"] = py::array_t<uint8_t>({count_}, {sizeof(uint8_t)},
+			host.data() + count_ * sizeof(float), host);
+		return result;
+	}
+
+	py::array_t<int64_t> downloadValues(const py::object& selected) {
+		const int width = program_.variableCount;
+		if (selected.is_none())
+			return download(values_.data, {count_, width});
+		const auto lanes = Retro::Gpu::laneIndices(selected, count_);
+		const int rows = int(lanes.size());
+		if (!rows)
+			return py::array_t<int64_t>(std::vector<py::ssize_t>{0, width});
+		const auto* indices = lanes.data();
+		if (std::adjacent_find(indices, indices + rows, [](int64_t a, int64_t b) {
+				return b != a + 1;
+			}) == indices + rows)
+			return download(values_.data + indices[0] * width, {rows, width});
+
+		// Gather scattered or reordered lanes before a single device-to-host copy.
+		if (rows > scratchRows_) {
+			const int capacity = std::max(rows, std::min(count_, 2 * scratchRows_));
+			Buffer<int64_t> next;
+			next.allocate(size_t(capacity) * (width + 1));
+			std::swap(next.data, scratch_.data);
+			scratchRows_ = capacity;
+		}
+		check(cudaMemcpy(scratch_.data, indices, rows * sizeof(int64_t), cudaMemcpyHostToDevice));
+		auto* output = scratch_.data + scratchRows_;
+		gatherValues<<<rows, width>>>(values_.data, width, scratch_.data, output);
+		check(cudaGetLastError());
+		return download(output, {rows, width});
+	}
+
+	py::dict results() {
+		const auto step = downloadStepResults();
+		py::dict result;
+		result["values"] = downloadValues(py::none());
+		result["rewards"] = step["rewards"];
+		result["dones"] = step["dones"];
 		return result;
 	}
 
 	py::dict pointers() const {
 		py::dict result;
 		result["values"] = reinterpret_cast<uintptr_t>(values_.data);
-		result["rewards"] = reinterpret_cast<uintptr_t>(rewards_.data);
-		result["dones"] = reinterpret_cast<uintptr_t>(dones_.data);
+		result["rewards"] = reinterpret_cast<uintptr_t>(rewards_);
+		result["dones"] = reinterpret_cast<uintptr_t>(dones_);
 		result["actions"] = reinterpret_cast<uintptr_t>(actions_.data);
 		result["truncated"] = reinterpret_cast<uintptr_t>(zeroFlags_.data);
 		return result;
@@ -391,6 +432,8 @@ public:
 	}
 
 private:
+	size_t stepResultBytes() const { return size_t(count_) * (sizeof(float) + sizeof(uint8_t)); }
+
 	struct StateField {
 		const char* name;
 		void* pointer;
@@ -400,7 +443,7 @@ private:
 	std::vector<StateField> stateFields() const {
 		const size_t valuesSize = static_cast<size_t>(count_) * program_.variableCount * sizeof(int64_t);
 		return { { "values", values_.data, valuesSize }, { "previous", previous_.data, valuesSize },
-			{ "rewards", rewards_.data, count_ * sizeof(float) }, { "dones", dones_.data, static_cast<size_t>(count_) } };
+			{ "rewards", rewards_, count_ * sizeof(float) }, { "dones", dones_, static_cast<size_t>(count_) } };
 	}
 
 	static void validateShape(const py::array& array, int columns, py::ssize_t minimum, py::ssize_t maximum) {
@@ -420,18 +463,23 @@ private:
 	int count_, stride_, device_;
 	bool hasDecimal_ = false;
 	Retro::Gpu::ScenarioProgram program_{};
-	Buffer<int64_t> variables_, rewardTerms_, doneTerms_, values_, previous_;
-	Buffer<float> weights_, rewards_;
-	Buffer<uint8_t> dones_, resetMask_, actions_, zeroFlags_;
+	Buffer<int64_t> variables_, rewardTerms_, doneTerms_, values_, previous_, scratch_;
+	int scratchRows_ = 0;
+	Buffer<float> weights_;
+	Buffer<uint8_t> stepResults_, resetMask_, actions_, zeroFlags_;
+	float* rewards_;
+	uint8_t* dones_;
 	Buffer<unsigned> actionError_;
 };
 
 }
 
 PYBIND11_MODULE(_gpu_cuda, module) {
+	module.def("export_dlpack", &Retro::Gpu::exportDlpack);
+	module.def("view_device", &Retro::Gpu::viewDevice);
 	py::class_<Retro::Gpu::ImageProcessor>(module, "ImageProcessor")
 		.def(py::init<int, int, int>())
-		.def("process", &Retro::Gpu::ImageProcessor::process)
+		.def("process", &Retro::Gpu::ImageProcessor::process, py::arg("image"), py::arg("indices") = py::none(), py::arg("previous") = py::none())
 		.def("download", &Retro::Gpu::ImageProcessor::download);
 	py::class_<ActionEncoder>(module, "ActionEncoder")
 		.def(py::init<int, Words>())
@@ -439,6 +487,8 @@ PYBIND11_MODULE(_gpu_cuda, module) {
 	py::class_<ScenarioBatch>(module, "ScenarioBatch")
 		.def(py::init<int, int, Integers, Integers, Floats, Integers>())
 		.def("evaluate", &ScenarioBatch::evaluate, py::arg("ram"), py::arg("reset_mask") = py::none())
+		.def("download_values", &ScenarioBatch::downloadValues, py::arg("indices") = py::none())
+		.def("download_step_results", &ScenarioBatch::downloadStepResults)
 		.def("results", &ScenarioBatch::results)
 		.def("encode_actions", &ScenarioBatch::encodeActions)
 		.def("capture_state", &ScenarioBatch::captureState)

@@ -152,9 +152,11 @@ batch.close()
   on the batch device; device action masks are not staged through host memory.
 - `reset_envs(uint8_mask, advance=True)` changes only selected environments.
   `advance=False` restores the pre-frame legacy state.
-- `ram_device()` and `frames_device()` expose live CUDA-array-interface arrays.
+- `ram_device()` and `frames_device()` expose live CUDA-array-interface and DLPack views.
   Views retain allocation ownership, including after `Batch.close()`.
-- `capture_state()` returns named NumPy arrays plus a schema ID.
+- Native `capture_state()` returns named NumPy arrays plus a schema ID.
+  `capture_state(as_bytes=True)` and public `get_state()` use byte strings
+  for the same machine fields. The loader accepts both representations.
   Pointers become validated region offsets and callbacks become typed IDs.
   Checkpoints can be pickled and restored into another equal-sized batch built
   with the same schema and ROM/initial-state hashes; no host/device virtual

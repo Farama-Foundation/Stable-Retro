@@ -1,5 +1,6 @@
 #pragma once
 
+#include "batch_cuda.h"
 #include <cuda_runtime.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -47,11 +48,12 @@ inline std::vector<Area> areas(int source) {
 }
 
 __global__ void grayscaleArea84(const unsigned char* input, unsigned char* output,
-	int count, std::size_t imageStride, std::size_t rowStride, const Area* rows, const Area* columns) {
+	int count, const int64_t* lanes, const unsigned char* previous, std::size_t imageStride, std::size_t rowStride, const Area* rows, const Area* columns) {
 	const unsigned index = blockIdx.x * blockDim.x + threadIdx.x;
 	if (index >= unsigned(count) * 84 * 84)
 		return;
-	const unsigned env = index / (84 * 84);
+	const unsigned lane = index / (84 * 84);
+	const unsigned env = lanes ? lanes[lane] : lane;
 	const Area& row = rows[(index / 84) % 84];
 	const Area& column = columns[index % 84];
 	float value = 0;
@@ -60,7 +62,14 @@ __global__ void grayscaleArea84(const unsigned char* input, unsigned char* outpu
 		float horizontal = 0;
 		for (int x = 0; x < column.count; ++x) {
 			// OpenCV's uint8 RGB-to-gray uses 15-bit coefficients and half-up rounding.
-			const unsigned gray = (source[0] * 9798u + source[1] * 19235u + source[2] * 3735u + 16384u) >> 15;
+			unsigned r = source[0], g = source[1], b = source[2];
+			if (previous) {
+				const auto* other = previous + (source - input);
+				r = max(r, unsigned(other[0]));
+				g = max(g, unsigned(other[1]));
+				b = max(b, unsigned(other[2]));
+			}
+			const unsigned gray = (r * 9798u + g * 19235u + b * 3735u + 16384u) >> 15;
 			horizontal = __fadd_rn(horizontal, __fmul_rn(float(gray), column.weights[x]));
 			source += 3;
 		}
@@ -82,8 +91,8 @@ public:
 			throw std::invalid_argument("gray84 requires qualified 144x160, 210x160, 224x240 or 224x320 RGB images");
 		image_detail::check(cudaGetDevice(&m_device));
 		try {
-			image_detail::check(cudaMalloc(&m_output, bytes()));
-			image_detail::check(cudaMallocHost(&m_staging, bytes()));
+			image_detail::check(cudaMalloc(&m_output, std::size_t(count) * 84 * 84));
+			image_detail::check(cudaMallocHost(&m_staging, std::size_t(count) * 84 * 84));
 			image_detail::check(cudaMalloc(&m_rows, 84 * sizeof(image_detail::Area)));
 			image_detail::check(cudaMalloc(&m_columns, 84 * sizeof(image_detail::Area)));
 			const auto rows = image_detail::areas(height);
@@ -99,8 +108,13 @@ public:
 	ImageProcessor& operator=(const ImageProcessor&) = delete;
 	~ImageProcessor() { release(); }
 
-	std::uintptr_t process(const pybind11::object& image) {
-		check_device();
+private:
+	struct Source {
+		const unsigned char* pointer;
+		size_t imageStride, rowStride;
+	};
+
+	Source source(const pybind11::object& image) const {
 		const auto interface = image.attr("__cuda_array_interface__").cast<pybind11::dict>();
 		const auto shape = interface["shape"].cast<std::vector<pybind11::ssize_t>>();
 		const auto type = interface["typestr"].cast<std::string>();
@@ -126,38 +140,57 @@ public:
 		if (attributes.device != m_device ||
 			(attributes.type != cudaMemoryTypeDevice && attributes.type != cudaMemoryTypeManaged))
 			throw std::invalid_argument("CUDA images must belong to the processor device");
-		if (!interface.contains("stream") || interface["stream"].is_none()) {
-			image_detail::check(cudaDeviceSynchronize());
-		} else {
-			const auto stream = interface["stream"].cast<std::uintptr_t>();
-			if (!stream)
-				throw std::invalid_argument("CUDA array stream zero is invalid");
-			if (stream != 1)
-				image_detail::check(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)));
+		waitForProducer(interface);
+		return {pointer, imageStride, rowStride};
+	}
+
+public:
+	std::uintptr_t process(const pybind11::object& image, const pybind11::object& indices, const pybind11::object& previous) {
+		check_device();
+		const auto rgb = source(image);
+		const unsigned char* prior = nullptr;
+		if (!previous.is_none()) {
+			const auto other = source(previous);
+			if (other.imageStride != rgb.imageStride || other.rowStride != rgb.rowStride)
+				throw std::invalid_argument("Max pooling requires matching RGB strides");
+			prior = other.pointer;
 		}
-		image_detail::grayscaleArea84<<<(m_count * 84 * 84 + 255) / 256, 256>>>(
-			pointer, m_output, m_count, imageStride, rowStride, m_rows, m_columns);
+		int count = m_count;
+		const int64_t* selected = nullptr;
+		if (!indices.is_none()) {
+			const auto lanes = laneIndices(indices, m_count);
+			count = int(lanes.size());
+			if (count) {
+				if (!m_lanes)
+					image_detail::check(cudaMalloc(&m_lanes, m_count * sizeof(int64_t)));
+				image_detail::check(cudaMemcpy(m_lanes, lanes.data(), count * sizeof(int64_t), cudaMemcpyHostToDevice));
+				selected = m_lanes;
+			}
+		}
+		if (count)
+			image_detail::grayscaleArea84<<<(count * 84 * 84 + 255) / 256, 256>>>(
+				rgb.pointer, m_output, count, selected, prior, rgb.imageStride, rgb.rowStride, m_rows, m_columns);
 		image_detail::check(cudaGetLastError());
 		image_detail::check(cudaStreamSynchronize(nullptr));
-		m_ready = true;
+		m_processed = count;
 		return reinterpret_cast<std::uintptr_t>(m_output);
 	}
 
 	pybind11::array_t<unsigned char> download() {
 		check_device();
-		if (!m_ready)
+		if (m_processed < 0)
 			throw std::runtime_error("Process an image before downloading");
 		image_detail::check(cudaMemcpyAsync(m_staging, m_output, bytes(), cudaMemcpyDeviceToHost, nullptr));
 		image_detail::check(cudaStreamSynchronize(nullptr));
 		pybind11::array_t<unsigned char> result(
-			{ pybind11::ssize_t(m_count), pybind11::ssize_t(84), pybind11::ssize_t(84), pybind11::ssize_t(1) },
+			{ pybind11::ssize_t(m_processed), pybind11::ssize_t(84), pybind11::ssize_t(84), pybind11::ssize_t(1) },
 			{ pybind11::ssize_t(84 * 84), pybind11::ssize_t(84), pybind11::ssize_t(1), pybind11::ssize_t(1) });
 		std::copy(m_staging, m_staging + bytes(), result.mutable_data());
 		return result;
 	}
 
 private:
-	std::size_t bytes() const { return std::size_t(m_count) * 84 * 84; }
+	std::size_t bytes() const { return std::size_t(m_processed) * 84 * 84; }
 	void check_device() const {
 		int current;
 		image_detail::check(cudaGetDevice(&current));
@@ -168,6 +201,7 @@ private:
 		int previous = m_device;
 		cudaGetDevice(&previous);
 		cudaSetDevice(m_device);
+		cudaFree(m_lanes);
 		cudaFree(m_output);
 		cudaFreeHost(m_staging);
 		cudaFree(m_rows);
@@ -175,7 +209,8 @@ private:
 		cudaSetDevice(previous);
 	}
 	int m_count, m_height, m_width, m_device = 0;
-	bool m_ready = false;
+	int m_processed = -1;
+	int64_t* m_lanes = nullptr;
 	unsigned char *m_output = nullptr, *m_staging = nullptr;
 	image_detail::Area *m_rows = nullptr, *m_columns = nullptr;
 };

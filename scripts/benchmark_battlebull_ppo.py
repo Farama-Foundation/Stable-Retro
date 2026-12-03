@@ -21,7 +21,7 @@ from stable_baselines3.common.vec_env import (
 import stable_retro as retro
 from scripts.benchmark_sonic_ppo import TimedPPO, weight_digest
 from stable_retro.gpu.gameboy import GAME
-from stable_retro.gpu.sb3 import GpuVecEnv
+from stable_retro.gpu.sb3 import ActionRepeatVecEnv
 
 
 class BattleBullControls(gym.Wrapper):
@@ -54,57 +54,31 @@ def cpu_game(repeat):
     return WarpFrame(BattleBullControls(env, repeat))
 
 
-class BattleBullVecEnv(GpuVecEnv):
-    """Freeze a finished lane until the repeated action ends for its neighbors."""
+class BattleBullVecEnv(ActionRepeatVecEnv):
+    """Map the policy's direction and two face buttons to the Game Boy joypad."""
 
-    def __init__(self, count, repeat):
+    def __init__(self, count, repeat, *, info_policy="full"):
         batch = retro.make_vec(
             GAME,
             count,
             obs_type=retro.Observations.IMAGE,
             image_format="gray84",
         )
-        super().__init__(batch, max_episode_steps=10000)
+        super().__init__(
+            batch,
+            repeat,
+            max_episode_steps=10000,
+            info_policy=info_policy,
+        )
         self.action_space = gym.spaces.MultiDiscrete([5, 2, 2])
-        self.repeat = repeat
 
-    def step_wait(self):
-        controls = self._take_actions()
-        direction, b, a = controls.T
+    def step_async(self, controls):
+        direction, b, a = np.asarray(controls).T
         buttons = np.zeros((self.num_envs, 9), dtype=np.uint8)
         moving = np.flatnonzero(direction)
         buttons[moving, 3 + direction[moving]] = 1
         buttons[:, 0], buttons[:, 8] = b, a
-        masks = self.batch.encode_actions(buttons)
-        active = np.ones(self.num_envs, dtype=bool)
-        total = np.zeros(self.num_envs, dtype=np.float32)
-        infos = [{} for _ in range(self.num_envs)]
-        for frame in range(1, self.repeat + 1):
-            self.batch._native.step(masks, active.astype(np.uint8))
-            self.batch._check_faults()
-            self.batch._scenario.evaluate(self.batch._native.ram_device())
-            result = self.batch._scenario.results()
-            total[active] += result["rewards"][active]
-            self._elapsed[active] += 1
-            terminated = result["dones"].astype(bool)
-            ended = active & (terminated | (self._elapsed >= self.max_episode_steps))
-            capture = active if frame == self.repeat else ended
-            for i in np.flatnonzero(capture):
-                infos[i] = dict(
-                    zip(self.batch.program.names, map(int, result["values"][i])),
-                )
-                infos[i].update(
-                    raw_frames=frame,
-                    **{"TimeLimit.truncated": bool(ended[i] and not terminated[i])},
-                )
-            active &= ~ended
-            if not active.any():
-                break
-        obs = self.batch._observation()
-        for i in np.flatnonzero(~active):
-            infos[i]["terminal_observation"] = obs[i].copy()
-        self._reset_done(obs, ~active)
-        return obs, total, ~active, infos
+        super().step_async(buttons)
 
 
 def main():
@@ -115,7 +89,15 @@ def main():
     parser.add_argument("--rollouts", type=int, default=12)
     parser.add_argument("--repeat", type=int, default=12)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--info-policy",
+        choices=("full", "terminal"),
+        default="full",
+        help="CUDA scenario info returned to SB3",
+    )
     args = parser.parse_args()
+    if args.emulator == "cpu" and args.info_policy != "full":
+        parser.error("--info-policy terminal requires the CUDA emulator")
     if min(args.num_envs, args.repeat, args.rollouts) < 1:
         parser.error("num-envs, repeat and rollouts must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -126,7 +108,7 @@ def main():
             start_method="fork",
         )
     else:
-        env = BattleBullVecEnv(args.num_envs, args.repeat)
+        env = BattleBullVecEnv(args.num_envs, args.repeat, info_policy=args.info_policy)
     env = VecTransposeImage(VecFrameStack(env, 4, channels_order="last"))
     rollout_size = 128 * args.num_envs
     if not torch.cuda.is_available():
@@ -197,6 +179,7 @@ def main():
             initial_weights_sha256=initial,
             final_weights_sha256=final,
             emulator=args.emulator,
+            info_policy=args.info_policy,
             policy_device="cuda",
             seed=args.seed,
             num_envs=args.num_envs,

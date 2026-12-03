@@ -1,5 +1,6 @@
 #include <cuda_runtime.h>
 #include "gpu/execution_cuda.h"
+#include "gpu/batch_cuda.h"
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -28,100 +29,7 @@ static void check(cudaError_t error) {
 		throw std::runtime_error(cudaGetErrorString(error));
 }
 
-struct Storage {
-	int device;
-	std::vector<void*> allocations;
-	explicit Storage(int value)
-		: device(value) { allocations.reserve(10); }
-	~Storage() {
-		int previous = device;
-		cudaGetDevice(&previous);
-		cudaSetDevice(device);
-		for (void* value : allocations)
-			cudaFree(value);
-		cudaSetDevice(previous);
-	}
-	template<typename T>
-	void allocate(T*& pointer, std::size_t size) {
-		check(cudaMalloc(&pointer, size));
-		allocations.push_back(pointer);
-	}
-};
-
-// The stable DLPack C ABI; exported tensors retain the Python batch owner.
-namespace dlpack {
-struct Device {
-	std::int32_t type, id;
-};
-struct DataType {
-	std::uint8_t code, bits;
-	std::uint16_t lanes;
-};
-struct Tensor {
-	void* data;
-	Device device;
-	std::int32_t ndim;
-	DataType dtype;
-	std::int64_t* shape;
-	std::int64_t* strides;
-	std::uint64_t byte_offset;
-};
-struct Managed {
-	Tensor tensor;
-	void* context;
-	void (*deleter)(Managed*);
-};
-struct Owner {
-	Managed managed;
-	py::object batch;
-	std::vector<std::int64_t> shape;
-};
-}
-
-struct DeviceArray {
-	py::object owner;
-	void* pointer;
-	std::vector<py::ssize_t> shape;
-	int device;
-	py::dict interface() const {
-		py::dict value;
-		value["version"] = 3;
-		py::tuple dimensions(shape.size());
-		for (std::size_t i = 0; i < shape.size(); ++i)
-			dimensions[i] = shape[i];
-		value["shape"] = dimensions;
-		value["strides"] = py::none();
-		value["typestr"] = "|u1";
-		value["data"] = py::make_tuple(reinterpret_cast<std::uintptr_t>(pointer), false);
-		value["stream"] = 1;
-		return value;
-	}
-	py::capsule dlpack(py::object stream) const {
-		int current;
-		check(cudaGetDevice(&current));
-		if (current != device)
-			throw py::value_error("CUDA device mismatch");
-		check(cudaDeviceSynchronize());
-		auto value = std::unique_ptr<dlpack::Owner>(new dlpack::Owner{});
-		value->batch = owner;
-		value->shape.assign(shape.begin(), shape.end());
-		value->managed.tensor = { pointer, { 2, device }, static_cast<std::int32_t>(shape.size()),
-			{ 1, 8, 1 }, value->shape.data(), nullptr, 0 };
-		value->managed.context = value.get();
-		value->managed.deleter = [](dlpack::Managed* managed) {
-			py::gil_scoped_acquire gil;
-			delete static_cast<dlpack::Owner*>(managed->context);
-		};
-		py::capsule result(&value->managed, "dltensor", [](PyObject* capsule) {
-			if (PyCapsule_IsValid(capsule, "dltensor")) {
-				auto* managed = static_cast<dlpack::Managed*>(PyCapsule_GetPointer(capsule, "dltensor"));
-				managed->deleter(managed);
-			}
-		});
-		value.release();
-		return result;
-	}
-};
+using Retro::Gpu::DeviceStorage;
 
 __global__ void initialize(Machine* machines, unsigned char* rom, unsigned prg_size,
 	unsigned mirror, const unsigned char* state, unsigned state_size,
@@ -135,7 +43,8 @@ __global__ void initialize(Machine* machines, unsigned char* rom, unsigned prg_s
 	value.load_legacy(state, state_size);
 }
 
-__global__ void advance(Machine* machines, const unsigned char* actions,
+template<class T>
+__global__ void advance(Machine* machines, const T* actions,
 	unsigned count, const unsigned char* mask) {
 	const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
 	if (i < count && (!mask || mask[i]))
@@ -202,16 +111,16 @@ public:
 		int device;
 		check(cudaGetDevice(&device));
 		m_execution_width = Retro::Gpu::executionWidth(count, device);
-		m_storage = std::make_shared<Storage>(device);
+		m_storage = std::make_shared<DeviceStorage>();
 		Retro::Gpu::ensureStackSize(32768);
-		m_storage->allocate(m_machines, sizeof(Machine) * count);
-		m_storage->allocate(m_rom, rom_capacity);
-		m_storage->allocate(m_state, std::max(std::size_t(1), state.size()));
-		m_storage->allocate(m_actions, count);
-		m_storage->allocate(m_mask, count);
-		m_storage->allocate(m_ram, std::size_t(count) * 2048);
-		m_storage->allocate(m_rgb, std::size_t(count) * frame_bytes);
-		m_storage->allocate(m_faults, std::size_t(count) * 2 * sizeof(unsigned));
+		m_storage->allocateBytes(m_machines, sizeof(Machine) * count);
+		m_storage->allocateBytes(m_rom, rom_capacity);
+		m_storage->allocateBytes(m_state, std::max(std::size_t(1), state.size()));
+		m_storage->allocateBytes(m_actions, count);
+		m_storage->allocateBytes(m_mask, count);
+		m_storage->allocateBytes(m_ram, std::size_t(count) * 2048);
+		m_storage->allocateBytes(m_rgb, std::size_t(count) * frame_bytes);
+		m_storage->allocateBytes(m_faults, std::size_t(count) * 2 * sizeof(unsigned));
 		std::vector<unsigned char> mapped(rom_capacity);
 		std::memcpy(mapped.data() + 65536, bytes.data() + 16, bytes.size() - 16);
 		check(cudaMemcpy(m_rom, mapped.data(), mapped.size(), cudaMemcpyHostToDevice));
@@ -225,10 +134,7 @@ public:
 
 	void reset_envs(py::array_t<unsigned char, py::array::c_style> mask, bool advance_frame) {
 		check_device();
-		validate_vector(mask, "reset mask");
-		for (unsigned i = 0; i < m_count; ++i)
-			if (mask.data()[i] > 1)
-				throw py::value_error("Reset mask must be boolean");
+		Retro::Gpu::validateResetMask(mask, m_count);
 		check(cudaMemcpy(m_mask, mask.data(), m_count, cudaMemcpyHostToDevice));
 		initialize_machines(m_mask);
 		if (advance_frame) {
@@ -272,16 +178,7 @@ public:
 		if ((attributes.type != cudaMemoryTypeDevice && attributes.type != cudaMemoryTypeManaged) ||
 			attributes.device != m_storage->device)
 			throw py::value_error("CUDA actions belong to another device");
-		if (!interface.contains("stream") || interface["stream"].is_none()) {
-			// Legacy CUDA interfaces cannot identify a non-default producer stream.
-			check(cudaDeviceSynchronize());
-		} else {
-			const auto stream = interface["stream"].cast<std::uintptr_t>();
-			if (!stream)
-				throw py::value_error("CUDA array stream zero is invalid");
-			if (stream != 1)
-				check(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)));
-		}
+		Retro::Gpu::waitForProducer(interface);
 		run(pointer, nullptr);
 	}
 	py::array_t<unsigned char> ram() {
@@ -298,13 +195,24 @@ public:
 		check(cudaMemcpy(result.mutable_data(), m_rgb, std::size_t(m_count) * frame_bytes, cudaMemcpyDeviceToHost));
 		return result;
 	}
-	DeviceArray ram_device() {
+	py::object ram_device() {
 		check_device();
-		return { py::cast(this, py::return_value_policy::reference), m_ram, { m_count, 2048 }, m_storage->device };
+		return Retro::Gpu::deviceView(py::cast(this, py::return_value_policy::reference), m_ram, py::make_tuple(m_count, 2048));
 	}
-	DeviceArray frames_device() {
+	py::object frames_device() {
 		check_device();
-		return { py::cast(this, py::return_value_policy::reference), m_rgb, { m_count, 240, 256, 3 }, m_storage->device };
+		return Retro::Gpu::deviceView(py::cast(this, py::return_value_policy::reference), m_rgb, py::make_tuple(m_count, 240, 256, 3));
+	}
+	void step_words(py::object actions) {
+		check_device();
+		run(Retro::Gpu::deviceActionMasks(actions, m_count, m_storage->device), nullptr);
+	}
+	py::array_t<unsigned> fault_codes() {
+		check_device();
+		py::array_t<unsigned> result(m_count);
+		check(cudaMemcpy2D(result.mutable_data(), sizeof(unsigned), m_faults, 2 * sizeof(unsigned),
+			sizeof(unsigned), m_count, cudaMemcpyDeviceToHost));
+		return result;
 	}
 	void render_device() { check_device(); }
 	py::dict faults(bool clear) {
@@ -338,11 +246,11 @@ public:
 	}
 	py::dict capture_state() {
 		check_device();
-		Storage scratch(m_storage->device);
+		DeviceStorage scratch;
 		Machine* encoded;
 		unsigned* errors;
-		scratch.allocate(encoded, std::size_t(m_count) * sizeof(Machine));
-		scratch.allocate(errors, std::size_t(m_count) * sizeof(unsigned));
+		scratch.allocateBytes(encoded, std::size_t(m_count) * sizeof(Machine));
+		scratch.allocateBytes(errors, std::size_t(m_count) * sizeof(unsigned));
 		check(cudaMemcpy(encoded, m_machines, std::size_t(m_count) * sizeof(Machine), cudaMemcpyDeviceToDevice));
 		code_snapshot<<<blocks(), 32>>>(encoded, m_machines, m_rom, errors, m_count, true);
 		check_snapshot_errors(errors);
@@ -384,7 +292,8 @@ private:
 		initialize<<<blocks(), 32>>>(m_machines, m_rom, m_prg_size, m_mirror, m_state, m_state_size, m_count, mask);
 		extract_machines();
 	}
-	void run(const unsigned char* actions, const unsigned char* mask) {
+	template<class T>
+	void run(const T* actions, const unsigned char* mask) {
 		advance<<<(m_count + m_execution_width - 1) / m_execution_width, m_execution_width>>>(
 		    m_machines, actions, m_count, mask);
 		extract_machines();
@@ -426,11 +335,11 @@ private:
 			for (unsigned i = 0; i < m_count; ++i)
 				std::memcpy(reinterpret_cast<char*>(host.get() + i) + field.offset, value.data() + i * field.size, field.size);
 		}
-		Storage scratch(m_storage->device);
+		DeviceStorage scratch;
 		Machine* decoded;
 		unsigned* errors;
-		scratch.allocate(decoded, std::size_t(m_count) * sizeof(Machine));
-		scratch.allocate(errors, std::size_t(m_count) * sizeof(unsigned));
+		scratch.allocateBytes(decoded, std::size_t(m_count) * sizeof(Machine));
+		scratch.allocateBytes(errors, std::size_t(m_count) * sizeof(unsigned));
 		check(cudaMemcpy(decoded, host.get(), std::size_t(m_count) * sizeof(Machine), cudaMemcpyHostToDevice));
 		code_snapshot<<<blocks(), 32>>>(decoded, m_machines, m_rom, errors, m_count, false);
 		check_snapshot_errors(errors);
@@ -442,11 +351,16 @@ private:
 	unsigned m_count, m_prg_size, m_mirror, m_state_size;
 	unsigned m_execution_width = 32;
 	std::string m_rom_hash, m_state_hash;
-	std::shared_ptr<Storage> m_storage;
+	std::shared_ptr<DeviceStorage> m_storage;
 	Machine* m_machines = nullptr;
 	unsigned char *m_rom = nullptr, *m_state = nullptr, *m_actions = nullptr;
 	unsigned char *m_mask = nullptr, *m_ram = nullptr, *m_rgb = nullptr;
 	unsigned* m_faults = nullptr;
+};
+
+// Keep the original diagnostic interface available to native users.
+struct Batch : CudaBatch {
+	Batch(unsigned count, py::bytes rom, py::bytes state) : CudaBatch(count, 1, rom, state) {}
 };
 
 }
@@ -458,10 +372,8 @@ PYBIND11_MODULE(_nes_cuda, module) {
 	module.attr("machine_license") = fceumm_license;
 	module.def("current_device", []() { int value; check(cudaGetDevice(&value)); return value; });
 	module.def("device_count", []() { int value; check(cudaGetDeviceCount(&value)); return value; });
-	py::class_<DeviceArray>(module, "DeviceArray")
-		.def_property_readonly("__cuda_array_interface__", &DeviceArray::interface)
-		.def("__dlpack__", &DeviceArray::dlpack, py::arg("stream") = py::none())
-		.def("__dlpack_device__", [](const DeviceArray& value) { return py::make_tuple(2, value.device); });
+	module.attr("game_backend_ready") = true;
+	module.attr("DeviceArray") = py::module_::import("stable_retro.gpu.reference").attr("DeviceArray");
 	py::class_<CudaBatch>(module, "CudaBatch")
 		.def(py::init<unsigned, unsigned, py::bytes, py::bytes>(),
 			py::arg("num_envs"), py::arg("seed"), py::arg("rom"), py::arg("state") = py::bytes())
@@ -484,4 +396,9 @@ PYBIND11_MODULE(_nes_cuda, module) {
 		.def("faults", &CudaBatch::faults, py::arg("clear") = false)
 		.def("set_instruction_budget", &CudaBatch::set_instruction_budget)
 		.def("poke_ram", &CudaBatch::poke_ram);
+	py::class_<Batch, CudaBatch>(module, "Batch")
+		.def(py::init<unsigned, py::bytes, py::bytes>())
+		.def("faults", &Batch::fault_codes)
+		.def("step_device", &Batch::step_words)
+		.def("step_device", &Batch::step_device, py::arg("actions"), py::arg("auto_reset"), py::arg("synchronize"));
 }

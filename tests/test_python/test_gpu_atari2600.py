@@ -521,3 +521,72 @@ def test_cpu_frame_skip_pools_reused_rgb_buffer_at_boundary():
     pooled, reward, done, truncated, info = AtariFrameSkip(base, 4).step(0)
     np.testing.assert_array_equal(pooled, [[[255, 255, 0]]])
     assert (reward, done, truncated, info["raw_frames"]) == (2.0, True, False, 2)
+
+
+@pytest.mark.parametrize("policy", ["full", "terminal", "none"])
+def test_frame_skip_downloads_only_captured_lanes(pong, policy, monkeypatch):
+    pytest.importorskip("stable_baselines3")
+    from scripts.benchmark_pong_ppo import pong_batch
+
+    env = pong_batch("cuda", 4, 4, 50, info_policy=policy)
+    try:
+        start = env.reset()
+        env._elapsed[:] = [49, 48, 47, 0]
+        obs_calls, info_calls = [], []
+        observe, read = env.batch._observation, env.batch.get_infos
+
+        def capture(indices=None, previous=None):
+            images = observe(indices, previous)
+            obs_calls.append((tuple(indices), len(images)))
+            return images
+
+        def values(indices=None):
+            info_calls.append(tuple(indices))
+            return read(indices)
+
+        monkeypatch.setattr(env.batch, "_observation", capture)
+        monkeypatch.setattr(env.batch, "get_infos", values)
+        obs, _, dones, infos = env.step(np.zeros((4, 8), np.uint8))
+        assert obs_calls == [((0,), 1), ((1,), 1), ((2,), 1), ((3,), 1), ((0, 1, 2), 3)]
+        assert (
+            info_calls
+            == {
+                "full": [(0,), (1,), (2,), (3,)],
+                "terminal": [(0,), (1,), (2,)],
+                "none": [],
+            }[policy]
+        )
+        np.testing.assert_array_equal(dones, [True, True, True, False])
+        np.testing.assert_array_equal(obs[:3], start[:3])
+        assert [info["raw_frames"] for info in infos] == [1, 2, 3, 4]
+        for lane, info in enumerate(infos):
+            assert ("score1" in info) == (
+                policy == "full" or (policy == "terminal" and lane < 3)
+            )
+            if lane < 3:
+                assert info["TimeLimit.truncated"] and info[
+                    "terminal_observation"
+                ].shape == (84, 84, 1)
+    finally:
+        env.close()
+
+
+def test_stock_a2c_with_terminal_only_vecmonitor(pong):
+    sb3 = pytest.importorskip("stable_baselines3")
+    from stable_baselines3.common.vec_env import VecMonitor
+
+    from stable_retro.gpu.sb3 import GpuVecEnv
+
+    env = VecMonitor(
+        GpuVecEnv(retro.make_vec(pong, 2), max_episode_steps=3, info_policy="terminal"),
+        info_keywords=("score1",),
+    )
+    try:
+        model = sb3.A2C("MlpPolicy", env, device="cpu", n_steps=4, seed=11)
+        model.learn(total_timesteps=8)
+        assert model.num_timesteps == 8 and all(
+            "score1" in ep for ep in model.ep_info_buffer
+        )
+        assert len(model.ep_info_buffer) == 2
+    finally:
+        env.close()
