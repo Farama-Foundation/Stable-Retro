@@ -434,15 +434,17 @@ policy on an RTX 4060 Ti, seed 42, four stacked gray84 frames, 128 decisions
 per console per rollout and four PPO epochs. Rates include collection and
 policy updates for three rollouts after one complete warm-up rollout.
 
-| Game | Consoles | Raw frames per decision | Earlier full info (decisions/s) | Terminal info (decisions/s) |
-| --- | ---: | ---: | ---: | ---: |
-| Pong | 32 | 4 | 565 | 596 |
-| Battle Bull | 32 | up to 12 | 198 | 208 |
-| Pong | 256 | 4 | — | 2,827 |
+| Game | Consoles | Frame repeat | Earlier full info (decisions/s) | Current full info (decisions/s) | Terminal info (decisions/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pong | 32 | 4 | 565 | 577 | 596 |
+| Battle Bull | 32 | 12 | 198 | 203 | 208 |
+| Pong | 256 | 4 | — | 2,741 | 2,827 |
 
 The earlier 32-console runs used commit `7e4c15ac`. The measured windows
 contained 12,288 decisions at 32 consoles and 98,304 at 256. Matching runs
 produced identical final policy parameter hashes and episode histories.
+Battle Bull finished 26 episodes including warm-up. The Pong timing runs
+ended before a complete match.
 These short, single-seed comparisons cover the combined changes to scenario
 transfers and action repeat.
 

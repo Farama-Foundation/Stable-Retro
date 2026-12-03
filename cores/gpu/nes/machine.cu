@@ -195,13 +195,17 @@ public:
 		check(cudaMemcpy(result.mutable_data(), m_rgb, std::size_t(m_count) * frame_bytes, cudaMemcpyDeviceToHost));
 		return result;
 	}
-	py::object ram_device() {
-		check_device();
-		return Retro::Gpu::deviceView(py::cast(this, py::return_value_policy::reference), m_ram, py::make_tuple(m_count, 2048));
+	// Capture the Python receiver itself. A CudaBatch pointer alone can refer to
+	// the base subobject of the public Batch and lose its owning Python wrapper.
+	static py::object ram_device(py::object owner) {
+		auto& batch = owner.cast<CudaBatch&>();
+		batch.check_device();
+		return Retro::Gpu::deviceView(std::move(owner), batch.m_ram, py::make_tuple(batch.m_count, 2048));
 	}
-	py::object frames_device() {
-		check_device();
-		return Retro::Gpu::deviceView(py::cast(this, py::return_value_policy::reference), m_rgb, py::make_tuple(m_count, 240, 256, 3));
+	static py::object frames_device(py::object owner) {
+		auto& batch = owner.cast<CudaBatch&>();
+		batch.check_device();
+		return Retro::Gpu::deviceView(std::move(owner), batch.m_rgb, py::make_tuple(batch.m_count, 240, 256, 3));
 	}
 	void step_words(py::object actions) {
 		check_device();
