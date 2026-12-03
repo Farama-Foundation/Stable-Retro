@@ -27,6 +27,7 @@ def test_gpu_import_is_lazy_and_compatibility_alias_works():
             "-c",
             "import sys, stable_retro, retro.gpu; "
             "assert retro.gpu.make_vec is stable_retro.gpu.make_vec; "
+            "assert 'stable_retro._atari2600_cuda' not in sys.modules; "
             "assert 'stable_retro._nes_cuda' not in sys.modules; "
             "assert 'stable_retro._gpu_cuda' not in sys.modules; "
             "assert 'stable_retro._genesis_cuda' not in sys.modules; "
@@ -54,6 +55,45 @@ def test_genesis_only_build_does_not_advertise_available_nes(monkeypatch):
     assert not capability["platforms"]["Nes"]["available"]
     with pytest.raises(RuntimeError, match="BUILD_GPU_NES"):
         gpu.make_vec("SuperMarioBros-Nes-v0", 2)
+
+
+def test_atari_only_build_and_lazy_import(monkeypatch):
+    monkeypatch.setattr(
+        gpu,
+        "find_spec",
+        lambda name: name in ("stable_retro._atari2600_cuda", "stable_retro._gpu_cuda"),
+    )
+    monkeypatch.setattr(
+        gpu,
+        "import_module",
+        lambda name: SimpleNamespace(game_backend_ready=True, device_count=lambda: 1),
+    )
+    platforms = gpu.capabilities()["cuda"]["platforms"]
+    assert {system for system, info in platforms.items() if info["available"]} == {
+        "Atari2600",
+    }
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        ("_atari2600_cuda", "_nes_cuda", "_genesis_cuda"),
+        ("_genesis_cuda", "_nes_cuda", "_atari2600_cuda"),
+    ],
+)
+def test_stella_coexists_with_other_cores(order):
+    if not all(gpu.find_spec("stable_retro." + name) for name in order):
+        pytest.skip("Requires all three optional CUDA emulators")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from stable_retro import "
+            + ", ".join(order)
+            + "; assert _atari2600_cuda.core == 'Stella'",
+        ],
+        check=True,
+    )
 
 
 def test_stale_nes_binary_requires_a_rebuild(monkeypatch):

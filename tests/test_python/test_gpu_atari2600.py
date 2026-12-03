@@ -1,0 +1,386 @@
+import gzip
+import hashlib
+import importlib.util
+import json
+import os
+import pickle
+import subprocess
+import sys
+import sysconfig
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import stable_retro as retro
+from stable_retro.gpu import capabilities
+from stable_retro.gpu.scenario import ScenarioProgram
+
+GAME = "Pong-Atari2600-v0"
+INFO = ("ball_x", "ball_y", "p1_pos", "p2_pos", "score1", "score2")
+
+
+@pytest.fixture(scope="module")
+def pong_rom():
+    try:
+        return Path(retro.data.get_romfile_path(GAME))
+    except FileNotFoundError:
+        if os.environ.get("STABLE_RETRO_REQUIRE_REFERENCE_ROMS") == "1":
+            raise
+        pytest.skip("Import the Pong reference ROM")
+
+
+@pytest.fixture(scope="module")
+def pong(pong_rom):
+    if not capabilities()["cuda"]["platforms"]["Atari2600"]["available"]:
+        if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1":
+            pytest.fail("Build the Atari 2600 CUDA machine")
+        pytest.skip("Atari 2600 CUDA machine unavailable")
+    return GAME
+
+
+def test_pong_cpu_paddle_wiring(pong_rom):
+    # Both physical paddles on the left port use the first joypad's input bits.
+    with retro.make(GAME, state="Start.2P", players=2, render_mode="rgb_array") as cpu:
+
+        def positions(button=None):
+            cpu.reset()
+            action = np.zeros(2 * cpu.num_buttons, np.uint8)
+            if button:
+                action[cpu.buttons.index(button)] = 1
+            for _ in range(30):
+                _, _, _, _, info = cpu.step(action)
+            return info["p1_pos"], info["p2_pos"]
+
+        center = positions()
+        up, down, left, right = (
+            positions(name) for name in ("UP", "DOWN", "LEFT", "RIGHT")
+        )
+        assert up[0] != center[0] != down[0] and up[1] == center[1] == down[1]
+        assert left[1] != center[1] != right[1] and left[0] == center[0] == right[0]
+
+    from stable_retro.gpu.atari2600 import Atari2600Batch
+
+    with pytest.raises(
+        NotImplementedError,
+        match="qualified reference starting states",
+    ):
+        Atari2600Batch(GAME, 1, state="Start.2P")
+
+
+def test_pong_player_reward_compilation():
+    def config(name):
+        return json.loads(Path(retro.data.get_file_path(GAME, name)).read_text())
+
+    scenario = config("scenario.json")
+    data = config("data.json")
+    program = ScenarioProgram(data, scenario, ram_base=128, ram_size=128)
+    scalar = ScenarioProgram(
+        data,
+        {"reward": scenario["rewards"][0], "done": scenario["done"]},
+        ram_base=128,
+        ram_size=128,
+    )
+    assert program.sha256 == scalar.sha256
+    with pytest.raises(ValueError, match="script"):
+        ScenarioProgram(
+            data,
+            {"rewards": [{}, {"script": "score"}]},
+            ram_base=128,
+            ram_size=128,
+        )
+
+
+def reference_actions(frames):
+    actions = np.zeros((frames, 3, 8), dtype=np.uint8)
+    for i in range(frames):
+        phase = (i // 32) % 4
+        actions[i, 1, 4:6] = (phase == 0, phase == 2)
+    rng = np.random.default_rng(119)
+    for i in range(0, frames, 12):
+        direction = rng.integers(3)
+        actions[i : i + 12, 2, 4:6] = (direction == 1, direction == 2)
+        actions[i : i + 12, 2, 0] = rng.integers(2)
+
+    return actions
+
+
+def test_pong_frame_parity(pong):
+    # All three traces run on independent lanes. Retain each CPU frame's
+    # digest to check every pixel without storing 3 GiB of RGB reference data.
+    frames = 10_000
+    actions = reference_actions(frames)
+    rewards = np.zeros((frames, 3), np.float32)
+    ends = np.zeros((frames, 3), bool)
+    ram = np.empty((frames, 3, 128), np.uint8)
+    pixels = [[None] * 3 for _ in range(frames)]
+    values = np.empty((frames, 3, len(INFO)), np.int64)
+    for lane in range(3):
+        with retro.make(pong, state="Start", render_mode="rgb_array") as cpu:
+            first_rgb, _ = cpu.reset()
+            first_ram = cpu.get_ram()
+            for i in range(frames):
+                rgb, rewards[i, lane], done, truncated, info = cpu.step(
+                    actions[i, lane],
+                )
+                assert not truncated
+                ends[i, lane] = done
+                ram[i, lane] = cpu.get_ram()
+                pixels[i][lane] = hashlib.sha256(rgb).digest()
+                values[i, lane] = [info[k] for k in INFO]
+                if done:
+                    cpu.reset()
+    assert [list(np.flatnonzero(col) + 1) for col in ends.T] == [
+        [7855],
+        [4757, 8300],
+        [3618, 7651],
+    ]
+    assert set(np.unique(rewards)) == {-1, 0, 1}
+    try:
+        import cv2
+    except ImportError:
+        if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1":
+            raise
+        cv2 = None
+    from stable_retro._gpu_cuda import ImageProcessor
+
+    gray = ImageProcessor(3, 210, 160) if cv2 is not None else None
+
+    def check_gray(batch, rgb):
+        if gray is None:
+            return
+        gray.process(batch._native.frames_device())
+        expected = np.array(
+            [
+                cv2.resize(
+                    cv2.cvtColor(img, cv2.COLOR_RGB2GRAY),
+                    (84, 84),
+                    interpolation=cv2.INTER_AREA,
+                )
+                for img in rgb
+            ],
+        )
+        np.testing.assert_array_equal(gray.download()[..., 0], expected)
+
+    with retro.make_vec(pong, 3) as batch:
+        batch.reset()
+        assert (batch.render() == first_rgb).all() and (
+            batch.get_ram() == first_ram
+        ).all()
+        check_gray(batch, batch.render())
+        for i, act in enumerate(actions):
+            actual, reward, done, truncated, info = batch.step(act)
+            np.testing.assert_array_equal(actual, ram[i], err_msg=f"frame {i + 1}")
+            rgb = batch.render()
+            assert [hashlib.sha256(img).digest() for img in rgb] == pixels[i], i + 1
+            np.testing.assert_array_equal(reward, rewards[i])
+            np.testing.assert_array_equal(done, ends[i])
+            assert not truncated.any()
+            assert [[entry[k] for k in INFO] for entry in info] == values[i].tolist()
+            if done.any() or reward.any():
+                check_gray(batch, rgb)
+            if i == 47:
+                checkpoint = batch.get_state()
+                batch.step(actions[i + 1])
+                batch.set_state(checkpoint)
+                np.testing.assert_array_equal(batch.render(), rgb)
+                np.testing.assert_array_equal(batch.get_ram(), actual)
+            if done.any():
+                restored, _ = batch.reset(mask=done)
+                for lane in range(3):
+                    np.testing.assert_array_equal(
+                        restored[lane],
+                        first_ram if done[lane] else actual[lane],
+                    )
+                    np.testing.assert_array_equal(
+                        batch.render()[lane],
+                        first_rgb if done[lane] else rgb[lane],
+                    )
+
+
+def test_pong_both_winners_and_score_reset(pong):
+    torch = pytest.importorskip("torch")
+    from stable_retro._gpu_cuda import ScenarioBatch
+    from stable_retro.gpu.atari2600 import Atari2600Batch
+
+    with Atari2600Batch(pong, 2) as env:
+        program = env.program
+        runtime = ScenarioBatch(
+            2,
+            128,
+            program.variables,
+            program.rewards,
+            program.weights,
+            program.done,
+        )
+        memory = torch.zeros((2, 128), dtype=torch.uint8, device="cuda")
+        memory[:, 13:15] = 20
+        runtime.evaluate(memory, np.ones(2, np.uint8))
+        memory[0, 13] = 21
+        memory[1, 14] = 21
+        runtime.evaluate(memory)
+        result = runtime.results()
+        np.testing.assert_array_equal(result["dones"], [1, 1])
+        np.testing.assert_array_equal(result["rewards"], [-1, 1])
+        memory[0] = 0
+        runtime.evaluate(memory, np.array([1, 0], dtype=np.uint8))
+        result = runtime.results()
+        np.testing.assert_array_equal(result["rewards"], [0, 1])
+        np.testing.assert_array_equal(result["dones"], [0, 1])
+
+
+@pytest.mark.parametrize("count", [1, 33, 257])
+def test_pong_batch_isolation(pong, count):
+    with retro.make_vec(pong, count) as env:
+        initial, _ = env.reset()
+        rng = np.random.default_rng(13)
+        for _ in range(5):
+            result = env.step(rng.integers(2, size=(count, 8), dtype=np.uint8))
+        mask = np.arange(count) % 2 == 0
+        restored, _ = env.reset(mask=mask)
+        np.testing.assert_array_equal(restored[mask], initial[mask])
+        np.testing.assert_array_equal(restored[~mask], result[0][~mask])
+
+
+def test_pong_host_oracle(tmp_path, pong_rom):
+    # Build with the host C++ compiler; this check also runs on CPU-only Linux.
+    if not sys.platform.startswith("linux"):
+        pytest.skip("The Stella host diagnostic is qualified on Linux")
+    root = Path(__file__).resolve().parents[2]
+    port = root / "cores/gpu/atari2600"
+    subprocess.run(
+        [sys.executable, str(port / "generate_machine.py"), str(tmp_path)],
+        check=True,
+    )
+    ext = tmp_path / ("_stella_reference" + sysconfig.get_config_var("EXT_SUFFIX"))
+    subprocess.run(
+        [
+            "c++",
+            "-std=c++14",
+            "-O2",
+            "-fwrapv",
+            "-shared",
+            "-fPIC",
+            "-I" + sysconfig.get_path("include"),
+            "-I" + str(root / "third-party/pybind11/include"),
+            "-I" + str(tmp_path),
+            str(port / "host.cpp"),
+            "-o",
+            str(ext),
+        ],
+        check=True,
+    )
+    spec = importlib.util.spec_from_file_location("_stella_reference", ext)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    rom = pong_rom.read_bytes()
+    legacy = gzip.decompress(
+        Path(retro.data.get_file_path(GAME, "Start.state")).read_bytes(),
+    )
+    actions = reference_actions(10_000)
+    with retro.make(GAME, state="Start", render_mode="rgb_array") as cpu:
+        for trace in actions.transpose(1, 0, 2):
+
+            def reset():
+                rgb, _ = cpu.reset()
+                host = module.Machine(rom, legacy)
+                host.step(0)
+                np.testing.assert_array_equal(host.render(), rgb)
+                assert host.ram() == cpu.get_ram().tobytes()
+                return host
+
+            host = reset()
+            for i, action in enumerate(trace):
+                rgb, _, done, _, _ = cpu.step(action)
+                filtered = cpu.action_to_array(action)[0]
+                host.step(sum(int(bit) << j for j, bit in enumerate(filtered)))
+                assert cpu.get_ram().tobytes() == host.ram(), i
+                assert np.array_equal(host.render(), rgb), i
+                if done:
+                    host = reset()
+
+
+def test_pong_checkpoint_fresh_process(pong):
+    # Legacy Stella saves omit paddle repeat state. Restore a native save while
+    # holding UP and compare the whole subsequent trajectory in a new process.
+    action = np.zeros((1, 8), np.uint8)
+    action[:, 4] = 1
+    with retro.make_vec(pong, 1) as env:
+        env.reset()
+        empty = action * 0
+        for _ in range(16):
+            env.step(empty)
+        for _ in range(7):
+            env.step(action)
+        state = env.get_state()
+        actions = [action] * 9 + [empty] * 3 + [np.roll(action, 1, axis=1)] * 15
+        digest = hashlib.sha256()
+        digest.update(env.get_ram())
+        digest.update(env.render())
+        for buttons in actions:
+            ram, reward, terminated, truncated, _ = env.step(buttons)
+            for item in (ram, env.render(), reward, terminated, truncated):
+                digest.update(item)
+        child = """
+import hashlib, pickle, sys
+import stable_retro as retro
+game, state, trace = pickle.load(sys.stdin.buffer)
+with retro.make_vec(game, 1) as batch:
+    batch.set_state(state)
+    digest = hashlib.sha256()
+    digest.update(batch.get_ram())
+    digest.update(batch.render())
+    for buttons in trace:
+        ram, reward, terminated, truncated, _ = batch.step(buttons)
+        for item in (ram, batch.render(), reward, terminated, truncated):
+            digest.update(item)
+    print(digest.hexdigest())
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", child],
+            input=pickle.dumps((pong, state, actions)),
+            capture_output=True,
+            check=True,
+        )
+        assert result.stdout.decode().strip() == digest.hexdigest()
+        before = env.get_state()
+        bad = bytes([255]) * len(state["machine"]["data"])
+        for machine in (
+            dict(state["machine"], schema="unknown"),
+            dict(state["machine"], data=bad, sha256=hashlib.sha256(bad).hexdigest()),
+        ):
+            with pytest.raises(ValueError):
+                env.set_state(dict(state, machine=machine))
+            assert env.get_state()["machine"] == before["machine"]
+
+
+@pytest.mark.parametrize("restriction", [retro.Actions.FILTERED, retro.Actions.ALL])
+def test_pong_all_input_masks(pong, restriction):
+    with (
+        retro.make(
+            pong,
+            state="Start",
+            render_mode="rgb_array",
+            use_restricted_actions=restriction,
+        ) as cpu,
+        retro.make_vec(pong, 1, use_restricted_actions=restriction) as gpu,
+    ):
+        cpu.reset()
+        gpu.reset()
+        for mask in np.random.default_rng(7).permutation(256):
+            buttons = np.uint8((mask >> np.arange(8)) & 1)
+            rgb, reward, done, truncated, info = cpu.step(buttons)
+            ram, other_reward, other_done, other_truncated, other_info = gpu.step(
+                buttons[None],
+            )
+            assert np.array_equal(gpu.render()[0], rgb), mask
+            assert np.array_equal(ram[0], cpu.get_ram()), mask
+            assert (
+                other_reward[0],
+                other_done[0],
+                other_truncated[0],
+                other_info[0],
+            ) == (reward, done, truncated, info)
+            if done or truncated:
+                gpu.reset()
+                cpu.reset()
