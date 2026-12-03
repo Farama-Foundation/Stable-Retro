@@ -8,7 +8,6 @@
 #include "device.h"
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -71,12 +70,17 @@ class Batch {
 	py::object host;
 	py::bytes initial;
 	std::string romHash, startHash;
-	std::vector<uint16_t> history;
+	bool atInitialImage = true;
 	void checkDevice() const {
 		if (currentDevice() != storage.device)
 			throw py::value_error("CUDA device mismatch");
 	}
 	uint8_t* lane(unsigned index) { return arenas + size_t(index) * arenaBytes; }
+	py::bytes laneImage(unsigned index) {
+		py::bytes image(nullptr, arenaBytes);
+		check(cudaMemcpy(PyBytes_AsString(image.ptr()), lane(index), arenaBytes, cudaMemcpyDeviceToHost));
+		return image;
+	}
 	void upload(unsigned index, py::bytes image) {
 		if (py::len(image) != arenaBytes)
 			throw py::value_error("Incompatible Game Boy arena");
@@ -89,16 +93,12 @@ class Batch {
 			check(cudaMemcpy(lane(initialized), arenas, size_t(copies) * arenaBytes, cudaMemcpyDeviceToDevice));
 		}
 	}
-	void reserveRecord() {
-		const size_t needed = history.size() + n;
-		if (needed > history.capacity())
-			history.reserve(std::max(needed, 2 * history.size()));
-	}
 	void extractOutputs() {
 		extract<<<dim3((ramBytes + 255) / 256, n), 256>>>(arenas, layout, ram, rgb);
 		check(cudaGetLastError());
 	}
 	void run(const uint16_t* input, const uint8_t* selected) {
+		atInitialImage = false;
 		launchFrame(width, n, arenas, initialStack, input, selected, fault);
 		check(cudaGetLastError());
 		extractOutputs();
@@ -139,10 +139,7 @@ public:
 				throw py::value_error("Invalid Game Boy memory layout");
 		if (layout.video % 2 || layout.video > arenaBytes - pixelCount * 2)
 			throw py::value_error("Invalid Game Boy framebuffer");
-		size_t stack;
-		check(cudaDeviceGetLimit(&stack, cudaLimitStackSize));
-		if (stack < 32768)
-			check(cudaDeviceSetLimit(cudaLimitStackSize, 32768));
+		Retro::Gpu::ensureStackSize(32768);
 		width = Retro::Gpu::executionWidth(n, storage.device);
 		arenas = storage.allocate<uint8_t>(size_t(n) * arenaBytes);
 		actions = storage.allocate<uint16_t>(n);
@@ -166,61 +163,52 @@ public:
 			throw py::value_error("Invalid Game Boy reset mask");
 		if (std::none_of(selected.data(), selected.data() + n, [](uint8_t x) { return x != 0; }))
 			return;
-		reserveRecord();
-		std::vector<uint16_t> record(n, 513);
 		const bool resetAll = std::all_of(selected.data(), selected.data() + n, [](uint8_t x) { return x != 0; });
-		if (history.empty() && resetAll) {
+		if (atInitialImage && resetAll) {
 			initializeLanes(host.attr("reset_image")(initial).cast<py::bytes>());
-			std::fill(record.begin(), record.end(), 512);
 		} else {
 			// Prepare every selected state before committing any of the resets.
 			std::vector<std::pair<unsigned, py::bytes>> updates;
 			for (unsigned i = 0; i < n; ++i) {
 				if (!selected.data()[i])
 					continue;
-				py::bytes current(nullptr, arenaBytes);
-				check(cudaMemcpy(PyBytes_AsString(current.ptr()), lane(i), arenaBytes, cudaMemcpyDeviceToHost));
-				updates.emplace_back(i, host.attr("reset_image")(current).cast<py::bytes>());
-				record[i] = 512;
+				updates.emplace_back(i, host.attr("reset_image")(laneImage(i)).cast<py::bytes>());
 			}
 			for (const auto& update : updates)
 				upload(update.first, update.second);
 		}
 		check(cudaMemcpy(mask, selected.data(), n, cudaMemcpyHostToDevice));
 		run(nullptr, mask);
-		history.insert(history.end(), record.begin(), record.end());
 	}
 	void step(Actions input, py::object active = py::none()) {
 		checkDevice();
 		if (input.ndim() != 1 || input.size() != n ||
 			std::any_of(input.data(), input.data() + n, [](uint16_t x) { return x > 511; }))
 			throw py::value_error("Invalid Game Boy action masks");
-		std::vector<uint16_t> record(input.data(), input.data() + n);
 		if (!active.is_none()) {
 			const auto selected = active.cast<Bytes>();
 			if (selected.ndim() != 1 || selected.size() != n ||
 				std::any_of(selected.data(), selected.data() + n, [](uint8_t x) { return x > 1; }))
 				throw py::value_error("Invalid Game Boy active mask");
+			std::vector<uint16_t> masked(input.data(), input.data() + n);
 			for (unsigned i = 0; i < n; ++i)
 				if (!selected.data()[i])
-					record[i] = 513;
+					masked[i] = 513;
+			check(cudaMemcpy(actions, masked.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice));
+		} else {
+			check(cudaMemcpy(actions, input.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice));
 		}
-		reserveRecord();
-		check(cudaMemcpy(actions, record.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice));
 		run(actions, nullptr);
-		history.insert(history.end(), record.begin(), record.end());
 	}
 	void stepDevice(py::object input) {
 		checkDevice();
 		const auto* p = Retro::Gpu::deviceActionMasks(input, n, storage.device);
-		Actions downloaded(n);
+		std::vector<uint16_t> downloaded(n);
 		check(cudaMemcpy(actions, p, n * sizeof(uint16_t), cudaMemcpyDeviceToDevice));
-		check(cudaMemcpy(downloaded.mutable_data(), actions, n * sizeof(uint16_t), cudaMemcpyDeviceToHost));
-		if (std::any_of(downloaded.data(), downloaded.data() + n, [](uint16_t x) { return x > 511; }))
+		check(cudaMemcpy(downloaded.data(), actions, n * sizeof(uint16_t), cudaMemcpyDeviceToHost));
+		if (std::any_of(downloaded.begin(), downloaded.end(), [](uint16_t x) { return x > 511; }))
 			throw py::value_error("Invalid Game Boy action masks");
-		reserveRecord();
 		run(actions, nullptr);
-		history.insert(history.end(), downloaded.data(), downloaded.data() + n);
 	}
 
 	Bytes getRam() { return download(ram, { n, ramBytes }); }
@@ -230,25 +218,46 @@ public:
 	py::object deviceRgb() { return view(rgb, py::make_tuple(n, 144, 160, 3)); }
 	py::dict capture() {
 		checkDevice();
+		auto codes = faults();
+		if (std::any_of(codes.data(), codes.data() + n, [](uint8_t code) { return code != 0; }))
+			throw py::value_error("Cannot checkpoint a faulted Game Boy console");
+		auto codec = py::module_::import("stable_retro.gpu.gameboy");
+		auto pack = codec.attr("pack_arena");
+		py::tuple lanes(n);
+		for (unsigned i = 0; i < n; ++i)
+			lanes[i] = pack(initial, laneImage(i));
 		py::dict result;
-		result["schema"] = "gambatte-inputs-v1";
+		result["schema"] = "gambatte-arenas-v2";
+		result["initial_sha256"] = hash(initial);
 		result["module_sha256"] = moduleSha;
 		result["rom"] = romHash;
 		result["start"] = startHash;
 		result["count"] = n;
-		result["inputs"] = py::bytes(reinterpret_cast<const char*>(history.data()), history.size() * 2);
-		result["sha256"] = hash(result["inputs"].cast<py::bytes>());
+		result["arenas"] = lanes;
+		result["sha256"] = codec.attr("arena_digest")(lanes, n, arenaBytes);
 		return result;
 	}
 	void validate(py::dict state) {
 		checkDevice();
-		if (!state.contains("schema") || state["schema"].cast<std::string>() != "gambatte-inputs-v1" ||
+		if (!state.contains("schema") || !state.contains("sha256") ||
 			!state.contains("module_sha256") || state["module_sha256"].cast<std::string>() != moduleSha ||
 			!state.contains("rom") || state["rom"].cast<std::string>() != romHash ||
 			!state.contains("start") || state["start"].cast<std::string>() != startHash ||
-			!state.contains("count") || state["count"].cast<unsigned>() != n ||
+			!state.contains("count") || state["count"].cast<unsigned>() != n)
+			throw py::value_error("Invalid Gambatte checkpoint");
+		const auto schema = state["schema"].cast<std::string>();
+		if (schema == "gambatte-arenas-v2") {
+			auto codec = py::module_::import("stable_retro.gpu.gameboy");
+			if (!state.contains("initial_sha256") || state["initial_sha256"].cast<std::string>() != hash(initial))
+				throw py::value_error("Incompatible Game Boy checkpoint base image");
+			if (!state.contains("arenas") || state["sha256"].cast<std::string>() !=
+				codec.attr("arena_digest")(state["arenas"], n, arenaBytes).cast<std::string>())
+				throw py::value_error("Invalid Game Boy checkpoint digest");
+			return;
+		}
+		if (schema != "gambatte-inputs-v1" ||
 			!state.contains("inputs") || !py::isinstance<py::bytes>(state["inputs"]) ||
-			py::len(state["inputs"]) % (2 * n) || !state.contains("sha256") ||
+			py::len(state["inputs"]) % (2 * n) ||
 			state["sha256"].cast<std::string>() != hash(state["inputs"].cast<py::bytes>()))
 			throw py::value_error("Invalid Gambatte checkpoint");
 		auto bytes = state["inputs"].cast<py::bytes>();
@@ -261,16 +270,15 @@ public:
 	}
 	void restore(py::dict state) {
 		validate(state);
-		auto bytes = state["inputs"].cast<py::bytes>();
-		std::vector<uint16_t> restoredHistory(py::len(bytes) / 2);
-		if (!restoredHistory.empty())
-			std::memcpy(restoredHistory.data(), PyBytes_AsString(bytes.ptr()), py::len(bytes));
-		// Reconstruct into a separate allocation so a rejected replay leaves every lane intact.
+		auto codec = py::module_::import("stable_retro.gpu.gameboy");
+		auto frames = state["schema"].cast<std::string>() == "gambatte-arenas-v2"
+			? codec.attr("restore_arenas")(initial, state["arenas"])
+			: codec.attr("restore_history")(host, initial, state["inputs"], n);
+		// Stage every lane before committing the batch, including legacy input replays.
 		uint8_t* candidate;
 		const size_t totalBytes = size_t(n) * arenaBytes;
 		check(cudaMalloc(&candidate, totalBytes));
 		std::unique_ptr<uint8_t, decltype(&cudaFree)> scratch(candidate, cudaFree);
-		auto frames = py::module_::import("stable_retro.gpu.gameboy").attr("restore_history")(host, initial, bytes, n);
 		unsigned i = 0;
 		for (auto item : frames) {
 			auto image = item.cast<py::bytes>();
@@ -281,7 +289,7 @@ public:
 		if (i != n)
 			throw py::value_error("Incomplete Game Boy checkpoint");
 		check(cudaMemcpy(arenas, candidate, totalBytes, cudaMemcpyDeviceToDevice));
-		history.swap(restoredHistory);
+		atInitialImage = false;
 		check(cudaMemset(fault, 0, n));
 		extractOutputs();
 	}

@@ -1,4 +1,6 @@
+import ctypes
 import json
+import os
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -135,6 +137,44 @@ def test_cuda_backends_can_coexist(modules):
         capture_output=True,
         text=True,
     )
+
+
+@pytest.mark.parametrize("other", ["BattleBull-GameBoy-v0", "SuperMarioBros-Nes-v0"])
+@pytest.mark.parametrize("genesis_first", [False, True])
+def test_active_cuda_batches_preserve_stack(other, genesis_first):
+    genesis = "Airstriker-Genesis-v0"
+    first, second = (genesis, other) if genesis_first else (other, genesis)
+    support = gpu.capabilities()["cuda"]["platforms"]
+    for game in (first, second):
+        platform = support[game.split("-")[1]]
+        if not platform["available"]:
+            if os.getenv("STABLE_RETRO_REQUIRE_CUDA") == "1":
+                pytest.fail(platform["reason"])
+            pytest.skip(platform["reason"])
+        try:
+            retro.data.get_romfile_path(game)
+        except FileNotFoundError:
+            if os.getenv("STABLE_RETRO_REQUIRE_REFERENCE_ROMS") == "1":
+                raise
+            pytest.skip(f"Import {game} for the coexistence test")
+
+    driver = ctypes.CDLL("libcuda.so.1")
+
+    def stack_size():
+        size = ctypes.c_size_t()
+        assert driver.cuCtxGetLimit(ctypes.byref(size), 0) == 0
+        return size.value
+
+    with retro.make_vec(first, 1) as a:
+        a.reset()
+        original = stack_size()
+        assert original >= (16384 if genesis_first else 32768)
+        with retro.make_vec(second, 1) as b:
+            b.reset()
+            assert stack_size() >= max(original, 32768)
+            for _ in range(8):
+                for batch in (a, b):
+                    batch.step(np.zeros((1, batch.num_buttons), np.uint8))
 
 
 def test_unqualified_genesis_factory_rejects_before_allocation(monkeypatch):

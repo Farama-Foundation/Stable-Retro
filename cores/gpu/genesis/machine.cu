@@ -186,7 +186,7 @@ public:
 			cuda_check(cudaGetDevice(&device));
 			m_execution_width = Retro::Gpu::executionWidth(count, device);
 			m_storage = std::make_shared<DeviceStorage>(device);
-			cuda_check(cudaDeviceSetLimit(cudaLimitStackSize, 16384));
+			Retro::Gpu::ensureStackSize(16384);
 			m_storage->allocate(&m_machines, count * sizeof(Machine));
 			m_storage->allocate(&m_rom, mapped_rom.size());
 			cuda_check(cudaMemcpy(m_rom, mapped_rom.data(), mapped_rom.size(), cudaMemcpyHostToDevice));

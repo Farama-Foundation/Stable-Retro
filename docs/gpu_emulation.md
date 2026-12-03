@@ -501,6 +501,8 @@ Use `retro.make_vec("BattleBull-GameBoy-v0", 32)` after importing the matching c
 
 On an RTX 4060 Ti, 256 CUDA consoles collected 10,027,008 PPO decisions at 4,266 decisions/s with one raw frame per decision. Only 1,507 decisions earned a reward. In eight CPU evaluation games, the trained policy averaged 112.5 points, uniform random actions averaged 1,125 and the untrained policy averaged 850. At 33 environments with 12-frame action repeat, matched end-to-end PPO runs had median rates of 2,183 decisions/s for a Ryzen 9 7950X running CPU Gambatte and 213 for CUDA emulation. Both used the same CUDA policy.
 
+That benchmark used the earlier input-log implementation. Its 39,168 batched steps accounted for 19.125 MiB of input records in total, plus 512 bytes per reset call and allocator overhead. Current training retains no checkpoint history. On request, a snapshot stores changed pages from each console's 1 MiB arena. Capture and restore costs are bounded by batch size, independent of training duration. Earlier input-log checkpoints still restore through a one-time replay.
+
 ## Atari 2600 Pong
 
 The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. The Berzerk joystick configuration is described below.
