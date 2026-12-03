@@ -87,6 +87,7 @@ def make_vec(game, num_envs, *, backend="cuda", **kwargs):
     if backend not in ("cuda", "gpu"):
         raise ValueError(f"Unknown GPU backend: {backend}")
     systems = {
+        "Berzerk-Atari2600-v0": "Atari2600",
         "Pong-Atari2600-v0": "Atari2600",
         "SuperMarioBros-Nes-v0": "Nes",
         "Airstriker-Genesis-v0": "Genesis",

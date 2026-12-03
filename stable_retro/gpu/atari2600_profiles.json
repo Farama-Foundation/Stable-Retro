@@ -3,6 +3,16 @@
     "rom_sha1": "1ffe89d79d55adabc0916b95cc37e18619ef7830",
     "states": {
       "Start": "ea4f3be15b04fe5a97546befa6e2a7cc85d5553e3fa7074a17196e94dc745dfd"
-    }
+    },
+    "rom_size": 2048,
+    "controller": "Paddles"
+  },
+  "Berzerk-Atari2600-v0": {
+    "rom_sha1": "6bffbbe1207662de89c7ea02c1fcd004071fb9e4",
+    "states": {
+      "Start": "298ca53339a3d7c3b7373c7691c26ff96d8f3d5ca611b2335e5d2c1cd95119fc"
+    },
+    "rom_size": 4096,
+    "controller": "Joystick"
   }
 }

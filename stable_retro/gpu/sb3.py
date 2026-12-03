@@ -43,11 +43,16 @@ class GpuVecEnv(VecEnv):
             raise RuntimeError("A GPU vector step is already pending")
         self._actions = np.array(actions, copy=True)
 
-    def step_wait(self):
+    def _take_actions(self):
         if self._actions is None:
             raise RuntimeError("Call step_async() before step_wait()")
         actions, self._actions = self._actions, None
-        observations, rewards, terminated, truncated, infos = self.batch.step(actions)
+        return actions
+
+    def step_wait(self):
+        observations, rewards, terminated, truncated, infos = self.batch.step(
+            self._take_actions(),
+        )
         self._elapsed += 1
         if self.max_episode_steps is not None:
             truncated |= self._elapsed >= self.max_episode_steps
@@ -58,13 +63,16 @@ class GpuVecEnv(VecEnv):
             )
             if dones[index]:
                 infos[index]["terminal_observation"] = observations[index].copy()
+        self._reset_done(observations, dones)
+        return observations, rewards, dones, infos
+
+    def _reset_done(self, observations, dones):
         if dones.any():
             reset_observations, reset_infos = self.batch.reset(mask=dones)
             observations[dones] = reset_observations[dones]
             self._elapsed[dones] = 0
             for index in np.flatnonzero(dones):
                 self.reset_infos[index] = reset_infos[index]
-        return observations, rewards, dones, infos
 
     def close(self):
         self._actions = None

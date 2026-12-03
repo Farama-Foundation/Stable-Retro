@@ -3,6 +3,7 @@
 #include "emulator.h"
 #include <fstream>
 #include <iterator>
+#include <vector>
 #include <gtest/gtest.h>
 
 using namespace Atari2600;
@@ -32,8 +33,19 @@ TEST(StellaTables, SpriteCoordinatesAndColorPriority) {
 			ASSERT_LT(color, 8);
 }
 
+TEST(StellaMachine, FourKiBCartridgeMapsTheUpperHalf) {
+	State state{};
+	Tables tables{};
+	std::vector<uint8_t> rom(4096);
+	rom[0x123] = 0xa5;
+	rom[0x923] = 0x5a;
+	Machine machine{ state, tables, rom.data(), 0xfff, Controller::Joystick };
+	EXPECT_EQ(0xa5, machine.peek(0x1123, 0));
+	EXPECT_EQ(0x5a, machine.peek(0xf923, 0));
+}
+
 // Automaton ships with the CPU suite. It exercises the adapted interpreter
-// and TIA without a commercial ROM or a public second cartridge profile.
+// and TIA without a commercial ROM or a public cartridge profile.
 TEST(StellaMachine, BundledAutomatonNeutralFrames) {
 	std::ifstream manifest("../cores/atari2600.json");
 	ASSERT_TRUE(manifest.good());
@@ -55,7 +67,7 @@ TEST(StellaMachine, BundledAutomatonNeutralFrames) {
 	Tables tables{};
 	tables.computeAllTables();
 	tables.buildPriority();
-	Machine machine{ state, tables, rom.data() };
+	Machine machine{ state, tables, rom.data(), 0x7ff, Controller::Paddles };
 	for (int frame = 0; frame < 120; ++frame) {
 		cpu.run();
 		machine.frame(0);

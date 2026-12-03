@@ -1,6 +1,6 @@
 // Host build of the same Stella adaptation used by the CUDA frame kernel.
 #include "legacy_state.h"
-#include "profile.inc"
+#include "cartridge.h"
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <memory>
@@ -9,23 +9,22 @@ namespace py = pybind11;
 namespace Atari2600 {
 class HostMachine {
 	std::string rom;
+	const Cartridge& cartridge;
 	State state;
 	Tables tables{};
 
 public:
 	HostMachine(py::bytes cart, py::bytes legacy)
-		: rom(cart) {
-		auto hashes = py::module_::import("hashlib");
-		if (rom.size() != 2048 ||
-			hashes.attr("sha1")(cart).attr("hexdigest")().cast<std::string>() != romSha1 ||
-			hashes.attr("sha256")(legacy).attr("hexdigest")().cast<std::string>() != startSha256)
-			throw py::value_error("Expected the qualified Pong ROM and Start state");
-		state = importState(legacy, "Cartridge2K");
+		: rom(cart)
+		, cartridge(qualifiedCartridge(rom.size(),
+			  py::module_::import("hashlib").attr("sha1")(cart).attr("hexdigest")().cast<std::string>(),
+			  py::module_::import("hashlib").attr("sha256")(legacy).attr("hexdigest")().cast<std::string>())) {
+		state = importState(legacy, cartridge.stateTag);
 		tables.computeAllTables();
 		tables.buildPriority();
 	}
 	void step(uint16_t mask) {
-		Machine{ state, tables, reinterpret_cast<const uint8_t*>(rom.data()) }.frame(mask);
+		Machine{ state, tables, reinterpret_cast<const uint8_t*>(rom.data()), cartridge.size - 1, cartridge.controller }.frame(mask);
 		if (state.fault)
 			throw std::runtime_error("Stella frame fault");
 	}

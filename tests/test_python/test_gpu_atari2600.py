@@ -17,25 +17,34 @@ from stable_retro.gpu import capabilities
 from stable_retro.gpu.scenario import ScenarioProgram
 
 GAME = "Pong-Atari2600-v0"
+BERZERK = "Berzerk-Atari2600-v0"
 INFO = ("ball_x", "ball_y", "p1_pos", "p2_pos", "score1", "score2")
+
+
+def reference_rom(game):
+    try:
+        return Path(retro.data.get_romfile_path(game))
+    except FileNotFoundError:
+        if os.environ.get("STABLE_RETRO_REQUIRE_REFERENCE_ROMS") == "1":
+            raise
+        pytest.skip(f"Import the {game} reference ROM")
 
 
 @pytest.fixture(scope="module")
 def pong_rom():
-    try:
-        return Path(retro.data.get_romfile_path(GAME))
-    except FileNotFoundError:
-        if os.environ.get("STABLE_RETRO_REQUIRE_REFERENCE_ROMS") == "1":
-            raise
-        pytest.skip("Import the Pong reference ROM")
+    return reference_rom(GAME)
 
 
 @pytest.fixture(scope="module")
-def pong(pong_rom):
+def atari_cuda():
     if not capabilities()["cuda"]["platforms"]["Atari2600"]["available"]:
         if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1":
             pytest.fail("Build the Atari 2600 CUDA machine")
         pytest.skip("Atari 2600 CUDA machine unavailable")
+
+
+@pytest.fixture(scope="module")
+def pong(pong_rom, atari_cuda):
     return GAME
 
 
@@ -105,18 +114,53 @@ def reference_actions(frames):
     return actions
 
 
+def berzerk_actions(frames):
+    actions = np.zeros((frames, 3, 8), dtype=np.uint8)
+    rng = np.random.default_rng(119)
+    for i in range(frames):
+        actions[i, 1, 0] = i % 12 < 6
+        actions[i, 1, 4 + (i // 32) % 4] = 1
+    for i in range(0, frames, 12):
+        direction = rng.integers(9)
+        actions[i : i + 12, 2, 0] = rng.integers(2)
+        actions[i : i + 12, 2, 4:] = (
+            direction // 3 == 1,
+            direction // 3 == 2,
+            direction % 3 == 1,
+            direction % 3 == 2,
+        )
+    return actions
+
+
 def test_pong_frame_parity(pong):
-    # All three traces run on independent lanes. Retain each CPU frame's
-    # digest to check every pixel without storing 3 GiB of RGB reference data.
-    frames = 10_000
-    actions = reference_actions(frames)
+    exact_frame_parity(
+        pong,
+        reference_actions(10_000),
+        INFO,
+        [[7855], [4757, 8300], [3618, 7651]],
+    )
+
+
+def test_berzerk_frame_parity(atari_cuda):
+    reference_rom(BERZERK)
+    exact_frame_parity(
+        BERZERK,
+        berzerk_actions(3000),
+        ("score", "lives"),
+        [[1999], [717, 1351, 1997, 2637], [1628, 2409]],
+    )
+
+
+def exact_frame_parity(game, actions, info_keys, expected_ends):
+    # Retain each CPU frame's digest to compare every pixel across all three lanes.
+    frames = len(actions)
     rewards = np.zeros((frames, 3), np.float32)
     ends = np.zeros((frames, 3), bool)
     ram = np.empty((frames, 3, 128), np.uint8)
     pixels = [[None] * 3 for _ in range(frames)]
-    values = np.empty((frames, 3, len(INFO)), np.int64)
+    values = np.empty((frames, 3, len(info_keys)), np.int64)
     for lane in range(3):
-        with retro.make(pong, state="Start", render_mode="rgb_array") as cpu:
+        with retro.make(game, state="Start", render_mode="rgb_array") as cpu:
             first_rgb, _ = cpu.reset()
             first_ram = cpu.get_ram()
             for i in range(frames):
@@ -127,15 +171,15 @@ def test_pong_frame_parity(pong):
                 ends[i, lane] = done
                 ram[i, lane] = cpu.get_ram()
                 pixels[i][lane] = hashlib.sha256(rgb).digest()
-                values[i, lane] = [info[k] for k in INFO]
+                values[i, lane] = [info[k] for k in info_keys]
                 if done:
                     cpu.reset()
-    assert [list(np.flatnonzero(col) + 1) for col in ends.T] == [
-        [7855],
-        [4757, 8300],
-        [3618, 7651],
-    ]
-    assert set(np.unique(rewards)) == {-1, 0, 1}
+    assert [list(np.flatnonzero(col) + 1) for col in ends.T] == expected_ends
+    if game == GAME:
+        assert set(np.unique(rewards)) == {-1, 0, 1}
+    else:
+        assert rewards.max() > 0
+        assert set(np.unique(values[:, :, 1])) == {-1, 0, 1, 2}
     try:
         import cv2
     except ImportError:
@@ -162,7 +206,7 @@ def test_pong_frame_parity(pong):
         )
         np.testing.assert_array_equal(gray.download()[..., 0], expected)
 
-    with retro.make_vec(pong, 3) as batch:
+    with retro.make_vec(game, 3) as batch:
         batch.reset()
         assert (batch.render() == first_rgb).all() and (
             batch.get_ram() == first_ram
@@ -176,7 +220,9 @@ def test_pong_frame_parity(pong):
             np.testing.assert_array_equal(reward, rewards[i])
             np.testing.assert_array_equal(done, ends[i])
             assert not truncated.any()
-            assert [[entry[k] for k in INFO] for entry in info] == values[i].tolist()
+            assert [[entry[k] for k in info_keys] for entry in info] == values[
+                i
+            ].tolist()
             if done.any() or reward.any():
                 check_gray(batch, rgb)
             if i == 47:
@@ -242,7 +288,9 @@ def test_pong_batch_isolation(pong, count):
         np.testing.assert_array_equal(restored[~mask], result[0][~mask])
 
 
-def test_pong_host_oracle(tmp_path, pong_rom):
+@pytest.fixture(scope="module")
+def stella_host(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("stella-host")
     # Build with the host C++ compiler; this check also runs on CPU-only Linux.
     if not sys.platform.startswith("linux"):
         pytest.skip("The Stella host diagnostic is qualified on Linux")
@@ -273,17 +321,22 @@ def test_pong_host_oracle(tmp_path, pong_rom):
     spec = importlib.util.spec_from_file_location("_stella_reference", ext)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    rom = pong_rom.read_bytes()
+    return module
+
+
+@pytest.mark.parametrize("game", [GAME, BERZERK])
+def test_atari_host_oracle(stella_host, game):
+    rom = reference_rom(game).read_bytes()
     legacy = gzip.decompress(
-        Path(retro.data.get_file_path(GAME, "Start.state")).read_bytes(),
+        Path(retro.data.get_file_path(game, "Start.state")).read_bytes(),
     )
-    actions = reference_actions(10_000)
-    with retro.make(GAME, state="Start", render_mode="rgb_array") as cpu:
+    actions = reference_actions(10_000) if game == GAME else berzerk_actions(3000)
+    with retro.make(game, state="Start", render_mode="rgb_array") as cpu:
         for trace in actions.transpose(1, 0, 2):
 
             def reset():
                 rgb, _ = cpu.reset()
-                host = module.Machine(rom, legacy)
+                host = stella_host.Machine(rom, legacy)
                 host.step(0)
                 np.testing.assert_array_equal(host.render(), rgb)
                 assert host.ram() == cpu.get_ram().tobytes()
@@ -384,3 +437,87 @@ def test_pong_all_input_masks(pong, restriction):
             if done or truncated:
                 gpu.reset()
                 cpu.reset()
+
+
+def test_berzerk_rejects_pong_state(pong):
+    reference_rom(BERZERK)
+    with retro.make_vec(BERZERK, 1) as berzerk, retro.make_vec(pong, 1) as paddle:
+        berzerk.reset()
+        paddle.reset()
+        checkpoint = paddle.get_state()
+        before = berzerk.get_state()
+        with pytest.raises(ValueError, match="mismatch"):
+            berzerk.set_state(checkpoint)
+        with pytest.raises(ValueError, match="checkpoint"):
+            berzerk._native.restore_state(checkpoint["machine"])
+        assert berzerk.get_state()["machine"] == before["machine"]
+
+
+@pytest.mark.parametrize("limit", [17, 18, 19, 20, 30000])
+def test_pong_frame_skip(pong, limit):
+    pytest.importorskip("stable_baselines3")
+    from scripts.benchmark_pong_ppo import pong_batch
+    from scripts.evaluate_pong_ppo import wrap
+
+    cpu = wrap(pong_batch("cpu", 2, 4, limit))
+    gpu = wrap(pong_batch("cuda", 2, 4, limit))
+    ends = []
+    try:
+        np.testing.assert_array_equal(cpu.reset(), gpu.reset())
+        rng = np.random.default_rng(119)
+        for i in range(2020 if limit == 30000 else 12):
+            actions = [0, rng.integers(3)]
+            expected = cpu.step(actions)
+            actual = gpu.step(actions)
+            for left, right in zip(expected[:3], actual[:3]):
+                np.testing.assert_array_equal(left, right)
+            for lane, (left, right) in enumerate(zip(expected[3], actual[3])):
+                if expected[2][lane]:
+                    ends.append(
+                        (
+                            i + 1,
+                            lane,
+                            right["raw_frames"],
+                            right["TimeLimit.truncated"],
+                        ),
+                    )
+                    np.testing.assert_array_equal(
+                        left.pop("terminal_observation"),
+                        right.pop("terminal_observation"),
+                    )
+                assert left == right
+    finally:
+        cpu.close()
+        gpu.close()
+    if limit == 30000:
+        assert ends == [(764, 1, 3, False), (1711, 1, 3, False), (1964, 0, 3, False)]
+    else:
+        assert ends and all(e[2:] == ((limit - 1) % 4 + 1, True) for e in ends)
+
+
+def test_cpu_frame_skip_pools_reused_rgb_buffer_at_boundary():
+    gym = pytest.importorskip("gymnasium")
+    pytest.importorskip("stable_baselines3")
+    from stable_retro.gpu.atari_wrappers import AtariFrameSkip
+
+    class Flicker(gym.Env):
+        observation_space = gym.spaces.Box(0, 255, (1, 1, 3), dtype=np.uint8)
+        action_space = gym.spaces.Discrete(1)
+
+        def __init__(self):
+            self.rgb = np.zeros((1, 1, 3), dtype=np.uint8)
+            self.frames = 0
+
+        def step(self, action):
+            self.rgb[:] = 0
+            self.rgb[..., self.frames] = 255
+            self.frames += 1
+            return self.rgb, 1.0, self.frames == 2, False, {}
+
+    base = Flicker()
+    for invalid in (False, 0, -1, 2.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            AtariFrameSkip(base, invalid)
+    pooled, reward, done, truncated, info = AtariFrameSkip(base, 4).step(0)
+    np.testing.assert_array_equal(pooled, [[[255, 255, 0]]])
+    assert (reward, done, truncated, info["raw_frames"]) == (2.0, True, False, 2)
