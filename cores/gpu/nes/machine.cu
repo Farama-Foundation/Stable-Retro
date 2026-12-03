@@ -203,7 +203,7 @@ public:
 		check(cudaGetDevice(&device));
 		m_execution_width = Retro::Gpu::executionWidth(count, device);
 		m_storage = std::make_shared<Storage>(device);
-		check(cudaDeviceSetLimit(cudaLimitStackSize, 32768));
+		Retro::Gpu::ensureStackSize(32768);
 		m_storage->allocate(m_machines, sizeof(Machine) * count);
 		m_storage->allocate(m_rom, rom_capacity);
 		m_storage->allocate(m_state, std::max(std::size_t(1), state.size()));

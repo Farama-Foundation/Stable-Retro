@@ -131,7 +131,50 @@ class GameBoyBatch(ReferenceBatch):
     image_shape = (144, 160)
 
 
+def pack_arena(initial, current):
+    # Store only changed pages. XOR against the local starting image so an
+    # unchanged cartridge byte contributes zero even on a partly changed page.
+    delta = np.bitwise_xor(
+        np.frombuffer(current, np.uint8),
+        np.frombuffer(initial, np.uint8),
+    ).reshape(-1, 256)
+    changed = delta.any(axis=1)
+    return np.packbits(changed).tobytes() + delta[changed].tobytes()
+
+
+def _changed_pages(encoded, arena_size):
+    bitmap_size = arena_size // (256 * 8)
+    if not isinstance(encoded, bytes) or len(encoded) < bitmap_size:
+        raise ValueError("Invalid Game Boy checkpoint page bitmap")
+    bitmap = np.frombuffer(encoded, np.uint8, count=bitmap_size)
+    changed = np.unpackbits(bitmap).view(bool)
+    if len(encoded) != bitmap_size + 256 * np.count_nonzero(changed):
+        raise ValueError("Invalid Game Boy checkpoint page data")
+    return changed
+
+
+def arena_digest(arenas, count, arena_size):
+    if not isinstance(arenas, tuple) or len(arenas) != count:
+        raise ValueError("Invalid Game Boy checkpoint lane count")
+    digest = hashlib.sha256()
+    for encoded in arenas:
+        _changed_pages(encoded, arena_size)
+        digest.update(encoded)
+    return digest.hexdigest()
+
+
+def restore_arenas(initial, arenas):
+    base = np.frombuffer(initial, np.uint8).reshape(-1, 256)
+    for encoded in arenas:
+        changed = _changed_pages(encoded, len(initial))
+        delta = np.frombuffer(encoded, np.uint8, offset=len(changed) // 8)
+        image = base.copy()
+        image[changed] ^= delta.reshape(-1, 256)
+        yield image.tobytes()
+
+
 def restore_history(host, initial, encoded, count):
+    """Read a v1 checkpoint written by the experimental input-log backend."""
     records = np.frombuffer(encoded, dtype="<u2").reshape(-1, count)
     for lane in range(count):
         host.memory.write(host.store, initial, 0)

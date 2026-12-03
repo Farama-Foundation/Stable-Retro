@@ -190,13 +190,15 @@ def test_lanes_reset_and_checkpoint(native, cartridge, count):
         checkpoint = batch.get_state()
         expected = batch.step(moves)
         broken = dict(checkpoint, machine=dict(checkpoint["machine"]))
-        inputs = b"\xff\xff" + broken["machine"]["inputs"][2:]
-        broken["machine"].update(
-            inputs=inputs,
-            sha256=hashlib.sha256(inputs).hexdigest(),
-        )
+        arenas = checkpoint["machine"]["arenas"]
+        broken["machine"]["arenas"] = (*arenas[:-1], arenas[-1][:-1])
         ram = batch.get_ram()
-        with pytest.raises(ValueError, match="checkpoint action"):
+        with pytest.raises(ValueError, match="checkpoint page"):
+            batch.set_state(broken)
+        np.testing.assert_array_equal(batch.get_ram(), ram)
+        broken["machine"]["arenas"] = arenas
+        broken["machine"]["sha256"] = "0" * 64
+        with pytest.raises(ValueError, match="checkpoint digest"):
             batch.set_state(broken)
         np.testing.assert_array_equal(batch.get_ram(), ram)
         batch.set_state(checkpoint)
@@ -214,6 +216,57 @@ def test_lanes_reset_and_checkpoint(native, cartridge, count):
             )
             np.testing.assert_array_equal(replay[0][i, ..., 0], gray)
         assert initial.shape == (count, 84, 84, 1)
+
+
+def test_checkpoint_depends_only_on_current_arenas(native, monkeypatch):
+    from stable_retro.gpu import gameboy
+
+    batch = native.Batch(3, mbc1_diagnostic(), b"")
+    masks = np.array([1, 16, 256], np.uint16)
+    batch.step(masks)
+    batch.reset_envs(np.array([0, 1, 1], np.uint8))
+    snapshot = batch.capture_state()
+    assert snapshot["schema"] == "gambatte-arenas-v2"
+    assert all(len(lane) <= 2**20 + 512 for lane in snapshot["arenas"])
+    with pytest.raises(ValueError, match="base image"):
+        batch.restore_state(dict(snapshot, initial_sha256="0" * 64))
+    # Frozen lanes accumulate calls but retain exactly the same checkpoint.
+    for _ in range(512):
+        batch.step(masks, active=np.zeros(3, np.uint8))
+    assert batch.capture_state() == snapshot
+
+    # A v1 input/reset record restores once and is then captured as native state.
+    inputs = np.array([[1, 16, 256], [513, 512, 512]], dtype="<u2").tobytes()
+    legacy = dict(snapshot)
+    del legacy["arenas"]
+    del legacy["initial_sha256"]
+    legacy.update(
+        schema="gambatte-inputs-v1",
+        inputs=inputs,
+        sha256=hashlib.sha256(inputs).hexdigest(),
+    )
+    batch.step(masks)
+    expected = (batch.ram(), batch.render())
+    invalid = b"\xff\xff" + inputs[2:]
+    with pytest.raises(ValueError, match="checkpoint action"):
+        batch.restore_state(
+            dict(legacy, inputs=invalid, sha256=hashlib.sha256(invalid).hexdigest()),
+        )
+    np.testing.assert_array_equal(batch.ram(), expected[0])
+    batch.restore_state(legacy)
+    batch.step(masks)
+    np.testing.assert_array_equal(batch.ram(), expected[0])
+    np.testing.assert_array_equal(batch.render(), expected[1])
+    assert batch.capture_state()["schema"] == "gambatte-arenas-v2"
+
+    def unexpected_replay(*args):
+        pytest.fail("Native checkpoint attempted to replay input history")
+
+    monkeypatch.setattr(gameboy, "restore_history", unexpected_replay)
+    batch.restore_state(snapshot)
+    batch.step(masks)
+    np.testing.assert_array_equal(batch.ram(), expected[0])
+    np.testing.assert_array_equal(batch.render(), expected[1])
 
 
 def test_battlebull_device_view_and_fresh_process(native, cartridge, tmp_path):
