@@ -2,13 +2,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # An editable install or a reused wheel staging directory can still contain
   # importable extensions from the previous configuration.
   set(_disabled_modules)
+  if(NOT BUILD_GPU_ATARI2600)
+    list(APPEND _disabled_modules _atari2600_cuda)
+  endif()
   if(NOT BUILD_GPU_NES)
     list(APPEND _disabled_modules _nes_cuda)
   endif()
   if(NOT BUILD_GPU_GENESIS AND NOT BUILD_GPU_GENESIS_PROBE)
     list(APPEND _disabled_modules _genesis_cuda)
   endif()
-  if(NOT BUILD_GPU_NES AND NOT BUILD_GPU_GENESIS)
+  if(NOT BUILD_GPU_NES
+     AND NOT BUILD_GPU_GENESIS
+     AND NOT BUILD_GPU_ATARI2600)
     list(APPEND _disabled_modules _gpu_cuda)
   endif()
   foreach(module IN LISTS _disabled_modules)
@@ -21,7 +26,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 if(NOT
-   (BUILD_GPU_NES
+   (BUILD_GPU_ATARI2600
+    OR BUILD_GPU_NES
     OR BUILD_GPU_GENESIS
     OR BUILD_GPU_GENESIS_PROBE))
   return()
@@ -54,6 +60,72 @@ set(STABLE_RETRO_CUDA_ARCHITECTURES
     CACHE STRING "CUDA architectures for the GPU backend")
 set(GPU_CORES_DIR "${PROJECT_SOURCE_DIR}/cores/gpu")
 set(GPU_CODEGEN_INPUTS "${GPU_CORES_DIR}/common/codegen.py")
+
+if(BUILD_GPU_ATARI2600)
+  set(ATARI_PORT "${GPU_CORES_DIR}/atari2600")
+  set(ATARI_GEN "${CMAKE_CURRENT_BINARY_DIR}/stella-generated")
+  set(ATARI_HEADERS)
+  foreach(
+    name
+    execution
+    legacy_fields
+    opcodes
+    state_fields
+    tables
+    tia_enums
+    profile
+    validate_bools)
+    list(APPEND ATARI_HEADERS "${ATARI_GEN}/${name}.inc")
+  endforeach()
+  file(READ "${ATARI_PORT}/source_hashes.json" ATARI_HASHES)
+  string(JSON ATARI_INPUT_COUNT LENGTH "${ATARI_HASHES}")
+  math(EXPR LAST_INPUT "${ATARI_INPUT_COUNT} - 1")
+  set(ATARI_INPUTS)
+  foreach(input_index RANGE 0 ${LAST_INPUT} 1)
+    string(JSON name MEMBER "${ATARI_HASHES}" ${input_index})
+    list(APPEND ATARI_INPUTS
+         "${PROJECT_SOURCE_DIR}/cores/atari2600/stella/src/emucore/${name}")
+  endforeach()
+  set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY CMAKE_CONFIGURE_DEPENDS "${ATARI_PORT}/source_hashes.json")
+  add_custom_command(
+    OUTPUT ${ATARI_HEADERS}
+    COMMAND "${Python_EXECUTABLE}" "${ATARI_PORT}/generate_machine.py"
+            "${ATARI_GEN}"
+    DEPENDS "${ATARI_PORT}/generate_machine.py"
+            "${ATARI_PORT}/source_hashes.json"
+            "${ATARI_PORT}/machine.h"
+            "${ATARI_PORT}/legacy_state.h"
+            "${PROJECT_SOURCE_DIR}/stable_retro/gpu/atari2600_profiles.json"
+            "${PROJECT_SOURCE_DIR}/cores/atari2600/stella/license.txt"
+            ${ATARI_INPUTS}
+    VERBATIM)
+  add_library(stable_retro_atari2600_cuda MODULE "${ATARI_PORT}/machine.cu"
+                                                 ${ATARI_HEADERS})
+  target_include_directories(
+    stable_retro_atari2600_cuda
+    PRIVATE "${ATARI_GEN}" "${PROJECT_SOURCE_DIR}/src"
+            "${PROJECT_SOURCE_DIR}/third-party/pybind11/include"
+            ${Python_INCLUDE_DIRS})
+  target_compile_options(
+    stable_retro_atari2600_cuda
+    PRIVATE
+      $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas=-O1;--fmad=false;-Xcompiler=-fwrapv>)
+  target_link_libraries(stable_retro_atari2600_cuda PRIVATE Python::Module)
+  set_target_properties(
+    stable_retro_atari2600_cuda
+    PROPERTIES CUDA_STANDARD 14
+               CUDA_STANDARD_REQUIRED ON
+               CUDA_RUNTIME_LIBRARY Static
+               CUDA_ARCHITECTURES "${STABLE_RETRO_CUDA_ARCHITECTURES}"
+               PREFIX ""
+               OUTPUT_NAME "_atari2600_cuda"
+               SUFFIX "${PYEXT_SUFFIX}"
+               LIBRARY_OUTPUT_DIRECTORY "${PYLIB_DIRECTORY}/stable_retro")
+  add_dependencies(stable_retro stable_retro_atari2600_cuda)
+endif()
 
 if(BUILD_GPU_NES)
   if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
@@ -108,7 +180,9 @@ if(BUILD_GPU_NES)
   add_dependencies(stable_retro stable_retro_nes_cuda)
 endif()
 
-if(BUILD_GPU_NES OR BUILD_GPU_GENESIS)
+if(BUILD_GPU_ATARI2600
+   OR BUILD_GPU_NES
+   OR BUILD_GPU_GENESIS)
   add_library(stable_retro_gpu_cuda MODULE scenario_cuda.cu)
   target_include_directories(
     stable_retro_gpu_cuda

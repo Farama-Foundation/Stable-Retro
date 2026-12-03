@@ -1,0 +1,8 @@
+{
+  "Pong-Atari2600-v0": {
+    "rom_sha1": "1ffe89d79d55adabc0916b95cc37e18619ef7830",
+    "states": {
+      "Start": "ea4f3be15b04fe5a97546befa6e2a7cc85d5553e3fa7074a17196e94dc745dfd"
+    }
+  }
+}

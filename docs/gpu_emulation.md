@@ -6,6 +6,7 @@ libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
 
 | Component | Current implementation |
 | --- | --- |
+| Atari 2600 CUDA | Stella NTSC Pong with the one-player `Start` state, paddle input, RIOT RAM, RGB, masked resets and native snapshots |
 | NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | Genesis CUDA | Batched Airstriker, Mortal Kombat II and Sonic the Hedgehog references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
@@ -38,8 +39,8 @@ used with the CPU environment.
 
 | Directory | Responsibility |
 | --- | --- |
-| `cores/nes/`, `cores/genesis/` | Unmodified vendored CPU/libretro cores |
-| `cores/gpu/nes/`, `cores/gpu/genesis/` | Maintained per-platform generators, pinned source hashes, machine implementations, snapshot codecs and license notes |
+| `cores/atari2600/`, `cores/nes/`, `cores/genesis/` | Unmodified vendored CPU/libretro cores |
+| `cores/gpu/atari2600/`, `cores/gpu/nes/`, `cores/gpu/genesis/` | Maintained per-platform generators, pinned source hashes, machine implementations, snapshot codecs and license notes |
 | `cores/gpu/common/` | Shared build-time declaration, callback and snapshot-code generation |
 | `src/gpu/` | Shared runtime infrastructure, scenarios, image preprocessing and launch helpers |
 | `stable_retro/gpu/` | Python batch API and stock SB3 adapter |
@@ -51,9 +52,7 @@ the machine snapshot schemas or public APIs.
 ## Build
 
 The optional targets currently require Linux, a CUDA 12+ toolkit, and CMake
-3.24+. Both emulator targets and the shared scenario evaluator use C++14,
-matching the existing native baseline. Both emulator targets currently require
-an x86-64 host.
+3.24+. The emulator targets and shared scenario evaluator use C++14. The reference runs use Linux x86-64.
 
 ```sh
 CUDACXX=/path/to/cuda/bin/nvcc \
@@ -61,19 +60,19 @@ CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 -DSTABLE_
 python -m pip install -e .
 ```
 
-Add `-DBUILD_GPU_NES=ON` to also build NES. Neither backend requires the other.
+Enable each platform independently with `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
 
 Architecture `89` is the tested RTX 4060 Ti. Use the appropriate architecture
-for another GPU; the shared/NES architecture setting also accepts `native`. Other
+for another GPU; the shared, Atari and NES architecture setting also accepts `native`. Other
 hardware is not qualified by the current reference results. Device 0 is the
 only supported CUDA device identity.
 
 All GPU CMake options default to `OFF`. To disable them in an existing cached
 build, explicitly pass
-`-DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
+`-DBUILD_GPU_ATARI2600=OFF -DBUILD_GPU_NES=OFF -DBUILD_GPU_GENESIS=OFF -DBUILD_GPU_GENESIS_PROBE=OFF`.
 Reconfiguring on Linux removes the disabled extensions for the current Python
 from the package output directory. The shared scenario runtime stays available
-while either emulator backend is enabled.
+while any emulator backend is enabled.
 Normal imports do not load CUDA, HIP, PyTorch, or SB3.
 
 ## Batched API
@@ -101,7 +100,7 @@ actions. Raw batches never auto-reset. Reset restores selected consoles and
 advances their initial no-input frame, matching `RetroEnv.reset()` without
 advancing their neighbors.
 
-Both backends accept the same API. Select `SuperMarioBros-Nes-v0` for NES.
+Select `Pong-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
 For MK2, use `retro.make_vec("MortalKombatII-Genesis-v0", 32)`; the supported
 Jax-vs-Baraka state is the default.
 Select another bundled starting state with its name, optionally ending in
@@ -116,10 +115,11 @@ with retro.make_vec(
 ```
 
 Default observations are RAM; use `obs_type=retro.Observations.IMAGE` for RGB.
-`render()` also works with RAM observations. Both renderers execute on CUDA.
+`render()` also works with RAM observations. Each renderer executes on CUDA.
 
 | Reference | RAM shape/dtype | RGB shape/dtype |
 | --- | --- | --- |
+| Atari 2600 | `(N, 128)` uint8 | `(N, 210, 160, 3)` uint8 |
 | NES | `(N, 2048)` uint8 | `(N, 224, 240, 3)` uint8 |
 | Genesis | `(N, 65536)` uint8 | `(N, 224, 320, 3)` uint8 |
 
@@ -136,7 +136,7 @@ than rebuilt in every instance.
 Actions use each platform's existing button order. `Actions.ALL` and
 `Actions.FILTERED` MultiBinary actions are supported. There is no scalar Gym
 wrapper, multiplayer/peripheral, recording, audio-output, or integration-UI
-support. For image training, both backends also accept
+support. For image training, all three backends accept
 `obs_type=retro.Observations.IMAGE, image_format="gray84"`. This opt-in path
 converts RGB to grayscale and area-resizes to `(N, 84, 84, 1)` uint8 on CUDA,
 then downloads only that smaller image. It uses 15-bit RGB-to-gray coefficients,
@@ -150,8 +150,7 @@ JSON scenarios are compiled once and evaluated on CUDA. Supported operations
 match the declarative CPU operations, reward/penalty and time semantics,
 absolute/delta measurements, and nested any/all done conditions. Supported
 types include signed/unsigned binary values of up to four bytes and low-nibble
-decimal/packed BCD values of up to eight bytes. The reference integrations'
-types are covered. Genesis also validates scenario-specific action groups and
+decimal/packed BCD values of up to eight bytes. Pong uses the first entry in its indexed `rewards` array for player one. Genesis also validates scenario-specific action groups and
 accepts the explicit no-op crop `[0, 0, 0, 0]`. MK2's action groups include START
 and allow only one combat button at a time. Nonzero or malformed crops fail;
 no cropping pipeline is implied. NES still rejects custom action groups.
@@ -492,6 +491,40 @@ processing, scenarios, info dictionaries and observation downloads. They are
 not full training rates or performance guarantees for every starting state.
 Detailed batch-size results and methodology are in `cores/gpu/genesis/README.md`.
 
+## Atari 2600 Pong
+
+The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. Other cartridges, PAL and multiplayer require separate qualification.
+
+The host build and CUDA each matched the original Stella core for three 10,000-frame traces. The CUDA comparison covered all 128 RAM bytes, every RGB pixel, the six integration variables, both reward signs and all five match endings. Reset and scoring frames also matched OpenCV's 84 × 84 grayscale conversion. A native checkpoint saves the controller charge and key-repeat state needed to continue a held paddle input across processes. The build and reproduction commands are in `cores/gpu/atari2600/README.md`.
+
+### Full PPO throughput
+
+The CPU and CUDA emulators trained the same stock SB3 convolutional policy on an RTX 4060 Ti. CPU emulation used eight Stella subprocesses on a Ryzen 9 7950X. The runs used Python 3.12.3, SB3 2.9.2, PyTorch 2.11.0 with CUDA 12.8 and OpenCV 5.1.0. Each decision advances one frame. The policy sees four stacked grayscale frames and chooses neutral, UP or DOWN. Rollouts use 128 decisions per environment, four optimizer epochs and minibatches of 256. Timing starts after one warm-up update and includes the next rollouts and optimizer updates.
+
+| Emulator | Environments | Transitions per rollout | Timed transitions per run | Training steps/s |
+| --- | ---: | ---: | ---: | ---: |
+| CPU Stella | 8 | 1,024 | 3,072 | 2,809 |
+| CUDA Stella | 8 | 1,024 | 3,072 | 563 |
+| CUDA Stella | 512 | 65,536 | 9,961,472 | 5,355 |
+
+The eight-environment figures are medians of three runs per emulator. Every run used seed 42 and produced identical final policy weights. At this batch size, CPU emulation delivered 4.99 times the training throughput of CUDA emulation.
+
+The 512-environment run completed 10,027,008 transitions in 31 minutes 13 seconds including warm-up. It uses a larger rollout and a different optimizer cadence from the paired eight-environment runs. CPU build and regression jobs shared the host during portions of this longer run. Of 469 naturally finished matches, the policy lost all 469, with a median final score differential of −19, a best of −6, and zero time-limit truncations. The final model reloaded with identical parameters.
+
+The final checkpoint played separate games on the original CPU Stella core. The stochastic evaluations used action-sampling seeds 1190–1197 from the same `Start` state. Each deterministic policy had one distinct trajectory. The mean differential includes the score at the time limit.
+
+| CPU evaluation policy | Games | Wins | Losses | Time limits | Mean player score differential |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Random | 8 | 0 | 8 | 0 | −21 |
+| Untrained stochastic | 8 | 0 | 8 | 0 | −21 |
+| Final stochastic | 8 | 6 | 0 | 2 | +12.75 |
+| Untrained deterministic | 1 | 0 | 1 | 0 | −21 |
+| Final deterministic | 1 | 0 | 0 | 1 | +3 |
+
+The final stochastic policy scored its first point at a median of 375 frames. Its six wins took 20,750–27,288 frames, and it led 19–9 and 17–8 at the two time limits. The deterministic policy led 3–0 at its 30,000-frame limit. CUDA replayed the first stochastic win, 21–6 in 25,946 frames, with the same stacked observations, rewards, six integration variables and end flags as CPU Stella. These results describe one training seed and one initial game state.
+
+Each native Atari console has 102,884 bytes of mutable machine state. A batch shares 228,044 bytes of TIA tables. RGB/RAM output arrays, the device-side scenario and the PPO rollout buffers use additional memory. In separate eight-environment runs with eight timed updates, sampled host proportional set size across trainer and workers peaked at 2.12 GiB for CPU emulation and 1.77 GiB for CUDA. Sampled per-process GPU memory peaked at 368 and 370 MiB respectively. The 512-environment trainer reached a 5.23 GiB host RSS high-water mark. GPU samples taken every 15 seconds during the latter part of that run peaked at 520 MiB and can miss transient allocations.
+
 ## Genesis scope and AMD handoff
 
 Genesis uses a pinned, separately generated CUDA adaptation of the existing
@@ -548,5 +581,4 @@ The Genesis derivative retains its existing non-commercial component licenses.
 GPU binary releases must include their notices and required corresponding
 source. GPU preprocessing and the paired performance runs above are complete.
 Release GPU CI, additional hardware/seeds, training-quality tuning and a fully
-device-resident trainer remain separate roadmap work. Atari 2600 and Game Boy
-are planned but not implemented; HIP remains a stub.
+device-resident trainer remain separate roadmap work. Additional Atari cartridges and Game Boy are future work. HIP remains a stub.

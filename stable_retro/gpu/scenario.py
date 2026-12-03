@@ -49,7 +49,23 @@ class ScenarioProgram:
 
     def __init__(self, data, scenario, *, ram_base, ram_size):
         _object(data, {"info"}, "data")
-        _object(scenario, {"reward", "done"}, "scenario")
+        _object(scenario, {"reward", "rewards", "done"}, "scenario")
+        if "rewards" in scenario:
+            if "reward" in scenario:
+                raise ValueError("GPU scenarios cannot combine reward and rewards")
+            players = scenario["rewards"]
+            if not isinstance(players, list) or not 1 <= len(players) <= 4:
+                raise ValueError("rewards must contain one to four player definitions")
+            # The one-player API returns player zero's scalar. Validate every
+            # definition so unsupported scripts cannot silently become no-ops.
+            for reward in players[1:]:
+                ScenarioProgram(
+                    data,
+                    {"reward": reward},
+                    ram_base=ram_base,
+                    ram_size=ram_size,
+                )
+            scenario = {"reward": players[0], "done": scenario.get("done", {})}
         info = data.get("info", {})
         if not isinstance(info, dict) or not 1 <= len(info) <= 64:
             raise ValueError("GPU scenarios require between 1 and 64 RAM variables")

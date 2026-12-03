@@ -9,6 +9,7 @@ import pytest
 
 import stable_retro as retro
 from stable_retro.gpu import capabilities
+from stable_retro.gpu.atari2600 import Atari2600Batch
 from stable_retro.gpu.batch import DeviceArray, NesBatch
 from stable_retro.gpu.genesis import GenesisBatch
 from stable_retro.gpu.scenario import ScenarioProgram
@@ -17,6 +18,7 @@ from stable_retro.gpu.scenario import ScenarioProgram
 @pytest.mark.parametrize(
     "cls,game",
     [
+        (Atari2600Batch, "Pong-Atari2600-v0"),
         (NesBatch, "SuperMarioBros-Nes-v0"),
         (GenesisBatch, "Airstriker-Genesis-v0"),
     ],
@@ -66,12 +68,16 @@ def expected_gray(cv2, images):
     )
 
 
-@pytest.mark.parametrize("width", [240, 320])
-def test_grayscale_area_matches_opencv_and_owns_host_outputs(cuda_images, width):
+@pytest.mark.parametrize(("height", "width"), [(210, 160), (224, 240), (224, 320)])
+def test_grayscale_area_matches_opencv_and_owns_host_outputs(
+    cuda_images,
+    height,
+    width,
+):
     runtime, torch, cv2 = cuda_images
     rng = np.random.default_rng(42)
-    images = rng.integers(0, 256, (3, 224, width, 3), dtype=np.uint8)
-    processor = runtime.ImageProcessor(3, 224, width)
+    images = rng.integers(0, 256, (3, height, width, 3), dtype=np.uint8)
+    processor = runtime.ImageProcessor(3, height, width)
     with pytest.raises(RuntimeError, match="Process"):
         processor.download()
     tensor = torch.as_tensor(images, device="cuda")
@@ -197,6 +203,7 @@ def test_device_action_encoders_reject_invalid_pointers(
         "Airstriker-Genesis-v0",
         "MortalKombatII-Genesis-v0",
         "SonicTheHedgehog-Genesis-v0",
+        "Pong-Atari2600-v0",
         "SuperMarioBros-Nes-v0",
     ],
 )
@@ -286,7 +293,10 @@ def test_processed_batch_reset_replay_render_and_view_lifetime(image_game, cuda_
         np.testing.assert_array_equal(observed, expected_gray(cv2, rgb))
         rng = np.random.default_rng(19)
         actions = rng.integers(0, 2, (3, raw.num_buttons), dtype=np.uint8)
-        actions[:, raw.buttons.index("START")] = 0
+        actions[
+            :,
+            raw.buttons.index("RESET" if raw.system == "Atari2600" else "START"),
+        ] = 0
         for _ in range(5):
             expected = raw.step(actions)
             actual = gray.step(actions)
