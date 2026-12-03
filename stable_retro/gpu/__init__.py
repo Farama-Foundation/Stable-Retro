@@ -22,7 +22,7 @@ def _cuda_platform(system, module_name, build_option):
                     "Rebuild with -DBUILD_GPU_NES=ON for the FCEUmm CUDA backend"
                 )
                 return result
-            if system in ("Atari2600", "Genesis") and not getattr(
+            if system in ("Atari2600", "GameBoy", "Genesis") and not getattr(
                 native,
                 "game_backend_ready",
                 False,
@@ -31,6 +31,9 @@ def _cuda_platform(system, module_name, build_option):
                 result["reason"] = (
                     f"The {system} CUDA whole-machine backend has not passed reference qualification"
                 )
+                return result
+            if system == "GameBoy" and not find_spec("wasmtime"):
+                result["reason"] = "Game Boy CUDA state import requires wasmtime"
                 return result
             result["available"] = native.device_count() > 0
             result["reason"] = "" if result["available"] else "No usable CUDA device"
@@ -47,6 +50,7 @@ def capabilities():
             "stable_retro._atari2600_cuda",
             "BUILD_GPU_ATARI2600",
         ),
+        "GameBoy": _cuda_platform("GameBoy", "stable_retro._gb_cuda", "BUILD_GPU_GB"),
         "Nes": _cuda_platform("Nes", "stable_retro._nes_cuda", "BUILD_GPU_NES"),
         "Genesis": _cuda_platform(
             "Genesis",
@@ -87,6 +91,7 @@ def make_vec(game, num_envs, *, backend="cuda", **kwargs):
     if backend not in ("cuda", "gpu"):
         raise ValueError(f"Unknown GPU backend: {backend}")
     systems = {
+        "BattleBull-GameBoy-v0": "GameBoy",
         "Berzerk-Atari2600-v0": "Atari2600",
         "Pong-Atari2600-v0": "Atari2600",
         "SuperMarioBros-Nes-v0": "Nes",
@@ -107,6 +112,10 @@ def make_vec(game, num_envs, *, backend="cuda", **kwargs):
         from stable_retro.gpu.atari2600 import Atari2600Batch
 
         return Atari2600Batch(game, num_envs, **kwargs)
+    if systems[game] == "GameBoy":
+        from stable_retro.gpu.gameboy import GameBoyBatch
+
+        return GameBoyBatch(game, num_envs, **kwargs)
     if systems[game] == "Genesis":
         from stable_retro.gpu.genesis import GenesisBatch
 

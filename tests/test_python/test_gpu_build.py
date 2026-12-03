@@ -22,7 +22,7 @@ def test_gpu_off_removes_staged_extensions_for_current_python(tmp_path):
     suffix = sysconfig.get_config_var("EXT_SUFFIX")
     disabled = [
         package / (module + ending)
-        for module in ("_nes_cuda", "_genesis_cuda", "_gpu_cuda")
+        for module in ("_gb_cuda", "_nes_cuda", "_genesis_cuda", "_gpu_cuda")
         for ending in (".so", suffix)
     ]
     keep = [package / "_gpu_cuda.other-abi.so", package / ("_retro" + suffix)]
@@ -32,6 +32,7 @@ def test_gpu_off_removes_staged_extensions_for_current_python(tmp_path):
         [
             "cmake",
             "-DCMAKE_SYSTEM_NAME=Linux",
+            "-DBUILD_GPU_GB=OFF",
             "-DBUILD_GPU_NES=OFF",
             "-DBUILD_GPU_GENESIS=OFF",
             "-DBUILD_GPU_GENESIS_PROBE=OFF",

@@ -77,9 +77,9 @@ public:
 		: m_count(count)
 		, m_height(height)
 		, m_width(width) {
-		const bool qualified = (height == 210 && width == 160) || (height == 224 && (width == 240 || width == 320));
+		const bool qualified = ((height == 144 || height == 210) && width == 160) || (height == 224 && (width == 240 || width == 320));
 		if (count < 1 || count > 65536 || !qualified)
-			throw std::invalid_argument("gray84 requires qualified 210x160, 224x240 or 224x320 RGB images");
+			throw std::invalid_argument("gray84 requires qualified 144x160, 210x160, 224x240 or 224x320 RGB images");
 		image_detail::check(cudaGetDevice(&m_device));
 		try {
 			image_detail::check(cudaMalloc(&m_output, bytes()));

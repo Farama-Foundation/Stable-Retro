@@ -47,7 +47,7 @@ def _integer(value, where):
 class ScenarioProgram:
     """Compile JSON into bounded arrays shared by CUDA and future HIP backends."""
 
-    def __init__(self, data, scenario, *, ram_base, ram_size):
+    def __init__(self, data, scenario, *, ram_base, ram_size, ram_blocks=None):
         _object(data, {"info"}, "data")
         _object(scenario, {"reward", "rewards", "done"}, "scenario")
         if "rewards" in scenario:
@@ -64,6 +64,7 @@ class ScenarioProgram:
                     {"reward": reward},
                     ram_base=ram_base,
                     ram_size=ram_size,
+                    ram_blocks=ram_blocks,
                 )
             scenario = {"reward": players[0], "done": scenario.get("done", {})}
         info = data.get("info", {})
@@ -81,7 +82,19 @@ class ScenarioProgram:
             width = int(width)
             if (endian == "|" and width != 1) or (kind in "ui" and width > 4):
                 raise ValueError(f"Unsupported GPU data type: {dtype}")
-            offset = _integer(spec.get("address"), "RAM address") - ram_base
+            address = _integer(spec.get("address"), "RAM address")
+            offset = address - ram_base
+            if ram_blocks is not None:
+                packed = 0
+                for base, length in ram_blocks:
+                    if base <= address and address + width <= base + length:
+                        offset = packed + address - base
+                        break
+                    packed += length
+                else:
+                    raise ValueError(
+                        f"Variable {name} is outside the supported RAM region",
+                    )
             if offset < 0 or offset + width > ram_size:
                 raise ValueError(f"Variable {name} is outside the supported RAM region")
             variables.append((offset, width, int(endian == ">"), "uind".index(kind)))
