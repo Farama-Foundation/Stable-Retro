@@ -6,7 +6,7 @@ libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
 
 | Component | Current implementation |
 | --- | --- |
-| Atari 2600 CUDA | Stella NTSC Pong with the one-player `Start` state, paddle input, RIOT RAM, RGB, masked resets and native snapshots |
+| Atari 2600 CUDA | Stella NTSC Pong (paddles) and Berzerk (joystick and fire) with their one-player `Start` states, RIOT RAM, RGB, masked resets and native snapshots |
 | NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | Genesis CUDA | Batched Airstriker, Mortal Kombat II and Sonic the Hedgehog references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
 | AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
@@ -100,7 +100,7 @@ actions. Raw batches never auto-reset. Reset restores selected consoles and
 advances their initial no-input frame, matching `RetroEnv.reset()` without
 advancing their neighbors.
 
-Select `Pong-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
+Select `Pong-Atari2600-v0` or `Berzerk-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
 For MK2, use `retro.make_vec("MortalKombatII-Genesis-v0", 32)`; the supported
 Jax-vs-Baraka state is the default.
 Select another bundled starting state with its name, optionally ending in
@@ -493,13 +493,13 @@ Detailed batch-size results and methodology are in `cores/gpu/genesis/README.md`
 
 ## Atari 2600 Pong
 
-The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. Other cartridges, PAL and multiplayer require separate qualification.
+The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. The Berzerk joystick configuration is described below.
 
 The host build and CUDA each matched the original Stella core for three 10,000-frame traces. The CUDA comparison covered all 128 RAM bytes, every RGB pixel, the six integration variables, both reward signs and all five match endings. Reset and scoring frames also matched OpenCV's 84 × 84 grayscale conversion. A native checkpoint saves the controller charge and key-repeat state needed to continue a held paddle input across processes. The build and reproduction commands are in `cores/gpu/atari2600/README.md`.
 
 ### Full PPO throughput
 
-The CPU and CUDA emulators trained the same stock SB3 convolutional policy on an RTX 4060 Ti. CPU emulation used eight Stella subprocesses on a Ryzen 9 7950X. The runs used Python 3.12.3, SB3 2.9.2, PyTorch 2.11.0 with CUDA 12.8 and OpenCV 5.1.0. Each decision advances one frame. The policy sees four stacked grayscale frames and chooses neutral, UP or DOWN. Rollouts use 128 decisions per environment, four optimizer epochs and minibatches of 256. Timing starts after one warm-up update and includes the next rollouts and optimizer updates.
+The CPU and CUDA emulators trained the same stock SB3 convolutional policy on an RTX 4060 Ti. CPU emulation used eight Stella subprocesses on a Ryzen 9 7950X. The runs used Python 3.12.3, SB3 2.9.2, PyTorch 2.11.0 with CUDA 12.8 and OpenCV 5.1.0. In the skip-1 measurements below, each decision advances one frame. The policy sees four stacked grayscale frames and chooses neutral, UP or DOWN. Rollouts use 128 decisions per environment, four optimizer epochs and minibatches of 256. Timing starts after one warm-up update and includes the next rollouts and optimizer updates.
 
 | Emulator | Environments | Transitions per rollout | Timed transitions per run | Training steps/s |
 | --- | ---: | ---: | ---: | ---: |
@@ -524,6 +524,26 @@ The final checkpoint played separate games on the original CPU Stella core. The 
 The final stochastic policy scored its first point at a median of 375 frames. Its six wins took 20,750–27,288 frames, and it led 19–9 and 17–8 at the two time limits. The deterministic policy led 3–0 at its 30,000-frame limit. CUDA replayed the first stochastic win, 21–6 in 25,946 frames, with the same stacked observations, rewards, six integration variables and end flags as CPU Stella. These results describe one training seed and one initial game state.
 
 Each native Atari console has 102,884 bytes of mutable machine state. A batch shares 228,044 bytes of TIA tables. RGB/RAM output arrays, the device-side scenario and the PPO rollout buffers use additional memory. In separate eight-environment runs with eight timed updates, sampled host proportional set size across trainer and workers peaked at 2.12 GiB for CPU emulation and 1.77 GiB for CUDA. Sampled per-process GPU memory peaked at 368 and 370 MiB respectively. The 512-environment trainer reached a 5.23 GiB host RSS high-water mark. GPU samples taken every 15 seconds during the latter part of that run peaked at 520 MiB and can miss transient allocations.
+
+### Pong with frame skip 4
+
+Use the optional SB3 adapter to repeat each action up to four times. It sums rewards, max-pools the last two available RGB frames before grayscale conversion, and stops counting frames at the episode boundary. The episode limit is measured in raw frames. The training and evaluation scripts share these settings through the saved benchmark report.
+
+```python
+import stable_retro as retro
+from stable_retro.gpu.atari_wrappers import AtariFrameSkipVecEnv
+
+batch = retro.make_vec("Pong-Atari2600-v0", 32, obs_type=retro.Observations.IMAGE, image_format="gray84")
+env = AtariFrameSkipVecEnv(batch, frame_skip=4, max_episode_steps=30_000)
+```
+
+On the same RTX 4060 Ti, the 512-environment qualification run reached 3,498 PPO decisions/s and 13,989 raw frames/s. It completed 10,222,508 raw frames in 12 minutes 11 seconds. With eight environments, the medians across three runs were 2,304 decisions/s for CPU emulation and 157 for CUDA. All rates include PPO updates. At frame skip 4 the trained stochastic policy won all eight CPU evaluation matches with a mean score differential of +17.625. The deterministic policy won 21–1. Training used seed 42 and the same starting state as skip 1.
+
+## Atari 2600 Berzerk
+
+After importing the matching ROM, use `retro.make_vec("Berzerk-Atari2600-v0", 32)`. The 4 KiB cartridge uses the left joystick and fire button. The scenario rewards increases in score and ends when the player loses the final life. The original CPU core, the host adaptation and CUDA agreed on all 9,000 raw frames across three input traces with seven game overs.
+
+The 512-environment CUDA qualification run used 18 joystick/fire actions, one raw frame per decision, and the same PPO settings as Pong. It completed 1,048,576 decisions, averaged 5,214 training steps/s after warm-up, and finished 515 games. In eight CPU evaluation games from the same start state, the stochastic policy averaged 481.25 points and random actions averaged 216.25. The deterministic policy scored 150 in one game.
 
 ## Genesis scope and AMD handoff
 

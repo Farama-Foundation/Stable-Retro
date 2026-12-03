@@ -7,7 +7,7 @@ from stable_retro.gpu.reference import ReferenceBatch
 
 
 class Atari2600Batch(ReferenceBatch):
-    """Stella NTSC consoles with RIOT RAM and hardware-timed paddle inputs."""
+    """Stella NTSC consoles with RIOT RAM and paddle or joystick input."""
 
     references = json.loads(
         Path(__file__).with_name("atari2600_profiles.json").read_text(),

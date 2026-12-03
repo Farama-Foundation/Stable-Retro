@@ -33,13 +33,20 @@ struct State {
 #define ATARI_FN
 #endif
 
+enum class Controller { Paddles,
+	Joystick };
+
 struct Machine {
 	State& s;
 	const Tables& t;
 	const uInt8* rom;
-	static constexpr unsigned romMask = 0x07ff;
+	unsigned romMask;
+	Controller controller;
 
-	enum { TimerBit = 128, PA7Bit = 64, HBLANK = 68, FatalErrorBit = 2 };
+	enum { TimerBit = 128,
+		PA7Bit = 64,
+		HBLANK = 68,
+		FatalErrorBit = 2 };
 	ATARI_FN void incrementCycles(unsigned n) { s.cycles += n; }
 	ATARI_FN void resetCycles() {
 		s.myCyclesWhenTimerSet -= s.cycles;
@@ -97,6 +104,12 @@ struct Machine {
 
 	ATARI_FN void frame(unsigned action) {
 		s.switches = (s.switches | 3) & ~((action >> 1 & 2) | (action >> 3 & 1));
+		if (controller == Controller::Joystick) {
+			s.pins[0] = (~(action >> 4)) & 15;
+			s.fireHigh[0] = !(action & 1);
+			update();
+			return;
+		}
 		// The two paddles share the left port. For PADDLES_IAXDR with
 		// SwapPaddles, the first input axis controls pin five.
 		for (int axis = 0; axis < 2; ++axis) {

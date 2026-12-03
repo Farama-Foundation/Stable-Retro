@@ -228,12 +228,15 @@ class ReferenceBatch:
         )
         return self._action_table[masks]
 
-    def step(self, actions):
-        self._check_ready()
-        self._native.step(self.encode_actions(actions))
+    def _step_encoded(self, masks):
+        self._native.step(masks)
         self._check_faults()
         self._scenario.evaluate(self._native.ram_device())
-        result = self._scenario.results()
+        return self._scenario.results()
+
+    def step(self, actions):
+        self._check_ready()
+        result = self._step_encoded(self.encode_actions(actions))
         info = [
             {name: int(value) for name, value in zip(self.program.names, row)}
             for row in result["values"]

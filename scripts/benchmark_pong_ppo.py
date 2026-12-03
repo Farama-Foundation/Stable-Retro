@@ -1,8 +1,9 @@
-"""Train stock PPO on Pong's 210x160 video using one frame per action."""
+"""Train stock PPO on Pong's 210x160 video with optional action repeat."""
 
 import argparse
 import json
 import time
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -20,16 +21,37 @@ from stable_baselines3.common.vec_env import (
 
 import stable_retro as retro
 from scripts.benchmark_sonic_ppo import TimedPPO, weight_digest
+from stable_retro.gpu.atari_wrappers import AtariFrameSkip, AtariFrameSkipVecEnv
 from stable_retro.gpu.sb3 import GpuVecEnv
 
 GAME = "Pong-Atari2600-v0"
 LIMIT = 30_000
 
 
-def cpu_game():
+def cpu_game(frame_skip=1, max_episode_steps=LIMIT):
     cv2.setNumThreads(1)
-    env = retro.make(GAME, state="Start", render_mode="rgb_array")
-    return gym.wrappers.TimeLimit(WarpFrame(env), max_episode_steps=LIMIT)
+    env = gym.wrappers.TimeLimit(
+        retro.make(GAME, state="Start", render_mode="rgb_array"),
+        max_episode_steps=max_episode_steps,
+    )
+    if frame_skip != 1:
+        env = AtariFrameSkip(env, frame_skip)
+    return WarpFrame(env)
+
+
+def pong_batch(emulator, num_envs, frame_skip=1, max_episode_steps=LIMIT):
+    if emulator == "cpu":
+        make_env = partial(cpu_game, frame_skip, max_episode_steps)
+        return SubprocVecEnv([make_env] * num_envs, start_method="fork")
+    batch = retro.make_vec(
+        GAME,
+        num_envs,
+        obs_type=retro.Observations.IMAGE,
+        image_format="gray84",
+    )
+    if frame_skip == 1:
+        return GpuVecEnv(batch, max_episode_steps=max_episode_steps)
+    return AtariFrameSkipVecEnv(batch, frame_skip, max_episode_steps=max_episode_steps)
 
 
 class PaddleControls(VecEnvWrapper):
@@ -37,6 +59,7 @@ class PaddleControls(VecEnvWrapper):
 
     def __init__(self, env):
         super().__init__(env, action_space=gym.spaces.Discrete(3))
+        self.raw_frames = 0
         self.matches = []
         self.truncations = 0
 
@@ -52,6 +75,7 @@ class PaddleControls(VecEnvWrapper):
 
     def step_wait(self):
         obs, rewards, dones, infos = self.venv.step_wait()
+        self.raw_frames += sum(info.get("raw_frames", 1) for info in infos)
         for i in np.flatnonzero(dones):
             info = infos[i]
             if info["TimeLimit.truncated"]:
@@ -73,24 +97,18 @@ def main():
         help="Timed updates after one warm-up",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--frame-skip",
+        type=int,
+        default=1,
+        help="Maximum raw frames per decision",
+    )
     args = parser.parse_args()
-    if min(args.num_envs, args.rollouts) < 1:
-        parser.error("num_envs and rollouts must be positive")
+    if min(args.num_envs, args.rollouts, args.frame_skip) < 1:
+        parser.error("num_envs, rollouts and frame-skip must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
     cv2.setNumThreads(1)
-    if args.emulator == "cpu":
-        base = SubprocVecEnv([cpu_game] * args.num_envs, start_method="fork")
-    else:
-        base = GpuVecEnv(
-            retro.make_vec(
-                GAME,
-                args.num_envs,
-                obs_type=retro.Observations.IMAGE,
-                image_format="gray84",
-            ),
-            max_episode_steps=LIMIT,
-        )
-    controls = PaddleControls(base)
+    controls = PaddleControls(pong_batch(args.emulator, args.num_envs, args.frame_skip))
     env = VecTransposeImage(VecFrameStack(controls, 4, channels_order="last"))
     try:
         if not torch.cuda.is_available():
@@ -116,7 +134,12 @@ def main():
         initial = weight_digest(model.policy)
         rollout = 128 * args.num_envs
 
+        raw_frames_at_warmup = 0
+
         def progress(local, _):
+            nonlocal raw_frames_at_warmup
+            if model.num_timesteps == rollout:
+                raw_frames_at_warmup = controls.raw_frames
             if (
                 local["n_steps"] + 1 == model.n_steps
                 and len(model.update_ends) % 5 == 0
@@ -144,6 +167,11 @@ def main():
             rollout_size=rollout,
             transitions=model.num_timesteps,
             measured_steps=rollout * args.rollouts,
+            frame_skip=args.frame_skip,
+            raw_frames=controls.raw_frames,
+            measured_raw_frames=controls.raw_frames - raw_frames_at_warmup,
+            raw_frames_per_second=(controls.raw_frames - raw_frames_at_warmup)
+            / seconds.sum(),
             steps_per_second=rollout * args.rollouts / seconds.sum(),
             wall_seconds=elapsed,
             rollout_rates=(rollout / seconds).tolist(),
@@ -156,7 +184,7 @@ def main():
         )
         (args.output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         print(
-            f"{result['steps_per_second']:.1f} steps/s, {len(controls.matches)} matches, {controls.truncations} truncations",
+            f"{result['steps_per_second']:.1f} decisions/s, {result['raw_frames_per_second']:.1f} raw frames/s, {len(controls.matches)} matches, {controls.truncations} truncations",
             flush=True,
         )
     finally:

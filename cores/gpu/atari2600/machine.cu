@@ -4,12 +4,13 @@
 #include <pybind11/stl.h>
 #include "gpu/execution_cuda.h"
 #include "legacy_state.h"
+#include "cartridge.h"
+#include <cstring>
 #include <memory>
 #include <vector>
 
 namespace py = pybind11;
 namespace Atari2600 {
-#include "profile.inc"
 
 void check(cudaError_t e) {
 	if (e != cudaSuccess)
@@ -20,14 +21,14 @@ using Bytes = py::array_t<uint8_t, py::array::c_style>;
 using Actions = py::array_t<uint16_t, py::array::c_style>;
 
 __global__ void advance(State* states, const State* initial, const Tables* tables, const uint8_t* rom,
-	unsigned count, const uint16_t* actions, const uint8_t* reset, uint8_t* fault) {
+	unsigned romMask, Controller controller, unsigned count, const uint16_t* actions, const uint8_t* reset, uint8_t* fault) {
 	const unsigned i = blockDim.x * blockIdx.x + threadIdx.x;
 	if (i >= count || (reset && !reset[i]))
 		return;
 	State& s = states[i];
 	if (reset)
 		s = *initial;
-	Machine{ s, *tables, rom }.frame(reset ? 0 : actions[i]);
+	Machine{ s, *tables, rom, romMask, controller }.frame(reset ? 0 : actions[i]);
 	fault[i] = s.fault;
 }
 
@@ -63,7 +64,8 @@ struct Storage {
 			cudaFree(p);
 		cudaSetDevice(previous);
 	}
-	template<class T> T* allocate(size_t count) {
+	template<class T>
+	T* allocate(size_t count) {
 		T* p;
 		check(cudaMalloc(&p, count * sizeof(T)));
 		allocations.push_back(p);
@@ -78,6 +80,7 @@ std::string hash(py::bytes buffer, const char* algorithm = "sha256") {
 class Batch {
 	Storage storage;
 	unsigned n, width;
+	const Cartridge& cartridge;
 	State *states, *initial;
 	Tables* tables;
 	uint8_t *rom, *mask, *ram, *rgb, *fault;
@@ -91,7 +94,7 @@ class Batch {
 		check(cudaGetLastError());
 	}
 	void run(const uint16_t* input, const uint8_t* selected) {
-		advance<<<(n + width - 1) / width, width>>>(states, initial, tables, rom, n, input, selected, fault);
+		advance<<<(n + width - 1) / width, width>>>(states, initial, tables, rom, cartridge.size - 1, cartridge.controller, n, input, selected, fault);
 		check(cudaGetLastError());
 		extractOutputs();
 	}
@@ -109,16 +112,16 @@ class Batch {
 	}
 
 public:
-	Batch(unsigned count, py::bytes cartridge, py::bytes start)
-		: n(count) {
-		if (!n || n > 4096 || py::len(cartridge) != 2048 || py::len(start) != 512 ||
-			hash(cartridge, "sha1") != romSha1 || hash(start) != startSha256)
-			throw py::value_error("Expected the qualified Pong ROM and Start state");
-		const State imported = importState(start, "Cartridge2K");
+	Batch(unsigned count, py::bytes romBytes, py::bytes start)
+		: n(count)
+		, cartridge(qualifiedCartridge(py::len(romBytes), hash(romBytes, "sha1"), hash(start))) {
+		if (!n || n > 4096)
+			throw py::value_error("Expected 1 to 4096 Atari environments");
+		const State imported = importState(start, cartridge.stateTag);
 		auto hostTables = std::unique_ptr<Tables>(new Tables{});
 		hostTables->computeAllTables();
 		hostTables->buildPriority();
-		rom = storage.allocate<uint8_t>(2048);
+		rom = storage.allocate<uint8_t>(cartridge.size);
 		initial = storage.allocate<State>(1);
 		tables = storage.allocate<Tables>(1);
 		states = storage.allocate<State>(n);
@@ -128,7 +131,7 @@ public:
 		ram = storage.allocate<uint8_t>(n * 128);
 		rgb = storage.allocate<uint8_t>(size_t(n) * 210 * 160 * 3);
 		width = Retro::Gpu::executionWidth(n, storage.device);
-		check(cudaMemcpy(rom, PyBytes_AsString(cartridge.ptr()), 2048, cudaMemcpyHostToDevice));
+		check(cudaMemcpy(rom, PyBytes_AsString(romBytes.ptr()), cartridge.size, cudaMemcpyHostToDevice));
 		check(cudaMemcpy(initial, &imported, sizeof(State), cudaMemcpyHostToDevice));
 		check(cudaMemcpy(tables, hostTables.get(), sizeof(Tables), cudaMemcpyHostToDevice));
 		check(cudaMemset(states, 0, n * sizeof(State)));
@@ -193,13 +196,23 @@ public:
 		check(cudaMemcpy(&data[0], states, data.size(), cudaMemcpyDeviceToHost));
 		py::dict result;
 		result["schema"] = snapshotSchema;
+		result["rom_sha1"] = cartridge.romSha1;
 		result["data"] = py::bytes(data);
 		result["sha256"] = hash(result["data"].cast<py::bytes>());
 		return result;
 	}
 	void validate(py::dict state) {
 		checkDevice();
-		if (!state.contains("schema") || state["schema"].cast<std::string>() != snapshotSchema ||
+		const auto schema = state.contains("schema") ? state["schema"].cast<std::string>() : "";
+		const bool sameCartridge = schema == snapshotSchema && state.contains("rom_sha1") &&
+								   state["rom_sha1"].cast<std::string>() == cartridge.romSha1;
+		// The original Pong-only build serialized the same State without a ROM field.
+		// Scope this migration to the two verified machine revisions.
+		constexpr char pongSchema[] = "65e5c0ef3740c6373126400782ed1a7198247a1dbb27564beda568b57e0d97ea";
+		constexpr char compatibleSchema[] = "4bc4adf1ced34db6b21b7c1c03647b40048e303f36d0f8f6d76f695b169650f2";
+		const bool legacyPong = !state.contains("rom_sha1") && cartridge.controller == Controller::Paddles &&
+								schema == pongSchema && std::strcmp(snapshotSchema, compatibleSchema) == 0;
+		if ((!sameCartridge && !legacyPong) ||
 			!state.contains("data") || !py::isinstance<py::bytes>(state["data"]) ||
 			py::len(state["data"]) != n * sizeof(State) || !state.contains("sha256") ||
 			state["sha256"].cast<std::string>() != hash(state["data"].cast<py::bytes>()))

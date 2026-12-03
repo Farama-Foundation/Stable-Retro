@@ -53,9 +53,20 @@ def generate(output):
     def emit(name, content):
         (output / name).write_text(header + content)
 
-    profile = json.loads(
+    profiles = json.loads(
         (ROOT / "stable_retro/gpu/atari2600_profiles.json").read_text(),
-    )["Pong-Atari2600-v0"]
+    )
+    cartridges = []
+    for profile in profiles.values():
+        size = profile["rom_size"]
+        tag = {2048: "Cartridge2K", 4096: "Cartridge4K"}[size]
+        controller = profile["controller"]
+        if controller not in ("Joystick", "Paddles"):
+            raise ValueError(f"Unknown Stella controller {controller!r}")
+        cartridges.append(
+            f'    {{"{profile["rom_sha1"]}", "{profile["states"]["Start"]}", '
+            f'"{tag}", {size}, Controller::{controller}}},',
+        )
     schema_inputs = [
         HERE / name
         for name in (
@@ -70,9 +81,10 @@ def generate(output):
     ).hexdigest()
     emit(
         "profile.inc",
-        f'constexpr char romSha1[] = "{profile["rom_sha1"]}";\n'
-        f'constexpr char startSha256[] = "{profile["states"]["Start"]}";\n'
-        f'constexpr char snapshotSchema[] = "{schema}";\n'
+        "constexpr Cartridge cartridges[] = {\n"
+        + "\n".join(cartridges)
+        + "\n};\n"
+        + f'constexpr char snapshotSchema[] = "{schema}";\n'
         + 'constexpr char license[] = R"STELLALICENSE('
         + "Stella. Copyright (c) 1995–2014 Bradford W. Mott, Stephen Anthony and the Stella Team.\n\n"
         + (CORE.parents[1] / "license.txt").read_text()
