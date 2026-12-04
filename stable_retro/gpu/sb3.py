@@ -182,6 +182,8 @@ class ActionRepeatVecEnv(GpuVecEnv):
         infos = [{} for _ in range(self.num_envs)]
         observations = None
         freeze = self.batch.supports_active_mask
+        # Frozen lanes keep their terminal frame. Capture it at the boundary if
+        # the emulator keeps advancing or max pooling needs the preceding frame.
         capture_images = self._pixels is not None or not freeze
         # The native machines and the image processor use the legacy default stream.
         stream = (
