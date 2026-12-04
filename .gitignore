@@ -167,3 +167,6 @@ third-party/libzip/regress/
 third-party/libzip/src/zipcmp
 third-party/libzip/src/zipmerge
 third-party/libzip/src/ziptool
+
+/src/gpu/stella-generated/
+/src/gpu/gambatte-generated/

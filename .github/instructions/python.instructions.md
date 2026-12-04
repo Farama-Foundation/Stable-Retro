@@ -1,6 +1,6 @@
 ---
 description: "Use when changing Stable Retro Python packages, Python tests, packaging metadata, or public Python APIs."
-applyTo: "stable_retro/**/*.py,retro/**/*.py,tests/test_python/**/*.py,setup.py,pyproject.toml"
+applyTo: "stable_retro/**/*.py,retro/**/*.py,cores/gpu/**/*.py,tests/test_python/**/*.py,setup.py,pyproject.toml"
 ---
 
 # Python Guidelines
