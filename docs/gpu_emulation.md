@@ -495,6 +495,31 @@ python -m scripts.benchmark_sonic_ppo cuda 512
 python -m scripts.benchmark_sonic_ppo cuda 1024
 ```
 
+### Genesis audio and opcode lookup experiments
+
+Two follow-up experiments used build `e38f4bbc` as the baseline, with 256
+consoles and 98,304 timed stock PPO decisions per run on the same GPU.
+Sonic used horizontal movement and jump. Airstriker used its filtered
+MultiBinary controls. The FM variant advanced the sound chips
+and calculated the final sample and cycle counters directly. The opcode
+variant replaced the 68000 decoder's 128 KiB lookup table with a 1 KiB
+index and 217 distinct 64-entry blocks (28,800 bytes total).
+
+| Genesis build | Sonic steps/s | Airstriker steps/s |
+| --- | ---: | ---: |
+| Baseline | 2,985 | 3,491 |
+| Direct FM calculation | 2,969 | 3,459 |
+| Compact opcode table | 2,911 | 3,432 |
+| Both changes | 2,970 | 3,460 |
+
+Repeating the FM comparison with the baseline first yielded 3,003 versus
+2,985 steps/s for Sonic and 3,499 versus 3,489 for Airstriker.
+Every build produced the same trained weights for each game. The three
+experimental builds matched CPU RAM, pixels, rewards and episode flags on
+two independent 216-frame traces per game for Sonic, Airstriker and Genesis
+Mortal Kombat II. Restoring a baseline checkpoint at frame 168 reproduced
+the remaining 48 frames and all final machine fields.
+
 ### Collection and memory
 
 At 1,024 environments, the same seeded legal-action traces produced the following
@@ -572,6 +597,27 @@ Including warm-up, all variants produced 86 rewarding decisions, the same 26
 episode endings and identical final policy weights. To reproduce the 12,288
 timed decisions after one warm-up rollout, run
 `python -m scripts.benchmark_battlebull_ppo cuda /tmp/battlebull --num-envs 32 --repeat 12 --rollouts 3 --info-policy terminal`.
+
+A separate Battle Bull build used the CUDA device clock to time generated
+functions over 300 raw frames on eight consoles. Sound-buffer filling
+(`PSG::fillBuffer`) accounted for 28% of the measured cycles, tile rendering
+(`doFullTilesUnrolledDmg`) for 18%, and pixel plotting (`plotPixel`) for 4%.
+These percentages exclude time spent in instrumented callees. Each helper
+was then force-inlined separately and benchmarked with timing instrumentation
+removed. The table reports end-to-end stock PPO decisions/s at action repeat 12.
+
+| Game Boy build | 32 consoles | 256 consoles |
+| --- | ---: | ---: |
+| Baseline (`e38f4bbc`) | 241.0 | 996.7 |
+| Inline sound-buffer filling | 240.4 | — |
+| Inline pixel plotting | 241.4 | — |
+| Inline tile rendering | 242.0 | 997.3 |
+
+Reversing the run order at 32 consoles gave 241.1 decisions/s for the baseline
+and 241.6 with tile inlining. At 256 consoles the difference was 0.06% across
+98,304 timed decisions per build. All builds produced identical rewards,
+episode histories and trained weights at each tested batch size. The GPU
+core keeps its existing compiler settings.
 
 ## Atari 2600 Pong
 
