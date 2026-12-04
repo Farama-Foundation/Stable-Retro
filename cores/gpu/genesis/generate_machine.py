@@ -637,6 +637,14 @@ def generate():
                 initializers.append(name + "=" + initializer + ";")
         else:
             members.append(declaration)
+    # These small helpers run on the 68000 instruction-fetch and data paths.
+    # Keep the large opcode handlers out of line to limit instruction-cache use.
+    inline_helpers = {
+        "finish_address_error",
+        "m68ki_read_imm_16",
+        "native_read16",
+        "native_write16",
+    }
     result = (
         '#pragma once\n#include "../machine_support.h"\n'
         "#ifdef __CUDA_ARCH__\n#define MACHINE_TABLE static __device__ const\n"
@@ -652,8 +660,14 @@ def generate():
         + "\n".join(initializers)
         + "\n}\n"
         + "\n".join(
-            "MACHINE_HD MACHINE_NOINLINE " + bind_references(text)
-            for text in functions.values()
+            "MACHINE_HD "
+            + (
+                "MACHINE_FORCEINLINE "
+                if name in inline_helpers
+                else "MACHINE_NOINLINE "
+            )
+            + bind_references(text)
+            for name, text in functions.items()
         )
         + "\n};\n"
     )
@@ -665,7 +679,9 @@ def generate():
         union_members={"value.ext": "md_cart"},
     )
     result += "\n}\n#undef MACHINE_TABLE\n"
-    schema = hashlib.sha256(result.encode()).hexdigest()
+    # Inlining changes machine code only. Preserve the existing checkpoint ABI.
+    schema_source = result.replace("MACHINE_FORCEINLINE", "MACHINE_NOINLINE")
+    schema = hashlib.sha256(schema_source.encode()).hexdigest()
     result += f'\nstatic const char genesis_snapshot_schema[] = "{schema}";\n'
     notices = (CORE / "LICENSE.txt").read_text()
     for name in expected:

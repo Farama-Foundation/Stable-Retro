@@ -475,6 +475,14 @@ at Green Hill Zone Act 1 with four stacked 84×84 grayscale frames, horizontal
 movement and jump, and sign-clipped score rewards. PPO used 128 steps per
 environment per rollout, minibatches of 256, four epochs and seed 42.
 
+At 256 consoles, inlining the Genesis 68000 instruction fetch, word access and
+address-error helpers raised stock PPO throughput from **2,804 to 2,969
+steps/s** (5.9%) in back-to-back runs on the RTX 4060 Ti. Each run used
+`--rollouts 3` for 98,304 timed transitions. Two further optimized runs
+measured 2,957 and 2,969 steps/s. Every run produced identical trained policy
+weights. A Sonic checkpoint from the previous build also reproduced the same
+RAM, pixels and rewards after restore.
+
 To reproduce the table, install the GPU training dependencies and OpenCV,
 then run these commands sequentially from the repository root:
 
@@ -550,6 +558,20 @@ Use `retro.make_vec("BattleBull-GameBoy-v0", 32)` after importing the matching c
 On an RTX 4060 Ti, 256 CUDA consoles collected 10,027,008 PPO decisions at 4,266 decisions/s with one raw frame per decision. Only 1,507 decisions earned a reward. In eight CPU evaluation games, the trained policy averaged 112.5 points, uniform random actions averaged 1,125 and the untrained policy averaged 850. At 33 environments with 12-frame action repeat, matched end-to-end PPO runs had median rates of 2,183 decisions/s for a Ryzen 9 7950X running CPU Gambatte and 213 for CUDA emulation. Both used the same CUDA policy.
 
 That benchmark used the earlier input-log implementation. Its 39,168 batched steps accounted for 19.125 MiB of input records in total, plus 512 bytes per reset call and allocator overhead. Current training retains no checkpoint history. On request, a snapshot stores changed pages from each console's 1 MiB arena. Capture and restore costs are bounded by batch size, independent of training duration. Earlier input-log checkpoints still restore through a one-time replay.
+
+At 32 consoles with repeat 12 and `info_policy="terminal"`, the Game Boy
+frame interpreter dominated GPU time. A native action-repeat prototype reduced
+host-to-device copies from 12 to 1 per decision and device-to-host copies
+from 25 to 2 in a five-decision trace with no episode endings. Stock PPO still
+ran at 199 decisions/s with either repeat implementation. Raising the Game Boy
+PTX assembler optimization level from `-O1` to `-O3` brought the existing
+wrapper from **206 to 240 decisions/s** (16.4%) in back-to-back runs on the
+RTX 4060 Ti. Those runs measured 2,470 and 2,876 raw frames/s, respectively.
+An earlier optimized run measured 236 decisions/s.
+Including warm-up, all variants produced 86 rewarding decisions, the same 26
+episode endings and identical final policy weights. To reproduce the 12,288
+timed decisions after one warm-up rollout, run
+`python -m scripts.benchmark_battlebull_ppo cuda /tmp/battlebull --num-envs 32 --repeat 12 --rollouts 3 --info-policy terminal`.
 
 ## Atari 2600 Pong
 
