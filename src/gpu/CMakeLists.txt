@@ -107,7 +107,7 @@ if(BUILD_GPU_GB)
   target_compile_options(
     stable_retro_gb_cuda
     PRIVATE
-      $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas=-O1;-Xcompiler=-fvisibility=hidden>)
+      $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas=-O3;-Xcompiler=-fvisibility=hidden>)
   target_link_libraries(stable_retro_gb_cuda PRIVATE Python::Module)
   set_target_properties(
     stable_retro_gb_cuda

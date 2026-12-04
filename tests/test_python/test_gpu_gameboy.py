@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -394,6 +395,57 @@ def test_battlebull_repeat_matches_cpu_on_early_terminal(native, cartridge):
     finally:
         gpu.close()
         cpu.close()
+
+
+@pytest.mark.parametrize("policy", ["full", "terminal", "none"])
+def test_repeat_stops_at_first_boundary(native, cartridge, tmp_path, policy):
+    from stable_retro.gpu.gameboy import BLOCKS
+    from stable_retro.gpu.sb3 import ActionRepeatVecEnv
+
+    # This game counter reaches 52 on the third frame after the qualified start.
+    variables = {
+        f"bank{i}": {"address": base, "type": ">u2"}
+        for i, (base, _) in enumerate(BLOCKS)
+    }
+    variables["timer"] = {"address": 0xC14E, "type": "|u1"}
+    info = tmp_path / "data.json"
+    info.write_text(json.dumps({"info": variables}))
+    scenario = tmp_path / "scenario.json"
+    scenario.write_text(
+        json.dumps(
+            {
+                "done": {"variables": {"timer": {"op": "equal", "reference": 52}}},
+                "reward": {"variables": {"timer": {"reward": 0.25}}},
+            },
+        ),
+    )
+    options = dict(
+        info=str(info),
+        scenario=str(scenario),
+        obs_type=retro.Observations.RAM,
+    )
+    action = np.zeros(9, np.uint8)
+    with retro.make(GAME, render_mode="rgb_array", **options) as cpu:
+        cpu.reset()
+        samples = [cpu.step(action) for _ in range(3)]
+    assert [row[2] for row in samples] == [False, False, True]
+
+    with retro.make_vec(GAME, 3, **options) as batch:
+        env = ActionRepeatVecEnv(batch, 8, max_episode_steps=8, info_policy=policy)
+        env.reset()
+        env._elapsed[:] = [7, 5, 0]
+        _, rewards, dones, infos = env.step(np.tile(action, (3, 1)))
+        assert dones.all() and env._elapsed.tolist() == [0, 0, 0]
+        for lane, frames in enumerate([1, 3, 3]):
+            observation, _, terminated, _, values = samples[frames - 1]
+            assert rewards[lane] == sum(row[1] for row in samples[:frames])
+            assert infos[lane].pop("raw_frames") == frames
+            assert infos[lane].pop("TimeLimit.truncated") == (not terminated)
+            np.testing.assert_array_equal(
+                infos[lane].pop("terminal_observation"),
+                observation,
+            )
+            assert infos[lane] == ({} if policy == "none" else values)
 
 
 @pytest.mark.parametrize(

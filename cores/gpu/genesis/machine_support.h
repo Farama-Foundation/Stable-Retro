@@ -11,9 +11,11 @@
 #ifdef __CUDACC__
 #define MACHINE_HD __host__ __device__
 #define MACHINE_NOINLINE __noinline__
+#define MACHINE_FORCEINLINE __forceinline__
 #else
 #define MACHINE_HD
 #define MACHINE_NOINLINE
+#define MACHINE_FORCEINLINE inline
 #endif
 
 namespace genesis_machine {
