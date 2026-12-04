@@ -191,7 +191,7 @@ public:
 			std::vector<uint16_t> masked(input.data(), input.data() + n);
 			for (unsigned i = 0; i < n; ++i)
 				if (!selected.data()[i])
-					masked[i] = 513;
+					masked[i] = skipFrame;
 			check(cudaMemcpy(actions, masked.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice));
 		} else {
 			check(cudaMemcpy(actions, input.data(), n * sizeof(uint16_t), cudaMemcpyHostToDevice));
@@ -262,7 +262,7 @@ public:
 		auto raw = reinterpret_cast<const unsigned char*>(PyBytes_AsString(bytes.ptr()));
 		for (size_t offset = 0; offset < py::len(bytes); offset += 2) {
 			unsigned value = raw[offset] + 256u * raw[offset + 1];
-			if (value > 513)
+			if (value > skipFrame)
 				throw py::value_error("Invalid Game Boy checkpoint action");
 		}
 	}

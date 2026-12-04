@@ -79,7 +79,7 @@ __device__ void memory_fill(Memory* memory, u32 d, u32 value, u32 n) {
 
 __global__ void advance(u8* arenas, u32 stack, const u16* actions, const u8* selected, u8* faults, unsigned n) {
 	unsigned i = blockDim.x * blockIdx.x + threadIdx.x;
-	if (i >= n || (selected && !selected[i]) || (!selected && actions[i] == 513) || faults[i])
+	if (i >= n || (selected && !selected[i]) || (!selected && actions[i] == skipFrame) || faults[i])
 		return;
 	w2c_gb instance{ { arenas + size_t(i) * arenaBytes, faults + i }, stack };
 	const u32 b = selected ? 0 : actions[i];

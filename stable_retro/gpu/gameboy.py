@@ -10,6 +10,8 @@ GAME = "BattleBull-GameBoy-v0"
 STATE = "1Player.Engine.Level1"
 ROM_SHA1 = "a553b2cf2a5d223b6ac8aca4e9fd65b65087a1f4"
 STATE_SHA256 = "7151b7b44160a297b4130419e15e5e273b0a3cf4e6faaba2a957169a50c402bb"
+_V1_RESET = 512
+_V1_SKIP_FRAME = 513
 # CPU AddressSpace order, including the zero-backed unmapped SRAM descriptor.
 BLOCKS = (
     (0x8000, 8192),
@@ -181,9 +183,9 @@ def restore_history(host, initial, encoded, count):
         host.memory.write(host.store, initial, 0)
         for value in records[:, lane]:
             mask = int(value)
-            if mask == 512:
+            if mask == _V1_RESET:
                 host.load_start()
                 host.step(0)
-            elif mask != 513:
+            elif mask != _V1_SKIP_FRAME:
                 host.step(mask)
         yield host.image()
