@@ -5,3 +5,5 @@ sphinx_gallery @ git+https://github.com/sphinx-gallery/sphinx-gallery.git@400666
 celshast
 moviepy
 sphinx_github_changelog
+sphinx-sitemap>=2.6
+sphinx-markdown-builder>=0.6
