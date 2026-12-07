@@ -26,6 +26,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 dev = ["autopep8", "pre-commit", "pytest"]
+pettingzoo = ["pettingzoo>=1.27.0"]
 
 [project.urls]
 Homepage = "https://github.com/Farama-Foundation/stable-retro"

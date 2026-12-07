@@ -555,8 +555,8 @@ bool Scenario::load(istream* file, const std::string& path) {
 	if (crops != manifest.cend()) {
 		for (unsigned i = 0; i < MAX_PLAYERS; ++i) {
 			if (i < crops->size()) {
-				CropInfo cropInfo{ crops[i][0], crop[i][1], crop[i][2], crop[i][3] };
-				m_crops[i] = cropInfo;
+				const auto& rect = crops->at(i);
+				m_crops[i] = { rect.at(0), rect.at(1), rect.at(2), rect.at(3) };
 			} else {
 				m_crops[i] = {};
 			}
