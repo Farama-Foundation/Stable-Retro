@@ -73,11 +73,19 @@ finally:
 ```
 
 Agent IDs (`player_0` through `player_3`) follow controller input order. Each
-agent gets its own action space and scenario-defined reward. Use
-`use_restricted_actions` to select any of the Stable Retro action modes. Image
-observations use each player's configured screen crop; RAM observations reflect
-shared game memory. A game-over ends the episode for all agents. Pass
-`max_cycles` to set an optional episode limit in emulator frames.
+agent gets its own action space. Use `use_restricted_actions` to select any of
+the Stable Retro action modes. In the scenario, `rewards[i]` defines the reward
+for `player_i`. A scenario with only `reward` gives the other players zero.
+
+For split-screen games, set `crops` in the scenario to one `[x, y, width, height]`
+rectangle per player, in controller order. Each agent's image observation has a
+fixed shape. If the core switches video modes, the adapter resizes the visible
+crop with nearest-neighbor sampling. A crop entirely outside the frame returns
+a black image. RAM observations reflect shared game memory.
+
+A game-over ends the episode for all agents. Pass `max_cycles` to set an
+optional episode limit in emulator frames. Reset restores the selected
+savestate. When no savestate is configured, reset starts the game from power-on.
 
 Import the game's ROM as usual. Choose a multiplayer savestate, scenario, and
 controller adapter when the game requires them; increasing `players` does not

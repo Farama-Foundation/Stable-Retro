@@ -1,6 +1,7 @@
 """Optional PettingZoo integration for simultaneous multiplayer games."""
 
 import math
+from functools import partial
 
 import numpy as np
 from gymnasium import spaces
@@ -8,6 +9,18 @@ from gymnasium.utils.ezpickle import EzPickle
 from pettingzoo import ParallelEnv, register
 
 import stable_retro as retro
+
+
+def _fit_frame(frame, shape):
+    if frame.shape == shape:
+        return frame
+    if not frame.size:
+        # The crop lies outside the current video mode.
+        return np.zeros(shape, dtype=frame.dtype)
+    height, width = frame.shape[:2]
+    rows = np.arange(shape[0]) * height // shape[0]
+    cols = np.arange(shape[1]) * width // shape[1]
+    return frame[rows[:, None], cols]
 
 
 class RetroParallelEnv(ParallelEnv, EzPickle):
@@ -50,14 +63,16 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
         self.render_mode = render_mode
         self._obs_type = obs_type
         self._cycles = 0
-        self._env = retro.make(
+        self._make_env = partial(
+            retro.make,
             game,
             players=players,
             obs_type=obs_type,
             render_mode=render_mode,
             **kwargs,
         )
-        self._env.multi_rewards = True
+        self._env = self._make_env()
+        self._restart_from_power_on = False
         try:
             self.action_spaces = {
                 agent: self._player_action_space() for agent in self.possible_agents
@@ -82,21 +97,34 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
 
     def _player_observation_space(self, player):
         shape = self._env.observation_space.shape
-        if player and self._obs_type == retro.Observations.IMAGE:
-            shape = self._env.get_screen(player, apply_rotation=True).shape
+        if self._obs_type == retro.Observations.IMAGE:
+            width, height = self._env.em.get_resolution()
+            x, y, crop_width, crop_height = self._env.data.crop_info(player)
+            # A split-screen view may only become visible after a mode change.
+            # Use the boot screen extent for an axis that starts offscreen.
+            if x < width:
+                width -= x
+            if y < height:
+                height -= y
+            width = min(crop_width or width, width)
+            height = min(crop_height or height, height)
+            if self._env.em.get_rotation() % 2:
+                height, width = width, height
+            shape = (height, width, 3)
         return spaces.Box(0, 255, shape=shape, dtype=np.uint8)
 
     def _observations(self, agents, first_observation):
         if self._obs_type == retro.Observations.RAM:
             return {agent: first_observation.copy() for agent in agents}
-        return {
-            agent: (
+        observations = {}
+        for i, agent in enumerate(agents):
+            frame = (
                 first_observation
                 if i == 0
                 else self._env.get_screen(i, apply_rotation=True)
             )
-            for i, agent in enumerate(agents)
-        }
+            observations[agent] = _fit_frame(frame, self.observation_space(agent).shape)
+        return observations
 
     def action_space(self, agent):
         return self.action_spaces[agent]
@@ -105,6 +133,13 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
         return self.observation_spaces[agent]
 
     def reset(self, seed=None, options=None):
+        if self._restart_from_power_on:
+            # A RetroEnv without a savestate keeps running on reset. Reopening
+            # the game also works with cores that cannot serialize their state.
+            self.close()
+            self._env = self._make_env()
+        self._restart_from_power_on = self._env.initial_state is None
+        self._env.multi_rewards = True
         obs, info = self._env.reset(seed=seed, options=options)
         self._cycles = 0
         self.agents = self.possible_agents.copy()

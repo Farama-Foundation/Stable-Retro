@@ -25,6 +25,7 @@ def make_env(monkeypatch, tmp_path):
             {
                 "actions": [[[], ["B"]], [[], ["UP"], ["DOWN"]]],
                 "rewards": [{"time": {"reward": 1}}, {"time": {"reward": -2}}],
+                "crops": [[0, 0, 0, 0], [8, 4, 32, 20]],
             },
         ),
     )
@@ -119,14 +120,7 @@ def test_actions_and_rewards_follow_controller_order(make_env, monkeypatch, mode
         assert rewards == {p0: 1.0, p1: -2.0}
 
 
-def test_image_observations_use_each_players_crop(make_env, monkeypatch):
-    get_screen = retro.RetroEnv.get_screen
-
-    def get_player_screen(self, player=0, apply_rotation=False):
-        frame = get_screen(self, player, apply_rotation)
-        return frame[:, 8:] if player else frame
-
-    monkeypatch.setattr(retro.RetroEnv, "get_screen", get_player_screen)
+def test_image_observations_use_each_players_crop(make_env):
     with closing(make_env(render_mode="rgb_array")) as env:
         observations, _ = env.reset()
         p0, p1 = env.agents
@@ -134,8 +128,49 @@ def test_image_observations_use_each_players_crop(make_env, monkeypatch):
         next_observations, *_ = env.step(actions)
         for obs in (observations, next_observations):
             assert all(env.observation_space(p).contains(obs[p]) for p in env.agents)
-            np.testing.assert_array_equal(obs[p1], obs[p0][:, 8:])
+            np.testing.assert_array_equal(obs[p1], obs[p0][4:24, 8:40])
         np.testing.assert_array_equal(env.render(), next_observations[p0])
+
+
+@pytest.mark.parametrize("rotation", [0, 1])
+def test_resolution_changes_preserve_player_views(make_env, monkeypatch, rotation):
+    frame = np.zeros((30, 40, 3), dtype=np.uint8)
+    monkeypatch.setattr(retro.RetroEmulator, "get_screen", lambda self: frame)
+    monkeypatch.setattr(retro.RetroEmulator, "get_rotation", lambda self: rotation)
+    monkeypatch.setattr(
+        retro.RetroEmulator,
+        "get_resolution",
+        lambda self: frame.shape[1::-1],
+    )
+    with closing(make_env()) as env:
+        p0, p1 = env.possible_agents
+        # Change video mode between construction and reset, then again mid-episode.
+        frame = np.arange(60 * 80 * 3, dtype=np.uint8).reshape(60, 80, 3)
+        obs, _ = env.reset()
+        np.testing.assert_array_equal(obs[p0], np.rot90(frame, rotation)[::2, ::2])
+        np.testing.assert_array_equal(obs[p1], np.rot90(frame[4:24, 8:40], rotation))
+
+        frame = np.full((3, 4, 3), 91, dtype=np.uint8)
+        actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+        obs, *_ = env.step(actions)
+        assert all(env.observation_space(p).contains(obs[p]) for p in env.agents)
+        assert np.all(obs[p0] == 91)
+        assert np.all(obs[p1] == 0)
+
+
+def test_reset_restores_power_on_ram_after_truncation(make_env):
+    with closing(make_env(max_cycles=120, obs_type=retro.Observations.RAM)) as env:
+        first, _ = env.reset(seed=42)
+        actions = {
+            p: np.zeros(env.action_space(p).shape, dtype=np.int8) for p in env.agents
+        }
+        for _ in range(120):
+            last, _, _, truncated, _ = env.step(actions)
+        assert all(truncated.values())
+        assert not np.array_equal(first["player_0"], last["player_0"])
+        restarted, _ = env.reset(seed=42)
+        for agent in env.agents:
+            np.testing.assert_array_equal(restarted[agent], first[agent])
 
 
 def test_human_render_returns_none(make_env, monkeypatch):
