@@ -28,7 +28,7 @@ jobs:
       - name: Install pip packages
         run: |
           python3 -m pip install --upgrade "pip<26.2"
-          python3 -m pip install -e '.[dev]'
+          python3 -m pip install -e '.[dev,pettingzoo]'
 
       - name: Run tests
         run: scripts/test-python.sh
