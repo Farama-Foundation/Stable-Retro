@@ -11,11 +11,11 @@
 <link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Release Notes" href="../release_notes/" /><link rel="prev" title="Controllers" href="../controllers/" />
         <link rel="canonical" href="https://stable-retro.farama.org/python.html" />
 
-    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.3 -->
         <title>Python API - Stable-Retro Documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=88aa31df" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=229a3378" />
     
     
 
@@ -405,6 +405,43 @@ paddles in <code class="docutils literal notranslate"><span class="pre">Pong-Ata
     <span class="n">main</span><span class="p">()</span>
 </pre></div>
 </div>
+<section id="pettingzoo">
+<h3>PettingZoo<a class="headerlink" href="#pettingzoo" title="Link to this heading">¶</a></h3>
+<p>For simultaneous multiplayer with a separate agent controlling each player,
+install <code class="docutils literal notranslate"><span class="pre">stable-retro[pettingzoo]</span></code> and import <code class="docutils literal notranslate"><span class="pre">stable_retro.pettingzoo</span></code> to
+register the environment:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pettingzoo</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro.pettingzoo</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">pettingzoo</span><span class="o">.</span><span class="n">make</span><span class="p">(</span>
+    <span class="s2">"parallel"</span><span class="p">,</span> <span class="s2">"stable-retro/Retro-v0"</span><span class="p">,</span> <span class="n">game</span><span class="o">=</span><span class="s2">"Pong-Atari2600-v0"</span><span class="p">,</span> <span class="n">players</span><span class="o">=</span><span class="mi">2</span>
+<span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">observations</span><span class="p">,</span> <span class="n">infos</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+    <span class="k">while</span> <span class="n">env</span><span class="o">.</span><span class="n">agents</span><span class="p">:</span>
+        <span class="n">actions</span> <span class="o">=</span> <span class="p">{</span><span class="n">agent</span><span class="p">:</span> <span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="p">(</span><span class="n">agent</span><span class="p">)</span><span class="o">.</span><span class="n">sample</span><span class="p">()</span> <span class="k">for</span> <span class="n">agent</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">agents</span><span class="p">}</span>
+        <span class="n">observations</span><span class="p">,</span> <span class="n">rewards</span><span class="p">,</span> <span class="n">terminations</span><span class="p">,</span> <span class="n">truncations</span><span class="p">,</span> <span class="n">infos</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">actions</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Agent IDs (<code class="docutils literal notranslate"><span class="pre">player_0</span></code> through <code class="docutils literal notranslate"><span class="pre">player_3</span></code>) follow controller input order. Each
+agent gets its own action space. Use <code class="docutils literal notranslate"><span class="pre">use_restricted_actions</span></code> to select any of
+the Stable Retro action modes. In the scenario, <code class="docutils literal notranslate"><span class="pre">rewards[i]</span></code> defines the reward
+for <code class="docutils literal notranslate"><span class="pre">player_i</span></code>. A scenario with only <code class="docutils literal notranslate"><span class="pre">reward</span></code> gives the other players zero.</p>
+<p>For split-screen games, set <code class="docutils literal notranslate"><span class="pre">crops</span></code> in the scenario to one <code class="docutils literal notranslate"><span class="pre">[x,</span> <span class="pre">y,</span> <span class="pre">width,</span> <span class="pre">height]</span></code>
+rectangle per player, in controller order. Each agent’s image observation has a
+fixed shape. If the core switches video modes, the adapter resizes the visible
+crop with nearest-neighbor sampling. A crop entirely outside the frame returns
+a black image. RAM observations reflect shared game memory.</p>
+<p>A game-over ends the episode for all agents. Pass <code class="docutils literal notranslate"><span class="pre">max_cycles</span></code> to set an
+optional episode limit in emulator frames. Reset restores the selected
+savestate. When no savestate is configured, reset starts the game from power-on.</p>
+<p>Import the game’s ROM as usual. Choose a multiplayer savestate, scenario, and
+controller adapter when the game requires them; increasing <code class="docutils literal notranslate"><span class="pre">players</span></code> does not
+enable multiplayer in the game itself. This integration does not change
+<code class="docutils literal notranslate"><span class="pre">stable_retro.make()</span></code> or its Gymnasium return values.</p>
+</section>
 </section>
 <section id="replay-files">
 <h2>Replay files<a class="headerlink" href="#replay-files" title="Link to this heading">¶</a></h2>
@@ -560,7 +597,10 @@ paddles in <code class="docutils literal notranslate"><span class="pre">Pong-Ata
 </li>
 </ul>
 </li>
-<li><a class="reference internal" href="#multiplayer-environments">Multiplayer Environments</a></li>
+<li><a class="reference internal" href="#multiplayer-environments">Multiplayer Environments</a><ul>
+<li><a class="reference internal" href="#pettingzoo">PettingZoo</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#replay-files">Replay files</a><ul>
 <li><a class="reference internal" href="#record">Record</a></li>
 <li><a class="reference internal" href="#playback">Playback</a></li>
@@ -656,7 +696,7 @@ paddles in <code class="docutils literal notranslate"><span class="pre">Pong-Ata
     <script src="../_static/documentation_options.js?v=1407dd6c"></script>
     <script src="../_static/doctools.js?v=9a2dae69"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-    <script src="../_static/scripts/celshast.js?v=704c8ef9"></script>
+    <script src="../_static/scripts/celshast.js?v=87571037"></script>
     
     <script defer src="https://farama.org/assets/docs/shared.js"></script>
 
