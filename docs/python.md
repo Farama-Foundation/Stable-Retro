@@ -50,6 +50,48 @@ paddles in `Pong-Atari2600`:
 ```{literalinclude} ../stable_retro/examples/trivial_random_agent_multiplayer.py
 ```
 
+### PettingZoo
+
+For simultaneous multiplayer with a separate agent controlling each player,
+install `stable-retro[pettingzoo]` and import `stable_retro.pettingzoo` to
+register the environment:
+
+```python
+import pettingzoo
+import stable_retro.pettingzoo
+
+env = pettingzoo.make(
+    "parallel", "stable-retro/Retro-v0", game="Pong-Atari2600-v0", players=2
+)
+try:
+    observations, infos = env.reset()
+    while env.agents:
+        actions = {agent: env.action_space(agent).sample() for agent in env.agents}
+        observations, rewards, terminations, truncations, infos = env.step(actions)
+finally:
+    env.close()
+```
+
+Agent IDs (`player_0` through `player_3`) follow controller input order. Each
+agent gets its own action space. Use `use_restricted_actions` to select any of
+the Stable Retro action modes. In the scenario, `rewards[i]` defines the reward
+for `player_i`. A scenario with only `reward` gives the other players zero.
+
+For split-screen games, set `crops` in the scenario to one `[x, y, width, height]`
+rectangle per player, in controller order. Each agent's image observation has a
+fixed shape. If the core switches video modes, the adapter resizes the visible
+crop with nearest-neighbor sampling. A crop entirely outside the frame returns
+a black image. RAM observations reflect shared game memory.
+
+A game-over ends the episode for all agents. Pass `max_cycles` to set an
+optional episode limit in emulator frames. Reset restores the selected
+savestate. When no savestate is configured, reset starts the game from power-on.
+
+Import the game's ROM as usual. Choose a multiplayer savestate, scenario, and
+controller adapter when the game requires them; increasing `players` does not
+enable multiplayer in the game itself. This integration does not change
+`stable_retro.make()` or its Gymnasium return values.
+
 ## Replay files
 
 Stable Retro can create  [.bk2](http://tasvideos.org/Bizhawk/BK2Format.html) files which are recordings of an initial game state and a series of button presses.  Because the emulators are deterministic, you will see the same output each time you play back this file.  Because it only stores button presses, the file can be about 1000 times smaller than storing the full video.
