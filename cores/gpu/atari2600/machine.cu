@@ -21,24 +21,26 @@ using Bytes = py::array_t<uint8_t, py::array::c_style>;
 using Actions = py::array_t<uint16_t, py::array::c_style>;
 
 __global__ void advance(State* states, const State* initial, const Tables* tables, const uint8_t* rom,
-	unsigned romMask, Controller controller, unsigned count, const uint16_t* actions, const uint8_t* reset, uint8_t* fault) {
+	unsigned romMask, Controller controller, unsigned count, const uint16_t* actions, const uint8_t* reset, uint8_t* fault, bool raster) {
 	const unsigned i = blockDim.x * blockIdx.x + threadIdx.x;
 	if (i >= count || (reset && !reset[i]))
 		return;
 	State& s = states[i];
 	if (reset)
 		s = *initial;
-	Machine{ s, *tables, rom, romMask, controller }.frame(reset ? 0 : actions[i]);
+	Machine{ s, *tables, rom, romMask, controller, raster }.frame(reset ? 0 : actions[i]);
 	fault[i] = s.fault;
 }
 
-__global__ void extract(const State* states, const Tables* tables, uint8_t* ram, uint8_t* rgb) {
+__global__ void extract(const State* states, const Tables* tables, uint8_t* ram, uint8_t* rgb, bool raster) {
 	const unsigned env = blockIdx.y, pixel = blockIdx.x * blockDim.x + threadIdx.x;
 	if (pixel >= 210 * 160)
 		return;
 	const State& s = states[env];
 	if (pixel < 128)
 		ram[env * 128 + pixel] = s.myRAM[pixel];
+	if (!raster)
+		return;
 	const unsigned c = tables->palette[s.pixels[s.front][34 * 160 + pixel]];
 	uint8_t* out = rgb + (env * 210 * 160 + pixel) * 3;
 	out[0] = c >> 16;
@@ -55,6 +57,7 @@ class Batch {
 	unsigned n, width;
 	const Cartridge& cartridge;
 	State *states, *initial;
+	State* repeatStart = nullptr;
 	Tables* tables;
 	uint8_t *rom, *mask, *ram, *rgb, *fault;
 	uint16_t* actions;
@@ -62,14 +65,14 @@ class Batch {
 		if (currentDevice() != storage.device)
 			throw py::value_error("CUDA device mismatch");
 	}
-	void extractOutputs() {
-		extract<<<dim3((210 * 160 + 255) / 256, n), 256>>>(states, tables, ram, rgb);
+	void extractOutputs(bool raster = true) {
+		extract<<<dim3(raster ? (210 * 160 + 255) / 256 : 1, n), 256>>>(states, tables, ram, rgb, raster);
 		check(cudaGetLastError());
 	}
-	void run(const uint16_t* input, const uint8_t* selected) {
-		advance<<<(n + width - 1) / width, width>>>(states, initial, tables, rom, cartridge.size - 1, cartridge.controller, n, input, selected, fault);
+	void run(const uint16_t* input, const uint8_t* selected, bool raster = true) {
+		advance<<<(n + width - 1) / width, width>>>(states, initial, tables, rom, cartridge.size - 1, cartridge.controller, n, input, selected, fault, raster);
 		check(cudaGetLastError());
-		extractOutputs();
+		extractOutputs(raster);
 	}
 	py::object view(uint8_t* p, py::tuple shape) {
 		checkDevice();
@@ -122,12 +125,24 @@ public:
 		check(cudaMemcpy(mask, selected.data(), n, cudaMemcpyHostToDevice));
 		run(nullptr, mask);
 	}
-	void step(Actions input) {
+	void saveRepeatStart() {
+		checkDevice();
+		if (!repeatStart)
+			repeatStart = storage.allocate<State>(n);
+		check(cudaMemcpy(repeatStart, states, n * sizeof(State), cudaMemcpyDeviceToDevice));
+	}
+	void restoreRepeatStart() {
+		checkDevice();
+		if (!repeatStart)
+			throw py::value_error("No Atari repeat start was saved");
+		check(cudaMemcpy(states, repeatStart, n * sizeof(State), cudaMemcpyDeviceToDevice));
+	}
+	void step(Actions input, bool raster) {
 		checkDevice();
 		if (input.ndim() != 1 || input.size() != n)
 			throw py::value_error("Invalid action mask shape");
 		check(cudaMemcpy(actions, input.data(), 2 * n, cudaMemcpyHostToDevice));
-		run(actions, nullptr);
+		run(actions, nullptr, raster);
 	}
 	void stepDevice(py::object input) {
 		checkDevice();
@@ -153,14 +168,16 @@ public:
 	void validate(py::dict state) {
 		checkDevice();
 		const auto schema = state.contains("schema") ? state["schema"].cast<std::string>() : "";
-		const bool sameCartridge = schema == snapshotSchema && state.contains("rom_sha1") &&
-								   state["rom_sha1"].cast<std::string>() == cartridge.romSha1;
 		// The original Pong-only build serialized the same State without a ROM field.
 		// Scope this migration to the two verified machine revisions.
 		constexpr char pongSchema[] = "65e5c0ef3740c6373126400782ed1a7198247a1dbb27564beda568b57e0d97ea";
 		constexpr char compatibleSchema[] = "4bc4adf1ced34db6b21b7c1c03647b40048e303f36d0f8f6d76f695b169650f2";
+		// Deferred rasterization preserves the serialized State layout.
+		const bool sameCartridge = (schema == snapshotSchema || schema == compatibleSchema) &&
+								   state.contains("rom_sha1") &&
+								   state["rom_sha1"].cast<std::string>() == cartridge.romSha1;
 		const bool legacyPong = !state.contains("rom_sha1") && cartridge.controller == Controller::Paddles &&
-								schema == pongSchema && std::strcmp(snapshotSchema, compatibleSchema) == 0;
+								schema == pongSchema;
 		if ((!sameCartridge && !legacyPong) ||
 			!state.contains("data") || !py::isinstance<py::bytes>(state["data"]) ||
 			py::len(state["data"]) != n * sizeof(State) || !state.contains("sha256") ||
@@ -197,7 +214,9 @@ PYBIND11_MODULE(_atari2600_cuda, m) {
 		.def(py::init<unsigned, py::bytes, py::bytes>())
 		.def("reset_envs", &Batch::reset, py::arg("mask").noconvert(), py::arg("advance") = true)
 		.def("set_execution_width", &Batch::setExecutionWidth)
-		.def("step", &Batch::step)
+		.def("step", &Batch::step, py::arg("actions"), py::arg("raster") = true)
+		.def("save_repeat_start", &Batch::saveRepeatStart)
+		.def("restore_repeat_start", &Batch::restoreRepeatStart)
 		.def("step_device", &Batch::stepDevice)
 		.def("ram", &Batch::getRam)
 		.def("render", &Batch::render)

@@ -29,8 +29,10 @@ struct State {
 
 #ifdef __CUDACC__
 #define ATARI_FN __host__ __device__
+#define ATARI_BUS_FN ATARI_FN __noinline__
 #else
 #define ATARI_FN
+#define ATARI_BUS_FN ATARI_FN
 #endif
 
 enum class Controller { Paddles,
@@ -42,6 +44,7 @@ struct Machine {
 	const uInt8* rom;
 	unsigned romMask;
 	Controller controller;
+	bool raster = true;
 
 	enum { TimerBit = 128,
 		PA7Bit = 64,
@@ -56,14 +59,14 @@ struct Machine {
 	ATARI_FN unsigned scanlines() const { return (s.cycles * 3 - s.myClockWhenFrameStarted) / 228; }
 	ATARI_FN int timerClocks() const { return s.myTimer - (s.cycles - s.myCyclesWhenTimerSet); }
 	ATARI_FN void stop() { s.myExecutionStatus |= 1; }
-	ATARI_FN uInt8 peek(uInt16 addr, int) {
+	ATARI_BUS_FN uInt8 peek(uInt16 addr, int) {
 		++s.cycles;
 		const uInt8 value =
 			addr & 0x1000 ? rom[addr & romMask] : (addr & 0x80 ? riotPeek(addr) : tiaPeek(addr));
 		s.myLastAccessWasRead = true;
 		return s.bus = value;
 	}
-	ATARI_FN void poke(uInt16 addr, uInt8 value) {
+	ATARI_BUS_FN void poke(uInt16 addr, uInt8 value) {
 		++s.cycles;
 		if (!(addr & 0x1000)) {
 			if (addr & 0x80)
@@ -132,5 +135,6 @@ struct Machine {
 		update();
 	}
 };
+#undef ATARI_BUS_FN
 #undef ATARI_FN
 }

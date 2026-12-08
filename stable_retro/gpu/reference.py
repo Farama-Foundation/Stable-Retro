@@ -270,6 +270,9 @@ class ReferenceBatch:
             self._native.step(masks)
         else:
             self._native.step(masks, active)
+        return self._collect_step_results()
+
+    def _collect_step_results(self):
         self._check_faults()
         self._scenario.evaluate(self._native.ram_device())
         return self._scenario.download_step_results()

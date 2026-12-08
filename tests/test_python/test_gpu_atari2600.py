@@ -571,6 +571,54 @@ def test_frame_skip_downloads_only_captured_lanes(pong, policy, monkeypatch):
         env.close()
 
 
+def test_deferred_raster_matches_eager_at_early_boundaries(pong):
+    pytest.importorskip("stable_baselines3")
+    from stable_retro.gpu.atari_wrappers import AtariFrameSkipVecEnv
+
+    envs = [
+        AtariFrameSkipVecEnv(
+            retro.make_vec(
+                pong,
+                4,
+                obs_type=retro.Observations.IMAGE,
+                image_format="gray84",
+            ),
+            frame_skip=4,
+            max_episode_steps=400,
+            info_policy="terminal",
+            defer_raster=defer,
+        )
+        for defer in (False, True)
+    ]
+    try:
+        np.testing.assert_array_equal(envs[0].reset(), envs[1].reset())
+        rng = np.random.default_rng(42)
+        for decision in range(20):
+            if decision in (10, 13, 16):
+                # Trigger the first boundary on frames one, two and three in
+                # separate decisions. Another lane reaches the final frame.
+                for env in envs:
+                    env._elapsed[:] = [399 - (decision - 10) // 3, 0, 0, 396]
+            actions = np.zeros((4, 8), dtype=np.uint8)
+            directions = rng.integers(0, 3, 4)
+            actions[:, 4] = directions == 1
+            actions[:, 5] = directions == 2
+            eager, deferred = [env.step(actions) for env in envs]
+            if decision in (10, 13, 16):
+                np.testing.assert_array_equal(deferred[2], [True, False, False, True])
+                assert deferred[3][0]["raw_frames"] == 1 + (decision - 10) // 3
+                assert deferred[3][3]["raw_frames"] == 4
+            for expected, actual in zip(eager[:3], deferred[:3]):
+                np.testing.assert_array_equal(expected, actual)
+            for expected, actual in zip(eager[3], deferred[3]):
+                assert expected.keys() == actual.keys()
+                for key in expected:
+                    np.testing.assert_equal(expected[key], actual[key])
+    finally:
+        for env in envs:
+            env.close()
+
+
 def test_stock_a2c_with_terminal_only_vecmonitor(pong):
     sb3 = pytest.importorskip("stable_baselines3")
     from stable_baselines3.common.vec_env import VecMonitor

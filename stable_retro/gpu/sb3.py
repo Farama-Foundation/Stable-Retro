@@ -140,6 +140,7 @@ class ActionRepeatVecEnv(GpuVecEnv):
             raise ValueError("RGB max pooling requires gray84 observations")
         super().__init__(batch, **kwargs)
         self.repeat = repeat
+        self._defer_raster = False
         self._pixels = self._previous = None
         if max_pool:
             self._pixels = torch.as_tensor(batch._rgb_device(), device="cuda")
@@ -192,12 +193,19 @@ class ActionRepeatVecEnv(GpuVecEnv):
             else torch.cuda.stream(torch.cuda.default_stream(self._pixels.device))
         )
         with stream:
+            skipped = max(0, self.repeat - 2) if self._defer_raster else 0
+            if skipped:
+                self.batch._native.save_repeat_start()
             for frame in range(1, self.repeat + 1):
                 previous = self._previous if frame > 1 else None
-                if previous is not None:
+                if previous is not None and (not skipped or frame > skipped + 1):
                     previous.copy_(self._pixels)
                 mask = active.astype(np.uint8) if freeze and not active.all() else None
-                result = self.batch._step_encoded(masks, mask)
+                if frame <= skipped:
+                    self.batch._native.step(masks, raster=False)
+                    result = self.batch._collect_step_results()
+                else:
+                    result = self.batch._step_encoded(masks, mask)
                 rewards[active] += result["rewards"][active]
                 self._elapsed[active] += 1
                 terminated = result["dones"].astype(bool)
@@ -206,6 +214,17 @@ class ActionRepeatVecEnv(GpuVecEnv):
                     ended |= active & (self._elapsed >= self.max_episode_steps)
                 capture = active if frame == self.repeat else ended
                 if capture.any():
+                    if skipped and frame <= skipped + 1:
+                        # The first early boundary needs one or two images that
+                        # were skipped. Replay the machine only so rewards and
+                        # scenario baselines are evaluated once per raw frame.
+                        self.batch._native.restore_repeat_start()
+                        for replay_frame in range(1, frame + 1):
+                            if previous is not None and replay_frame == frame:
+                                previous.copy_(self._pixels)
+                            self.batch._native.step(masks)
+                        self.batch._check_faults()
+                        skipped = 0
                     indices = np.flatnonzero(capture)
                     if capture_images:
                         observations = self._capture_observations(

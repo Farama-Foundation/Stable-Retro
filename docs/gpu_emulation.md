@@ -655,7 +655,7 @@ Each native Atari console has 102,884 bytes of mutable machine state. A batch sh
 
 ### Pong with frame skip 4
 
-Use the optional SB3 adapter to repeat each action up to four times. It sums rewards, max-pools the last two available RGB frames before grayscale conversion, and stops counting frames at the episode boundary. The episode limit is measured in raw frames. The training and evaluation scripts share these settings through the saved benchmark report.
+Use the optional SB3 adapter to repeat each action up to four times. It sums rewards, max-pools the last two available RGB frames before grayscale conversion, and stops counting frames at the episode boundary. The episode limit is measured in raw frames. The training and evaluation scripts share these settings through the saved benchmark report. For repeats of three or more, the CUDA adapter defers rendering frames that cannot contribute to the final observation. If a lane ends early and needs a skipped frame, the adapter replays the machine from a device-side copy of the repeat start. The copy uses about 100 KiB per environment and is allocated on the first eligible decision. Set `defer_raster=False` on `AtariFrameSkipVecEnv` to render every frame.
 
 ```python
 import stable_retro as retro

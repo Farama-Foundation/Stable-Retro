@@ -236,6 +236,27 @@ def generate(output):
         )
         for name in ("myP1Mask", "myBLMask"):
             text = text.replace(f"{name} = &", f"const uInt8 *{name} = &")
+        if "uInt8* oldFramePointer" in text:
+            text = (
+                text.replace(
+                    "memset(myFramePointer, 0, clocksToUpdate);",
+                    "if (raster) memset(myFramePointer, 0, clocksToUpdate);",
+                )
+                .replace(
+                    "else\n      {\n        \n        const uInt8 *myM0Mask",
+                    "else if (raster ||\n"
+                    "               (t.CollisionMask[myEnabledObjects & myDisabledObjects & 63] & ~myCollision))\n"
+                    "      {\n        const uInt8 *myM0Mask",
+                )
+                .replace(
+                    "*myFramePointer = myColor[",
+                    "if (raster) *myFramePointer = myColor[",
+                )
+                .replace(
+                    "memset(oldFramePointer, myColor[HBLANKColor], blanks);",
+                    "if (raster) memset(oldFramePointer, myColor[HBLANKColor], blanks);",
+                )
+            )
         return bind_fields(text)
 
     methods = []

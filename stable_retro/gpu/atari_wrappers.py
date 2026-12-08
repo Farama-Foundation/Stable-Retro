@@ -40,7 +40,11 @@ class AtariFrameSkip(gym.Wrapper):
 
 
 class AtariFrameSkipVecEnv(ActionRepeatVecEnv):
-    """Repeat actions on a gray84 Atari batch. Episode limits count raw frames."""
+    """Repeat actions on a gray84 Atari batch. Episode limits count raw frames.
+
+    Deferred rasterization skips frames that do not contribute to max pooling.
+    Set `defer_raster=False` to render every frame and avoid the replay buffer.
+    """
 
     def __init__(
         self,
@@ -49,6 +53,7 @@ class AtariFrameSkipVecEnv(ActionRepeatVecEnv):
         *,
         max_episode_steps=None,
         info_policy="full",
+        defer_raster=True,
     ):
         _check_frame_skip(frame_skip)
         if not isinstance(batch, Atari2600Batch) or batch._image_processor is None:
@@ -62,6 +67,7 @@ class AtariFrameSkipVecEnv(ActionRepeatVecEnv):
             max_episode_steps=max_episode_steps,
             info_policy=info_policy,
         )
+        self._defer_raster = defer_raster
 
     @property
     def frame_skip(self):
