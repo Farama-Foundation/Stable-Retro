@@ -4,6 +4,7 @@ The guest's virtual calls and PPU state transitions keep their original table
 indices. Only frame-time callbacks are emitted. Host-only callbacks fault.
 """
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -78,6 +79,18 @@ def generate(source, destination):
         )
         if "CALL_INDIRECT" in body:
             raise ValueError(f"Unexpected indirect call in {name}")
+        if name == "gambatte0x3A0x3APSG0x3A0x3AfillBuffer0x280x29":
+            # The optional reduction uses the offsets in this pinned wasm32
+            # lowering of PSG::fillBuffer. Reject a layout or body change.
+            if (
+                hashlib.sha256(body.encode()).hexdigest()
+                != "bd9e12db8018a9d6961d3fa1724809b9e1638d5be0e62e6a8544976a0bb94702"
+            ):
+                raise ValueError("Unexpected Gambatte PSG::fillBuffer lowering")
+            body = (
+                "  if (!instance->mix_audio)\n"
+                "    return discard_audio_output(instance, var_p0);\n" + body
+            )
         bodies.append(signatures[name] + " {\n" + body + "}\n")
     for ft, (ret, types) in sorted(indirect.items()):
         params = "".join(f", {kind} a{i}" for i, kind in enumerate(types))

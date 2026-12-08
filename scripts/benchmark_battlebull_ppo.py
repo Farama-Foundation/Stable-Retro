@@ -57,12 +57,13 @@ def cpu_game(repeat):
 class BattleBullVecEnv(ActionRepeatVecEnv):
     """Map the policy's direction and two face buttons to the Game Boy joypad."""
 
-    def __init__(self, count, repeat, *, info_policy="full"):
+    def __init__(self, count, repeat, *, info_policy="full", mix_audio=True):
         batch = retro.make_vec(
             GAME,
             count,
             obs_type=retro.Observations.IMAGE,
             image_format="gray84",
+            mix_audio=mix_audio,
         )
         super().__init__(
             batch,
@@ -95,7 +96,14 @@ def main():
         default="full",
         help="CUDA scenario info returned to SB3",
     )
+    parser.add_argument(
+        "--no-audio-mix",
+        action="store_true",
+        help="Skip generating unused PCM output on the CUDA backend",
+    )
     args = parser.parse_args()
+    if args.emulator == "cpu" and args.no_audio_mix:
+        parser.error("--no-audio-mix requires the CUDA emulator")
     if args.emulator == "cpu" and args.info_policy != "full":
         parser.error("--info-policy terminal requires the CUDA emulator")
     if min(args.num_envs, args.repeat, args.rollouts) < 1:
@@ -108,7 +116,12 @@ def main():
             start_method="fork",
         )
     else:
-        env = BattleBullVecEnv(args.num_envs, args.repeat, info_policy=args.info_policy)
+        env = BattleBullVecEnv(
+            args.num_envs,
+            args.repeat,
+            info_policy=args.info_policy,
+            mix_audio=not args.no_audio_mix,
+        )
     env = VecTransposeImage(VecFrameStack(env, 4, channels_order="last"))
     rollout_size = 128 * args.num_envs
     if not torch.cuda.is_available():
@@ -181,6 +194,7 @@ def main():
             emulator=args.emulator,
             info_policy=args.info_policy,
             policy_device="cuda",
+            mix_audio=not args.no_audio_mix,
             seed=args.seed,
             num_envs=args.num_envs,
             action_repeat=args.repeat,

@@ -75,3 +75,19 @@ For matched throughput, three fresh runs used 33 environments, 12-frame action r
 | CUDA Gambatte, 33 consoles | 213 | 212.65–212.75 | 2,553 | 1.86 GiB | 2,012 MiB |
 
 The vendored Gambatte revision is `4b98cd4d8ad13de9e08fe583ed814f76d800a0d1`, with Stable Retro source tree `106992fef4e9892affcee2a5682ac45005081945`. The generator verifies its input digest before compiling. Gambatte is copyright Sindre Aamås and contributors, licensed under GPL version 2. The native module exposes the full license as `machine_license`. [Gambatte license](../../gb/COPYING) · [Mooneye test license](../../gba/cinema/gb/mooneye-gb/LICENSE)
+
+
+### Audio output mixing
+
+Set `mix_audio=False` in `retro.make_vec()` to skip writing unused samples
+in the CUDA Game Boy batch. Use `batch.mix_audio = True` or `False` between
+decisions to change the setting for subsequent frames. The default is
+`True`. Both modes advance the sound hardware and its sample counters.
+The option controls internal PCM writes. The GPU API exposes RAM and images.
+The CPU emulator and the saved machine format keep their existing behavior.
+
+For the stock PPO benchmark, select this mode with `--no-audio-mix`:
+
+```sh
+python -m scripts.benchmark_battlebull_ppo cuda /tmp/battlebull --num-envs 256 --repeat 12 --rollouts 2 --info-policy terminal --no-audio-mix
+```

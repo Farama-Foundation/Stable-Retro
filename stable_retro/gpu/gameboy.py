@@ -133,6 +133,25 @@ class GameBoyBatch(ReferenceBatch):
     ram_blocks = BLOCKS
     image_shape = (144, 160)
 
+    def __init__(self, game, num_envs, *, mix_audio=True, **kwargs):
+        if type(mix_audio) is not bool:
+            raise ValueError("mix_audio must be a boolean")
+        super().__init__(game, num_envs, **kwargs)
+        self._native.mix_audio = mix_audio
+
+    @property
+    def mix_audio(self):
+        """Whether to generate PCM samples internally, with sound timing kept either way."""
+        self._check_open()
+        return self._native.mix_audio
+
+    @mix_audio.setter
+    def mix_audio(self, enabled):
+        self._check_open()
+        if type(enabled) is not bool:
+            raise ValueError("mix_audio must be a boolean")
+        self._native.mix_audio = enabled
+
 
 def pack_arena(initial, current):
     # Store only changed pages. XOR against the local starting image so an

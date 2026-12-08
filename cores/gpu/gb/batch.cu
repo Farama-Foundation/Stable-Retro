@@ -71,6 +71,7 @@ class Batch {
 	py::bytes initial;
 	std::string romHash, startHash;
 	bool atInitialImage = true;
+	bool mixAudio = true;
 	void checkDevice() const {
 		if (currentDevice() != storage.device)
 			throw py::value_error("CUDA device mismatch");
@@ -99,7 +100,7 @@ class Batch {
 	}
 	void run(const uint16_t* input, const uint8_t* selected) {
 		atInitialImage = false;
-		launchFrame(width, n, arenas, initialStack, input, selected, fault);
+		launchFrame(width, n, arenas, initialStack, input, selected, fault, mixAudio);
 		check(cudaGetLastError());
 		extractOutputs();
 	}
@@ -149,6 +150,8 @@ public:
 		initializeLanes(initial);
 		extractOutputs();
 	}
+	bool getMixAudio() const { return mixAudio; }
+	void setMixAudio(bool enabled) { mixAudio = enabled; }
 	void setExecutionWidth(unsigned value) {
 		if (!value || value > 128 || (value & (value - 1)))
 			throw py::value_error("Execution width must be a power of two in 1..128");
@@ -309,6 +312,7 @@ PYBIND11_MODULE(_gb_cuda, m) {
 		.def("step", &Batch::step, py::arg("input"), py::arg("active") = py::none())
 		.def("step_device", &Batch::stepDevice)
 		.def("set_execution_width", &Batch::setExecutionWidth)
+		.def_property("mix_audio", &Batch::getMixAudio, &Batch::setMixAudio)
 		.def("ram", &Batch::getRam)
 		.def("render", &Batch::render)
 		.def("faults", &Batch::faults)

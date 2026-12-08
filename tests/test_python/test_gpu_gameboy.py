@@ -58,7 +58,8 @@ def actions(seed, frames):
     return result
 
 
-def test_battlebull_traces(native, cartridge):
+@pytest.mark.parametrize("mix_audio", [True, False])
+def test_battlebull_traces(native, cartridge, mix_audio):
     traces = [actions(seed, 10000) for seed in (None, 119, 42)]
     expected = []
     for trace in traces:
@@ -89,7 +90,7 @@ def test_battlebull_traces(native, cartridge):
     assert [i + 1 for i, row in enumerate(expected[1]) if row[2]] == [5651, 9807]
     assert [i + 1 for i, row in enumerate(expected[2]) if row[2]] == [4019, 8991]
     assert sum(row[1] for row in expected[1][:5651]) == 2500
-    with retro.make_vec(GAME, 3) as batch:
+    with retro.make_vec(GAME, 3, mix_audio=mix_audio) as batch:
         ram, _ = batch.reset()
         assert all(digest(img, data) == start for img, data in zip(batch.render(), ram))
         for frame, action in enumerate(zip(*traces)):
@@ -108,6 +109,30 @@ def test_battlebull_traces(native, cartridge):
                 for i in range(3):
                     before, _, _, _, after = expected[i][frame]
                     assert digest(rgb[i], ram[i]) == (after or before), (frame + 1, i)
+
+
+def test_mix_audio_can_toggle_across_reset_and_checkpoint(native, cartridge):
+    with (
+        retro.make_vec(GAME, 3) as eager,
+        retro.make_vec(GAME, 3, mix_audio=False) as switched,
+    ):
+        eager.reset()
+        switched.reset()
+        assert eager.mix_audio and not switched.mix_audio
+        for i, action in enumerate(actions(42, 80)):
+            if i in (10, 30, 50):
+                switched.mix_audio = not switched.mix_audio
+                for batch in (eager, switched):
+                    state = batch.get_state()
+                    batch.step(np.tile(action, (3, 1)))
+                    batch.set_state(state)
+                    batch.reset(mask=[1, 0, 1])
+            assert switched.mix_audio is (10 <= i < 30 or i >= 50)
+            left = eager.step(np.tile(action, (3, 1)))
+            right = switched.step(np.tile(action, (3, 1)))
+            for expected, actual in zip(left, right):
+                np.testing.assert_equal(expected, actual)
+            np.testing.assert_array_equal(eager.render(), switched.render())
 
 
 def test_reset_when_gambatte_repeats_previous_video(native, cartridge):
