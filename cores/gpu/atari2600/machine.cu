@@ -201,6 +201,8 @@ public:
 };
 
 PYBIND11_MODULE(_atari2600_cuda, m) {
+	Retro::Gpu::bindGpuAbi(m, Retro::Gpu::RepeatCheckpoint);
+	m.attr("snapshot_schema") = snapshotSchema;
 	m.attr("game_backend_ready") = true;
 	m.attr("core") = "Stella";
 	m.attr("machine_license") = license;

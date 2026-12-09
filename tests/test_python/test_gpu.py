@@ -51,7 +51,12 @@ def test_genesis_only_build_does_not_advertise_available_nes(monkeypatch):
     monkeypatch.setattr(
         gpu,
         "import_module",
-        lambda name: SimpleNamespace(game_backend_ready=True, device_count=lambda: 1),
+        lambda name: SimpleNamespace(
+            gpu_abi_version=gpu._GPU_ABI_VERSION,
+            gpu_features=0,
+            game_backend_ready=True,
+            device_count=lambda: 1,
+        ),
     )
     capability = gpu.capabilities()["cuda"]
     assert capability["available"]
@@ -70,7 +75,12 @@ def test_atari_only_build_and_lazy_import(monkeypatch):
     monkeypatch.setattr(
         gpu,
         "import_module",
-        lambda name: SimpleNamespace(game_backend_ready=True, device_count=lambda: 1),
+        lambda name: SimpleNamespace(
+            gpu_abi_version=gpu._GPU_ABI_VERSION,
+            gpu_features=gpu._REPEAT_CHECKPOINT,
+            game_backend_ready=True,
+            device_count=lambda: 1,
+        ),
     )
     platforms = gpu.capabilities()["cuda"]["platforms"]
     assert {system for system, info in platforms.items() if info["available"]} == {
@@ -102,21 +112,58 @@ def test_stella_coexists_with_other_cores(order):
     )
 
 
-@pytest.mark.parametrize("attrs", [{}, {"core": "FCEUmm"}])
-def test_stale_nes_binary_requires_a_rebuild(monkeypatch, attrs):
+@pytest.mark.parametrize(
+    "system,game",
+    [
+        ("Nes", "SuperMarioBros-Nes-v0"),
+        ("Genesis", "Airstriker-Genesis-v0"),
+        ("Atari2600", "Pong-Atari2600-v0"),
+        ("GameBoy", "BattleBull-GameBoy-v0"),
+    ],
+)
+@pytest.mark.parametrize("stale_runtime", [False, True])
+def test_incompatible_gpu_abi_requires_rebuild(
+    monkeypatch,
+    system,
+    game,
+    stale_runtime,
+):
+    name, build_option, features = gpu._CUDA_PLATFORMS[system]
+    backend = SimpleNamespace(game_backend_ready=True, gpu_features=features)
+    runtime = SimpleNamespace(gpu_abi_version=gpu._GPU_ABI_VERSION, gpu_features=0)
+    if stale_runtime:
+        backend.gpu_abi_version = gpu._GPU_ABI_VERSION
+        runtime.gpu_abi_version += 1
+    modules = {name: backend, gpu._CUDA_RUNTIME: runtime}
+    monkeypatch.setattr(gpu, "find_spec", modules.get)
+    monkeypatch.setattr(gpu, "import_module", modules.__getitem__)
+    platform = gpu.capabilities()["cuda"]["platforms"][system]
+    assert platform["implemented"] and not platform["available"]
+    assert (gpu._CUDA_RUNTIME if stale_runtime else name) in platform["reason"]
+    with pytest.raises(RuntimeError, match=f"Rebuild with -D{build_option}=ON"):
+        gpu.make_vec(game, 2)
+
+
+@pytest.mark.parametrize("system", ["Atari2600", "GameBoy"])
+def test_missing_backend_feature_only_disables_that_backend(monkeypatch, system):
+    name, build_option, _ = gpu._CUDA_PLATFORMS[system]
+    module = SimpleNamespace(
+        gpu_abi_version=gpu._GPU_ABI_VERSION,
+        gpu_features=0,
+        game_backend_ready=True,
+        device_count=lambda: 1,
+    )
     monkeypatch.setattr(
         gpu,
         "find_spec",
-        lambda name: name in ("stable_retro._nes_cuda", "stable_retro._gpu_cuda"),
+        lambda key: key in (name, "stable_retro._genesis_cuda", gpu._CUDA_RUNTIME),
     )
-    monkeypatch.setattr(
-        gpu,
-        "import_module",
-        lambda name: SimpleNamespace(device_count=lambda: 1, **attrs),
-    )
-    assert not gpu.capabilities()["cuda"]["platforms"]["Nes"]["available"]
-    with pytest.raises(RuntimeError, match="Rebuild.*FCEUmm"):
-        gpu.make_vec("SuperMarioBros-Nes-v0", 2)
+    monkeypatch.setattr(gpu, "import_module", lambda key: module)
+    platforms = gpu.capabilities()["cuda"]["platforms"]
+    assert platforms["Genesis"]["available"]
+    assert not platforms[system]["available"]
+    assert "required GPU features" in platforms[system]["reason"]
+    assert build_option in platforms[system]["reason"]
 
 
 @pytest.mark.parametrize(
@@ -187,7 +234,11 @@ def test_unqualified_genesis_factory_rejects_before_allocation(monkeypatch):
     monkeypatch.setattr(
         gpu,
         "import_module",
-        lambda name: SimpleNamespace(game_backend_ready=False),
+        lambda name: SimpleNamespace(
+            game_backend_ready=False,
+            gpu_abi_version=gpu._GPU_ABI_VERSION,
+            gpu_features=0,
+        ),
     )
     with pytest.raises(NotImplementedError, match="reference qualification"):
         gpu.make_vec("Airstriker-Genesis-v0", 2)

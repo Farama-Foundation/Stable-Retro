@@ -371,6 +371,8 @@ struct Batch : CudaBatch {
 
 PYBIND11_MODULE(_nes_cuda, module) {
 	using namespace fceumm_cuda;
+	Retro::Gpu::bindGpuAbi(module);
+	module.attr("snapshot_schema") = fceumm_snapshot_schema;
 	module.attr("core") = "FCEUmm";
 	module.attr("source_tree") = "3aaa3a62b80bbb3c3d5056aaac252c92724295bc";
 	module.attr("machine_license") = fceumm_license;

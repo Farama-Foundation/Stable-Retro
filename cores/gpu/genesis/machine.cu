@@ -392,6 +392,8 @@ private:
 };
 
 void bind_whole_machine(py::module& module) {
+	Retro::Gpu::bindGpuAbi(module);
+	module.attr("snapshot_schema") = genesis_snapshot_schema;
 	module.attr("game_backend_ready") = true;
 	module.attr("machine_license") = genesis_machine_license;
 	module.def("current_device", []() { int value; cuda_check(cudaGetDevice(&value)); return value; });

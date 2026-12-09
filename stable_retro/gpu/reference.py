@@ -4,13 +4,13 @@ import gzip
 import hashlib
 import json
 import sys
-from importlib import import_module
 from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
 
 import stable_retro as retro
+from stable_retro.gpu import _load_cuda_modules
 from stable_retro.gpu.actions import action_table
 from stable_retro.gpu.scenario import ScenarioProgram
 
@@ -136,17 +136,7 @@ class ReferenceBatch:
             raise NotImplementedError(
                 f"Only the unchanged reference {state_name} state is supported",
             )
-        try:
-            native = import_module(self.native_module)
-            runtime = import_module("stable_retro._gpu_cuda")
-        except (ImportError, OSError) as exc:
-            raise RuntimeError(
-                f"The {self.system} CUDA machine and scenario runtime must be built",
-            ) from exc
-        if not getattr(native, "game_backend_ready", False):
-            raise NotImplementedError(
-                f"The {self.system} CUDA whole-machine backend has not passed reference qualification",
-            )
+        native, runtime = _load_cuda_modules(self.system, self.native_module)
         if native.current_device() != 0:
             raise NotImplementedError("The CUDA prototype currently requires device 0")
         self.num_envs = num_envs

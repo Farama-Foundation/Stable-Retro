@@ -7,39 +7,77 @@ HIP_REASON = (
     "AMD/HIP is a stub; the implementation and hardware qualification are deferred"
 )
 
+# Must match the Python-facing contract in src/gpu/batch_cuda.h.
+_GPU_ABI_VERSION = 1
+_REPEAT_CHECKPOINT = 1 << 0
+_AUDIO_MIX_TOGGLE = 1 << 1
+_CUDA_RUNTIME = "stable_retro._gpu_cuda"
+_CUDA_PLATFORMS = {
+    "Atari2600": (
+        "stable_retro._atari2600_cuda",
+        "BUILD_GPU_ATARI2600",
+        _REPEAT_CHECKPOINT,
+    ),
+    "GameBoy": ("stable_retro._gb_cuda", "BUILD_GPU_GB", _AUDIO_MIX_TOGGLE),
+    "Nes": ("stable_retro._nes_cuda", "BUILD_GPU_NES", 0),
+    "Genesis": ("stable_retro._genesis_cuda", "BUILD_GPU_GENESIS", 0),
+}
 
-def _cuda_platform(system, module_name, build_option):
+
+def _check_cuda_abi(module, name, required_features, build_option):
+    version = getattr(module, "gpu_abi_version", None)
+    features = getattr(module, "gpu_features", None)
+    if version != _GPU_ABI_VERSION:
+        mismatch = f"expected GPU ABI {_GPU_ABI_VERSION}, found {version!r}"
+    elif (
+        type(features) is not int
+        or features < 0
+        or features & required_features != required_features
+    ):
+        mismatch = f"required GPU features {required_features:#x}, found {features!r}"
+    else:
+        return
+    raise RuntimeError(
+        f"Incompatible {name}: {mismatch}. Rebuild with -D{build_option}=ON.",
+    )
+
+
+def _load_cuda_modules(system, name):
+    _, build_option, features = _CUDA_PLATFORMS[system]
+    try:
+        native = import_module(name)
+        _check_cuda_abi(native, name, features, build_option)
+        if not getattr(native, "game_backend_ready", False):
+            raise NotImplementedError(
+                f"The {system} CUDA whole-machine backend has not passed reference qualification",
+            )
+        runtime = import_module(_CUDA_RUNTIME)
+        _check_cuda_abi(runtime, _CUDA_RUNTIME, 0, build_option)
+    except (ImportError, OSError) as exc:
+        raise RuntimeError(
+            f"Cannot load the {system} CUDA backend and scenario runtime: {exc}. Rebuild with -D{build_option}=ON.",
+        ) from exc
+    return native, runtime
+
+
+def _cuda_platform(system):
+    module_name, build_option, _ = _CUDA_PLATFORMS[system]
     result = {
         "implemented": True,
         "available": False,
         "reason": f"Build with -D{build_option}=ON to enable the CUDA {system} prototype",
     }
-    if find_spec(module_name) and find_spec("stable_retro._gpu_cuda"):
+    if find_spec(module_name) and find_spec(_CUDA_RUNTIME):
         try:
-            native = import_module(module_name)
-            if system == "Nes" and (
-                getattr(native, "core", None) != "FCEUmm"
-                or not hasattr(native, "Batch")
-            ):
-                result["reason"] = (
-                    "Rebuild with -DBUILD_GPU_NES=ON for the FCEUmm CUDA backend"
-                )
-                return result
-            if system in ("Atari2600", "GameBoy", "Genesis") and not getattr(
-                native,
-                "game_backend_ready",
-                False,
-            ):
-                result["implemented"] = False
-                result["reason"] = (
-                    f"The {system} CUDA whole-machine backend has not passed reference qualification"
-                )
-                return result
+            native, _ = _load_cuda_modules(system, module_name)
             if system == "GameBoy" and not find_spec("wasmtime"):
                 result["reason"] = "Game Boy CUDA state import requires wasmtime"
                 return result
             result["available"] = native.device_count() > 0
             result["reason"] = "" if result["available"] else "No usable CUDA device"
+        except NotImplementedError as exc:
+            result["implemented"] = False
+            result["reason"] = str(exc)
         except (ImportError, OSError, RuntimeError) as exc:
             result["reason"] = str(exc)
     return result
@@ -47,20 +85,7 @@ def _cuda_platform(system, module_name, build_option):
 
 def capabilities():
     """Report each CUDA platform independently and the unimplemented HIP backend."""
-    platforms = {
-        "Atari2600": _cuda_platform(
-            "Atari2600",
-            "stable_retro._atari2600_cuda",
-            "BUILD_GPU_ATARI2600",
-        ),
-        "GameBoy": _cuda_platform("GameBoy", "stable_retro._gb_cuda", "BUILD_GPU_GB"),
-        "Nes": _cuda_platform("Nes", "stable_retro._nes_cuda", "BUILD_GPU_NES"),
-        "Genesis": _cuda_platform(
-            "Genesis",
-            "stable_retro._genesis_cuda",
-            "BUILD_GPU_GENESIS",
-        ),
-    }
+    platforms = {system: _cuda_platform(system) for system in _CUDA_PLATFORMS}
     available = any(platform["available"] for platform in platforms.values())
     cuda = {
         "implemented": True,

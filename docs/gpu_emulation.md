@@ -65,6 +65,12 @@ The Game Boy build also uses WASI SDK 25.0 and wasm2c 1.0.34. The `gpu-gameboy` 
 
 Enable each platform independently with `-DBUILD_GPU_GB=ON`, `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
 
+`capabilities()` checks the native ABI of each installed emulator and the shared
+scenario runtime before probing the device. If an editable install contains an
+incompatible extension, its platform entry names the module and the CMake option
+to use when rebuilding. Restart the Python process after rebuilding to load the
+new extensions.
+
 Architecture `89` is the tested RTX 4060 Ti. Use the appropriate architecture
 for another GPU; the shared, Atari and NES architecture setting also accepts `native`. Other
 hardware is not qualified by the current reference results. Device 0 is the

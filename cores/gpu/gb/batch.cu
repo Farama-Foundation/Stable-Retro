@@ -24,6 +24,7 @@ using Bytes = py::array_t<uint8_t, py::array::c_style>;
 using Actions = py::array_t<uint16_t, py::array::c_style>;
 
 constexpr unsigned ramBytes = 24864, pixelCount = 144 * 160;
+constexpr char snapshotSchema[] = "gambatte-arenas-v2";
 struct Layout {
 	unsigned video;
 	unsigned ram[6];
@@ -228,7 +229,7 @@ public:
 		for (unsigned i = 0; i < n; ++i)
 			lanes[i] = pack(initial, laneImage(i));
 		py::dict result;
-		result["schema"] = "gambatte-arenas-v2";
+		result["schema"] = snapshotSchema;
 		result["initial_sha256"] = hash(initial);
 		result["module_sha256"] = moduleSha;
 		result["rom"] = romHash;
@@ -247,7 +248,7 @@ public:
 			!state.contains("count") || state["count"].cast<unsigned>() != n)
 			throw py::value_error("Invalid Gambatte checkpoint");
 		const auto schema = state["schema"].cast<std::string>();
-		if (schema == "gambatte-arenas-v2") {
+		if (schema == snapshotSchema) {
 			auto codec = py::module_::import("stable_retro.gpu.gameboy");
 			if (!state.contains("initial_sha256") || state["initial_sha256"].cast<std::string>() != hash(initial))
 				throw py::value_error("Incompatible Game Boy checkpoint base image");
@@ -272,7 +273,7 @@ public:
 	void restore(py::dict state) {
 		validate(state);
 		auto codec = py::module_::import("stable_retro.gpu.gameboy");
-		auto frames = state["schema"].cast<std::string>() == "gambatte-arenas-v2"
+		auto frames = state["schema"].cast<std::string>() == snapshotSchema
 			? codec.attr("restore_arenas")(initial, state["arenas"])
 			: codec.attr("restore_history")(host, initial, state["inputs"], n);
 		// Stage every lane before committing the batch, including legacy input replays.
@@ -296,6 +297,8 @@ public:
 	}
 };
 PYBIND11_MODULE(_gb_cuda, m) {
+	Retro::Gpu::bindGpuAbi(m, Retro::Gpu::AudioMixToggle);
+	m.attr("snapshot_schema") = snapshotSchema;
 	m.attr("game_backend_ready") = true;
 	m.attr("core") = "Gambatte";
 	m.attr("machine_license") = machineLicense;

@@ -475,6 +475,7 @@ private:
 }
 
 PYBIND11_MODULE(_gpu_cuda, module) {
+	Retro::Gpu::bindGpuAbi(module);
 	module.def("export_dlpack", &Retro::Gpu::exportDlpack);
 	module.def("view_device", &Retro::Gpu::viewDevice);
 	py::class_<Retro::Gpu::ImageProcessor>(module, "ImageProcessor")

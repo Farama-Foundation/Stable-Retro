@@ -12,6 +12,15 @@
 
 namespace Retro {
 namespace Gpu {
+// Python checks this contract before allocating a batch. Bump the version for
+// incompatible changes and add feature bits for independently required APIs.
+enum GpuFeature : unsigned { RepeatCheckpoint = 1u << 0, AudioMixToggle = 1u << 1 };
+
+inline void bindGpuAbi(pybind11::module_& module, unsigned features = 0) {
+	module.attr("gpu_abi_version") = 1;
+	module.attr("gpu_features") = features;
+}
+
 inline void check(cudaError_t error) {
 	if (error != cudaSuccess)
 		throw std::runtime_error(cudaGetErrorString(error));

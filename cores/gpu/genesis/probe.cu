@@ -1,4 +1,5 @@
 #include <cuda_runtime.h>
+#include "gpu/batch_cuda.h"
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -302,5 +303,7 @@ PYBIND11_MODULE(_genesis_cuda, module) {
 	bind_whole_machine(module);
 	module.doc() = "Non-commercial Genesis Plus GX CUDA machine and independent CPU diagnostics";
 	module.attr("unavailability_reason") = "";
+#else
+	Retro::Gpu::bindGpuAbi(module);
 #endif
 }

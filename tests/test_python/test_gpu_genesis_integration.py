@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 import stable_retro as retro
-from stable_retro.gpu import capabilities, genesis, reference
+import stable_retro.gpu as gpu
+from stable_retro.gpu import capabilities, genesis
 from stable_retro.gpu.actions import action_table
 from stable_retro.gpu.batch import DeviceArray
 from stable_retro.gpu.scenario import ScenarioProgram
@@ -63,9 +64,13 @@ def test_duplicate_action_group_masks_match_cpu(airstriker, tmp_path, reverse):
 
 def test_unqualified_genesis_cannot_start_emulation(airstriker, monkeypatch):
     monkeypatch.setattr(
-        reference,
+        gpu,
         "import_module",
-        lambda name: SimpleNamespace(game_backend_ready=False),
+        lambda name: SimpleNamespace(
+            game_backend_ready=False,
+            gpu_abi_version=gpu._GPU_ABI_VERSION,
+            gpu_features=0,
+        ),
     )
     with pytest.raises(
         NotImplementedError,
