@@ -1,6 +1,7 @@
 """Every installed core must expose a usable native libretro interface."""
 
 import ctypes
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +32,17 @@ def test_core_native_interface(system):
     assert info.library_name
     assert info.library_version
     assert info.valid_extensions
+
+
+def test_32x_observation_pads_active_viewport():
+    rom = Path(__file__).resolve().parents[1] / "roms" / "Palette-Tech-1-Demo.32x"
+    em = retro.RetroEmulator(str(rom))
+    for _ in range(120):
+        em.step()
+    frame = em.get_screen()
+    assert frame.shape == (240, 320, 3)
+    assert frame[:224].any()
+    assert not frame[224:].any()
 
 
 def test_snes_imported_save_state():

@@ -603,7 +603,7 @@ def test_deferred_raster_matches_eager_at_early_boundaries(pong):
             directions = rng.integers(0, 3, 4)
             actions[:, 4] = directions == 1
             actions[:, 5] = directions == 2
-            eager, deferred = [env.step(actions) for env in envs]
+            eager, deferred = (env.step(actions) for env in envs)
             if decision in (10, 13, 16):
                 np.testing.assert_array_equal(deferred[2], [True, False, False, True])
                 assert deferred[3][0]["raw_frames"] == 1 + (decision - 10) // 3
