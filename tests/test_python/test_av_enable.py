@@ -1,0 +1,52 @@
+import os
+
+import numpy as np
+
+import stable_retro as retro
+
+DUMMY = os.path.join(os.path.dirname(__file__), "../dummy.json")
+STEPS = 300
+
+
+def _ram_trajectory(env, start, actions):
+    em = env.unwrapped.em
+    em.set_state(start)
+    ram = []
+    for action in actions:
+        obs, *_ = env.step(action)
+        ram.append(np.array(obs, copy=True))
+    return np.stack(ram)
+
+
+def test_av_enable_api(generate_test_env):
+    env = generate_test_env(info=DUMMY, scenario=DUMMY)
+    em = env.unwrapped.em
+    assert em.av_enable is None
+    em.set_av_enable()
+    assert em.av_enable == 0b0111
+    em.set_av_enable(video=False, audio=False, hard_disable_audio=True)
+    assert em.av_enable == 0b1100
+    em.reset_av_enable()
+    assert em.av_enable is None
+
+
+def test_av_enable_keeps_emulation_identical(generate_test_env):
+    """Switching video and audio off must not change the game: same inputs, same RAM on every step."""
+    env = generate_test_env(info=DUMMY, scenario=DUMMY, obs_type=retro.Observations.RAM)
+    env.reset(seed=0)
+    em = env.unwrapped.em
+    start = em.get_state()
+    env.action_space.seed(0)
+    actions = [env.action_space.sample() for _ in range(STEPS)]
+
+    reference = _ram_trajectory(env, start, actions)
+
+    em.set_av_enable(video=False, audio=False, hard_disable_audio=True)
+    off = _ram_trajectory(env, start, actions)
+
+    em.set_av_enable()
+    on = _ram_trajectory(env, start, actions)
+    em.reset_av_enable()
+
+    np.testing.assert_array_equal(off, reference)
+    np.testing.assert_array_equal(on, reference)

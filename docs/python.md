@@ -39,6 +39,28 @@ The default observations are RGB images of the game, but you can view RAM values
    :members:
 ```
 
+### Skipping video and audio
+
+Agents that only read RAM (or look at a few frames) do not need the emulator to draw
+every frame. `env.unwrapped.em.set_av_enable(video=..., audio=..., hard_disable_audio=...)`
+answers libretro's `RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE` request, which lets cores
+that support it skip rendering and audio synthesis. The emulated game is unchanged: the
+same inputs give the same RAM on every frame.
+
+```python
+env = stable_retro.make(game=..., obs_type=stable_retro.Observations.RAM)
+env.reset()
+env.unwrapped.em.set_av_enable(video=False, audio=False, hard_disable_audio=True)
+...
+env.unwrapped.em.set_av_enable()    # draw again before reading a frame
+env.unwrapped.em.reset_av_enable()  # back to the default: request left unanswered
+```
+
+While video is off, `get_screen()` (and image observations) return the last frame
+that was drawn. The setting is per emulator and is left unanswered by default, so
+existing code behaves as before. Cores that do not read the request ignore it; among the
+bundled cores this is currently FBNeo.
+
 ## Multiplayer Environments
 
 A small number of games support multiplayer. To use this feature, pass
