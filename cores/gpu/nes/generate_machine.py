@@ -430,6 +430,19 @@ def generate():
         + "\n}\n#undef MACHINE_TABLE\n"
     )
     schema = hashlib.sha256(result.encode()).hexdigest()
+    # NROMPower maps every upper-half CPU read to CartBR. Read the same mapped
+    # page directly and update the data-bus latch. Keep the canonical core's
+    # snapshot fingerprint since this only bypasses the callback dispatch.
+    read = functions["x6502_RdMemNorm"]
+    result = result.replace(
+        read,
+        read.replace(
+            "{",
+            "{\n if (A >= 0x8000 && A <= 0xffff) return X.DB = Page[A >> 11][A];",
+            1,
+        ),
+        1,
+    )
     result += f'\nstatic const char fceumm_snapshot_schema[] = "{schema}";\n'
     (BUILD / "machine_generated.h").write_text(
         f"/* Modified FCEUmm CUDA derivative; source tree {TREE}.\n"

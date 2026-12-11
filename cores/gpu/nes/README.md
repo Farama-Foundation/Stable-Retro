@@ -36,6 +36,12 @@ IRQs and DMC DMA execute without producing PCM. The original PPU scanline
 renderer runs even with RAM observations. The original default palette and
 de-emphasis logic are quantized through the CPU core's RGB565 path.
 
+For normal 6502 reads at `$8000–$FFFF`, the NROM port reads the mapped
+program ROM page directly and updates the CPU data-bus latch. The page map
+handles both mirrored 16 KiB and full 32 KiB cartridges. Reads below
+`$8000` and DMA reads continue through FCEUmm's bus handlers. Existing
+FCEUmm GPU snapshots retain their schema and replay across this change.
+
 The current public profile remains NTSC `SuperMarioBros-Nes-v0` /
 `Level1-1`. The low-level NROM entry point also accepts original in-memory
 diagnostic ROMs. Other mappers, CHR RAM, PAL, peripherals and arbitrary public
@@ -76,5 +82,58 @@ traces with exact RAM, RGB, reward, done and info parity; three 500-frame
 host-port comparisons; and CPU/GPU DMC DMA/IRQ diagnostics. Snapshot replay
 in a fresh process, 33-console masked resets, CUDA/DLPack ownership and actual
 SB3 RAM/CNN updates also pass. Machine state is approximately 3.49 MB per
-console before output buffers and checkpoint staging. No throughput or
-end-to-end training speedup is claimed for this port.
+console before output buffers and checkpoint staging.
+
+### NROM read performance
+
+On an RTX 4060 Ti with Mario at `Level1-1`, direct program ROM reads increased
+native throughput from 25,285 to 29,673 frames/s over the CUDA build at
+`ab59200a` (+17.4%). These are medians of three runs per build at 512 consoles,
+with 64 warm-up and 64 timed frames. Each run used the same independent
+per-console action trace. Timing includes rendering and device RAM/RGB
+extraction.
+
+At 128 consoles, SB3 CNN PPO throughput increased from 3,569 to 3,759
+decisions/s across two pairs of runs. The paired gains were 8.8% and 1.9%
+with build order reversed. Each run used seed 42, four stacked gray84 frames,
+one raw frame per decision, 128 decisions per rollout per console, minibatches
+of 256 and four optimizer epochs. Timing includes two complete rollouts and
+updates after one warm-up update. All four runs produced identical final
+policy weights.
+
+### Opt-in NES launch width during PPO
+
+With direct ROM reads enabled and 2,048 Mario consoles on the RTX 4060 Ti,
+one CUDA thread per block improved SB3 PPO throughput by 5.0% over the
+four-thread default. The paired gains were 5.2% and 4.8% with
+run order reversed. Both widths used the same binary and PPO settings as above.
+Each run timed 524,288 decisions after one warm-up rollout. The timer
+synchronized CUDA at the collection and optimizer boundaries. All four
+runs produced identical final policy weights.
+
+| Threads per block | Mean collection per rollout | Mean optimizer time per rollout | PPO decisions/s |
+| ---: | ---: | ---: | ---: |
+| 4 | 24.04 s | 26.60 s | 5,176 |
+| 1 | 21.91 s | 26.33 s | 5,434 |
+
+Native stepping was also faster with one thread per block for both independent
+and shared actions at 2,048, 2,049, 2,560 and 3,072 consoles. At 1,024 consoles,
+forcing one thread reduced native throughput by 23% with independent actions.
+The backend uses the shared launch heuristic by default.
+
+To reproduce the measurements, import the qualified Mario ROM and build the
+CUDA NES extension. The PPO runs also require CUDA-enabled PyTorch, SB3 and
+OpenCV. Run the following commands sequentially from the repository root:
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m scripts.benchmark_mario_cuda native 512
+python -m scripts.benchmark_mario_cuda ppo 128
+python -m scripts.benchmark_mario_cuda ppo 2048 --execution-width 4
+python -m scripts.benchmark_mario_cuda ppo 2048 --execution-width 1
+```
+
+For the ROM-read comparison, run the first two workloads against each build
+with the same benchmark script. For the launch-width comparison, repeat the
+last two runs in reverse order. The command reports a final RAM hash in native
+mode and a final policy-weight hash in PPO mode.
