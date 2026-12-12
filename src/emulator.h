@@ -115,6 +115,7 @@ private:
 
 	// Video frame info
 	const void* m_imgData = nullptr;
+	std::vector<uint16_t> m_paddedFrame;
 	size_t m_imgPitch = 0;
 	int m_imgDepth = 0;
 

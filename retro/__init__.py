@@ -14,6 +14,7 @@ import stable_retro._retro
 import stable_retro.data
 import stable_retro.enums
 import stable_retro.examples
+import stable_retro.gpu
 import stable_retro.retro_env
 import stable_retro.scripts
 import stable_retro.testing
@@ -36,6 +37,7 @@ sys.modules["retro"] = sys.modules["stable_retro"]
 sys.modules["retro.data"] = stable_retro.data
 sys.modules["retro.scripts"] = stable_retro.scripts
 sys.modules["retro.examples"] = stable_retro.examples
+sys.modules["retro.gpu"] = stable_retro.gpu
 sys.modules["retro.import"] = stable_retro_import
 sys.modules["retro.testing"] = stable_retro.testing
 sys.modules["retro._retro"] = stable_retro._retro

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -605,6 +606,25 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 		s_loadedEmulator->m_imgData = nullptr;
 		s_loadedEmulator->m_imgPitch = 0;
 		return;
+	}
+	if (s_loadedEmulator->m_core == "32x") {
+		// PicoDrive passes the active RGB565 viewport, which may be smaller
+		// than the fixed observation. A null frame repeats the previous one.
+		if (!data)
+			return;
+		const auto& geometry = s_loadedEmulator->m_avInfo.geometry;
+		if (width < geometry.base_width || height < geometry.base_height) {
+			auto& frame = s_loadedEmulator->m_paddedFrame;
+			frame.assign(size_t(geometry.base_width) * geometry.base_height, 0);
+			const size_t rowBytes = std::min<unsigned>(width, geometry.base_width) * sizeof(uint16_t);
+			const unsigned rows = std::min<unsigned>(height, geometry.base_height);
+			for (unsigned y = 0; y < rows; ++y) {
+				memcpy(frame.data() + size_t(y) * geometry.base_width,
+				       static_cast<const uint8_t*>(data) + size_t(y) * pitch, rowBytes);
+			}
+			data = frame.data();
+			pitch = geometry.base_width * sizeof(uint16_t);
+		}
 	}
 	if (data) {
 		s_loadedEmulator->m_imgData = data;

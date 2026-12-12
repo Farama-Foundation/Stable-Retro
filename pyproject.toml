@@ -27,6 +27,8 @@ dynamic = ["version"]
 [project.optional-dependencies]
 dev = ["autopep8", "pre-commit", "pytest"]
 pettingzoo = ["pettingzoo>=1.27.0"]
+gpu-gameboy = ["wasmtime>=51,<52"]
+gpu-training = ["stable-baselines3>=2.4,<3"]
 
 [project.urls]
 Homepage = "https://github.com/Farama-Foundation/stable-retro"
