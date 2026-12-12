@@ -104,7 +104,9 @@ class ReferenceBatch:
         if not isinstance(scenario_config, dict):
             raise ValueError("GPU scenario must be a JSON object")
         self._filtered = use_restricted_actions == retro.Actions.FILTERED
-        self._action_table = self._make_action_table(scenario_config)
+        self._action_table, self._native_action_table = self._make_action_tables(
+            scenario_config,
+        )
         self.program = ScenarioProgram(
             configuration(info, "data"),
             scenario_config,
@@ -177,9 +179,13 @@ class ReferenceBatch:
             self.program.weights,
             self.program.done,
         )
-        self._action_encoder = runtime.ActionEncoder(num_envs, self._action_table)
+        self._action_encoder = runtime.ActionEncoder(
+            num_envs,
+            self._native_action_table,
+        )
 
-    def _make_action_table(self, scenario_config):
+    def _make_action_tables(self, scenario_config):
+        """Map raw button masks to public and native masks, respectively."""
         groups = scenario_config.pop(
             "actions",
             retro.get_system_info(self.system)["actions"],
@@ -193,7 +199,8 @@ class ReferenceBatch:
             raise NotImplementedError(
                 f"{self.system} GPU scenarios currently support only the no-op crop",
             )
-        return action_table(self.system, self._filtered, groups=groups)
+        masks = action_table(self.system, self._filtered, groups=groups)
+        return masks, masks
 
     def _check_open(self):
         if self._native is None:
@@ -237,8 +244,7 @@ class ReferenceBatch:
         obs = self._observation(indices)
         return obs, [{} for _ in range(len(obs))]
 
-    def encode_actions(self, actions):
-        """Return filtered masks in the platform button order."""
+    def _pack_actions(self, actions):
         actions = np.asarray(actions)
         if (
             actions.shape != (self.num_envs, self.num_buttons)
@@ -247,13 +253,19 @@ class ReferenceBatch:
             raise ValueError(
                 "Actions must be binary with shape (num_envs, num_buttons)",
             )
-        masks = np.sum(
+        return np.sum(
             actions.astype(np.uint16)
             * (1 << np.arange(self.num_buttons, dtype=np.uint16)),
             axis=1,
             dtype=np.uint16,
         )
-        return self._action_table[masks]
+
+    def encode_actions(self, actions):
+        """Return filtered uint16 masks in Stable Retro order for step_device()."""
+        return self._action_table[self._pack_actions(actions)]
+
+    def _encode_native_actions(self, actions):
+        return self._native_action_table[self._pack_actions(actions)]
 
     def _step_encoded(self, masks, active=None):
         if active is None:
@@ -282,7 +294,7 @@ class ReferenceBatch:
 
     def step(self, actions, *, with_info=True):
         self._check_ready()
-        result = self._step_encoded(self.encode_actions(actions))
+        result = self._step_encoded(self._encode_native_actions(actions))
         infos = self.get_infos() if with_info else [{} for _ in range(self.num_envs)]
         return (
             self._observation(),

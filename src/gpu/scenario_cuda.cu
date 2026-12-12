@@ -206,7 +206,6 @@ public:
 				spec[3] < 0 || spec[3] > 3 || (spec[3] < 2 && spec[1] > 4)) {
 				throw std::invalid_argument("Invalid RAM variable");
 			}
-			hasDecimal_ |= spec[3] >= 2;
 		}
 		for (py::ssize_t i = 0; i < rewards.shape(0); ++i) {
 			validateTerm(rewards.data(i), variableCount, true);
@@ -416,9 +415,9 @@ public:
 
 	void restoreState(const py::dict& state, const py::object& ram) {
 		validateState(state);
-		// Older snapshots can cache decimal values decoded from non-BCD nibbles.
-		// Rebuild the delta baseline from machine RAM and keep the saved step result.
-		const bool decodeValues = hasDecimal_ && !ram.is_none();
+		// Machine RAM determines both current values and the next delta baseline.
+		// Preserve the saved step result, which cannot be derived from RAM alone.
+		const bool decodeValues = !ram.is_none();
 		if (decodeValues) {
 			evaluateRam(ram, py::none(), nullptr, nullptr);
 		}
@@ -461,7 +460,6 @@ private:
 	}
 
 	int count_, stride_, device_;
-	bool hasDecimal_ = false;
 	Retro::Gpu::ScenarioProgram program_{};
 	Buffer<int64_t> variables_, rewardTerms_, doneTerms_, values_, previous_, scratch_;
 	int scratchRows_ = 0;

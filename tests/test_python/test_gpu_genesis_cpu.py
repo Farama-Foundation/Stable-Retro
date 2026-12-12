@@ -178,11 +178,17 @@ def test_z80_original_host_cuda_parity(oracle, count, budget):
     registers = np.zeros((count, 24), dtype=np.uint32)
     registers[:, 1] = 0x1FFE
     registers[:, 2] = (np.arange(count, dtype=np.uint32) * 3) << 8
+    device = assert_z80_parity(oracle, ram, registers, budget)
+    if budget > 3420 and count > 1:
+        assert not np.array_equal(device["ram"][0], device["ram"][1])
+
+
+def assert_z80_parity(oracle, ram, registers, budget):
     host = gpu.probe_z80(ram, registers, budget, "host")
     device = gpu.probe_z80(ram, registers, budget)
     assert_results_equal(host, device)
     assert not device["faults"].any()
-    for i in range(count):
+    for i in range(len(ram)):
         expected_ram, expected_registers = ram[i].copy(), registers[i].copy()
         expected_cycles = ctypes.c_uint32()
         oracle.reference_z80(
@@ -194,8 +200,21 @@ def test_z80_original_host_cuda_parity(oracle, count, budget):
         np.testing.assert_array_equal(device["ram"][i], expected_ram)
         np.testing.assert_array_equal(device["registers"][i], expected_registers)
         assert device["cycles"][i] == expected_cycles.value
-    if budget > 3420 and count > 1:
-        assert not np.array_equal(device["ram"][0], device["ram"][1])
+    return device
+
+
+def test_z80_irq_vectors(oracle):
+    ram = np.zeros((3, 8192), dtype=np.uint8)
+    ram[:, 0x1FF:0x201] = [0x45, 0x03]  # IM2 vector at (I << 8) | 0xff
+    registers = np.zeros((3, 24), dtype=np.uint32)
+    registers[:, 1] = 0x1FFE
+    registers[:, 15:17] = 1  # IFF1 and IFF2
+    registers[:, 18] = [0, 1, 2]  # interrupt modes
+    registers[:, 19] = 1  # I
+    registers[:, 20] = 1  # asserted IRQ
+    # Stop immediately after interrupt entry, before executing the handler.
+    device = assert_z80_parity(oracle, ram, registers, budget=1)
+    np.testing.assert_array_equal(device["registers"][:, 0], [0x38, 0x38, 0x345])
 
 
 def test_z80_irq_ei_shadow(oracle):
@@ -207,20 +226,7 @@ def test_z80_irq_ei_shadow(oracle):
     registers[:, 2] = np.arange(4, dtype=np.uint32) << 8
     registers[:, 18] = 1  # IM1
     registers[:, 20] = 1  # asserted IRQ
-    device = gpu.probe_z80(ram, registers, 3420)
-    assert not device["faults"].any()
-    for i in range(4):
-        expected_ram, expected_registers = ram[i].copy(), registers[i].copy()
-        cycles = ctypes.c_uint32()
-        oracle.reference_z80(
-            pointer(expected_ram),
-            pointer(expected_registers, ctypes.c_uint32),
-            3420,
-            ctypes.byref(cycles),
-        )
-        np.testing.assert_array_equal(device["ram"][i], expected_ram)
-        np.testing.assert_array_equal(device["registers"][i], expected_registers)
-        assert device["cycles"][i] == cycles.value
+    assert_z80_parity(oracle, ram, registers, budget=3420)
 
 
 def test_faults_are_per_instance_and_not_silent():

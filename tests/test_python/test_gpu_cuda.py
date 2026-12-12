@@ -581,4 +581,48 @@ def test_nes_cached_host_action_table_matches_cpu(reference, restricted):
                 [[(mask >> button) & 1 for button in range(gpu.num_buttons)]],
                 dtype=np.uint8,
             )
-            assert gpu.encode_actions(actions)[0] == expected
+            assert gpu.encode_actions(actions)[0] == filtered
+            assert gpu._encode_native_actions(actions)[0] == expected
+
+
+@pytest.mark.parametrize("restricted", [retro.Actions.ALL, retro.Actions.FILTERED])
+def test_nes_encoded_actions_round_trip(reference, restricted):
+    torch = (
+        import_module("torch")
+        if os.environ.get("STABLE_RETRO_REQUIRE_CUDA") == "1"
+        else pytest.importorskip("torch")
+    )
+    masks = np.arange(512, dtype=np.uint16)
+    with retro.make_vec(
+        reference,
+        len(masks),
+        use_restricted_actions=restricted,
+    ) as gpu:
+        actions = ((masks[:, None] >> np.arange(gpu.num_buttons)) & 1).astype(np.uint8)
+        gpu.reset()
+        expected = gpu.step(actions)[0]
+        encoded = gpu.encode_actions(actions)
+        assert encoded.dtype == np.uint16
+        for source in (encoded, encoded.astype(np.int64), masks):
+            gpu.reset()
+            gpu.step_device(torch.as_tensor(source, device="cuda"))
+            np.testing.assert_array_equal(gpu.get_ram(), expected)
+
+
+def test_nes_action_repeat_uses_native_buttons(reference):
+    if os.environ.get("STABLE_RETRO_REQUIRE_SB3") == "1":
+        import_module("stable_baselines3")
+    else:
+        pytest.importorskip("stable_baselines3")
+    from stable_retro.gpu.sb3 import ActionRepeatVecEnv
+
+    with retro.make_vec(reference, 2) as gpu:
+        actions = np.zeros((2, gpu.num_buttons), dtype=np.uint8)
+        actions[0, gpu.buttons.index("A")] = 1
+        actions[1, gpu.buttons.index("B")] = 1
+        gpu.reset()
+        gpu.step(actions)
+        expected = gpu.step(actions)[0]
+        env = ActionRepeatVecEnv(gpu, repeat=2)
+        env.reset()
+        np.testing.assert_array_equal(env.step(actions)[0], expected)

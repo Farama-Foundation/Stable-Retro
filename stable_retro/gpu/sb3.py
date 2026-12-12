@@ -177,7 +177,7 @@ class ActionRepeatVecEnv(GpuVecEnv):
     def step_wait(self):
         actions = self._take_actions()
         self.batch._check_ready()
-        masks = self.batch.encode_actions(actions)
+        masks = self.batch._encode_native_actions(actions)
         active = np.ones(self.num_envs, dtype=bool)
         rewards = np.zeros(self.num_envs, dtype=np.float32)
         infos = [{} for _ in range(self.num_envs)]

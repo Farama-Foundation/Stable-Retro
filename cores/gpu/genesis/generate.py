@@ -244,7 +244,7 @@ def z80():
         "#define cpu_readop_arg(a) z80_readmap[(a) >> 10][(a) & 0x03FF]",
         "",
     )
-    main = main.replace("(*Z80.irq_callback)(0)", "irq_vector")
+    main = main.replace("(*Z80.irq_callback)(0)", "this->irq_vector")
     main = main.replace("Z80.daisy = config;", "Z80.daisy = 0;")
     main = main.replace("Z80.irq_callback = irqcallback;", "Z80.irq_callback = 0;")
     main = main.replace(

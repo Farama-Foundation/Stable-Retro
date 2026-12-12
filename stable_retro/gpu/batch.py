@@ -22,12 +22,13 @@ class NesBatch(ReferenceBatch):
         },
     }
 
-    def _make_action_table(self, scenario_config):
+    def _make_action_tables(self, scenario_config):
         # FCEUmm consumes NES controller bytes in a different button order.
         masks = action_table("Nes", self._filtered)
-        return ((masks & 0xFC) | ((masks & 1) << 1) | ((masks >> 8) & 1)).astype(
+        native = ((masks & 0xFC) | ((masks & 1) << 1) | ((masks >> 8) & 1)).astype(
             "uint8",
         )
+        return masks, native
 
     def _fault_details(self, codes):
         # The diagnostic interface also records the 6502 program counter.

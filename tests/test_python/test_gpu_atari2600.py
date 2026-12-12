@@ -353,6 +353,30 @@ def test_atari_host_oracle(stella_host, game):
                     host = reset()
 
 
+def test_pong_checkpoint_rebuilds_score_baseline_from_ram(pong):
+    with retro.make_vec(pong, 1) as env:
+        env.reset()
+        initial = env.get_state()["scenario"]
+        neutral = np.zeros((1, env.num_buttons), np.uint8)
+        for _ in range(600):
+            _, rewards, _, _, infos = env.step(neutral)
+            if rewards[0]:
+                break
+        assert infos[0]["score1"] == 1
+        state = env.get_state()
+        expected_ram, expected_rewards, *_ = env.step(neutral)
+
+        # Reusing the initial score cache would count the same point twice.
+        saved = state["scenario"]
+        scenario = dict(saved, values=initial["values"], previous=initial["previous"])
+        env.set_state(dict(state, scenario=scenario))
+        assert env.get_infos() == infos
+        assert env.get_state()["scenario"] == saved
+        ram, rewards, *_ = env.step(neutral)
+        np.testing.assert_array_equal(ram, expected_ram)
+        np.testing.assert_array_equal(rewards, expected_rewards)
+
+
 def test_pong_checkpoint_fresh_process(pong):
     # Legacy Stella saves omit paddle repeat state. Restore a native save while
     # holding UP and compare the whole subsequent trajectory in a new process.

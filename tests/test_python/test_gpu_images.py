@@ -250,7 +250,7 @@ def test_native_actions_wait_for_legacy_producer_stream(
         batch.step(np.zeros_like(actions))
         assert machine_digest() != expected
         batch.set_state(initial)
-        encoded = batch.encode_actions(actions)
+        encoded = batch._encode_native_actions(actions)
         target = torch.as_tensor(encoded, device="cuda")
         pending = torch.zeros_like(target)
         view = DeviceArray(

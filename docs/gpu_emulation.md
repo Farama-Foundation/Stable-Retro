@@ -253,8 +253,14 @@ tuning nor grayscale preprocessing changes the one-frame-per-step contract.
 
 ## Device views and snapshots
 
-`step_device()` accepts contiguous CUDA uint16/int64 button masks in **Stable
-Retro button order**. Results contain
+`batch.encode_actions(actions)` packs a binary `(num_envs, num_buttons)` array
+into a NumPy `uint16` mask per console in **Stable Retro button order**. It
+applies the configured action restrictions. On NES, A is bit 8 and B is bit 0.
+The batch converts these masks to FCEUmm controller bytes internally.
+
+`step_device()` accepts contiguous CUDA uint16/int64 masks in this same order.
+You can transfer the result of `encode_actions()` to CUDA or construct the masks
+directly on the device. Results contain
 observations, rewards, terminated/truncated flags, and decoded info values as
 borrowed views supporting the CUDA array interface and DLPack on all four
 platforms, including strided NES RGB observations and boolean flags.
@@ -279,7 +285,9 @@ modify borrowed storage in place. Clone it before normalization or retention.
 `get_state()` returns a versioned whole-batch dictionary of metadata and named
 byte arrays. Genesis also accepts checkpoints containing the earlier shaped
 NumPy arrays. `set_state()` validates all fields before restoring machine and
-scenario state. Version 1 uses schema-pinned little-endian fields, replacing
+scenario state. It rebuilds scenario values and the next frame's delta baseline
+from restored RAM while preserving the saved rewards and termination flags.
+Version 1 uses schema-pinned little-endian fields, replacing
 pointers and callbacks with portable IDs within that backend's schema.
 This is not a raw dump of live device memory or a cross-compiler format.
 ROM, initial-state, scenario, platform/backend and batch
