@@ -25,8 +25,10 @@ def test_av_enable_api(generate_test_env):
     assert em.av_enable is None
     em.set_av_enable()
     assert em.av_enable == 0b0111
-    em.set_av_enable(video=False, audio=False, hard_disable_audio=True)
-    assert em.av_enable == 0b1100
+    em.set_av_enable(video=False)
+    assert em.av_enable == 0b0110
+    em.set_av_enable(video=False, audio=False)
+    assert em.av_enable == 0b0100
     em.reset_av_enable()
     assert em.av_enable is None
 
@@ -45,7 +47,7 @@ def test_av_enable_keeps_emulation_identical(generate_test_env):
     _ram_trajectory(env, start, actions)
     reference = _ram_trajectory(env, start, actions)
 
-    em.set_av_enable(video=False, audio=False, hard_disable_audio=True)
+    em.set_av_enable(video=False, audio=False)
     off = _ram_trajectory(env, start, actions)
 
     em.set_av_enable()

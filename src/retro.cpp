@@ -504,11 +504,13 @@ PYBIND11_MODULE(_retro, m) {
 		.def("set_controller_port_device", [](PyRetroEmulator& em, unsigned port, unsigned device) {
 			em.m_re.setControllerPortDevice(port, device);
 		}, py::arg("port"), py::arg("device"))
-		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio, bool fast_savestates, bool hard_disable_audio) {
-			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | (fast_savestates ? 4 : 0) | (hard_disable_audio ? 8 : 0));
-		}, py::arg("video") = true, py::arg("audio") = true, py::arg("fast_savestates") = true, py::arg("hard_disable_audio") = false,
+		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio) {
+			// Bit 2 (fast savestates) is always set: while the request is unanswered, FBNeo assumes all
+			// bits are set, so this keeps its savestates exactly as they are without the switch.
+			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | 4);
+		}, py::arg("video") = true, py::arg("audio") = true,
 			"Answer the libretro GET_AUDIO_VIDEO_ENABLE request. Cores that read it may skip rendering "
-			"(video=False) or audio synthesis (audio=False / hard_disable_audio=True); emulation is unchanged.")
+			"(video=False) or skip handing out audio (audio=False); emulation is unchanged.")
 		.def("reset_av_enable", [](PyRetroEmulator& em) { em.m_re.setAudioVideoEnable(-1); },
 			"Leave GET_AUDIO_VIDEO_ENABLE unanswered again (the default).")
 		.def_property_readonly("av_enable", [](const PyRetroEmulator& em) -> py::object {
