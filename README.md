@@ -90,6 +90,10 @@ python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 
 
 `--timesteps` sets the total training target across all environments. PPO finishes the last rollout, so the final count may be slightly higher. The example defaults to 8 environments and 100 million timesteps.
 
+After training, the example saves the model as a timestamped ZIP file in the current directory. It then runs five evaluation episodes and prints the mean and standard deviation of the returns. Use `--save-path airstriker.zip` to choose the filename and `--eval-episodes` to change the episode count.
+
+**To watch the trained agent play**, add `--play` to the command. Training and evaluation run headlessly. Playback opens a window for one additional episode.
+
 ## Documentation & Tutorials
 
 Documentation is available at [https://stable-retro.farama.org/](https://stable-retro.farama.org/) (work in progress)

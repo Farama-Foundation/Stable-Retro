@@ -1,14 +1,20 @@
 """
-Train an agent using Proximal Policy Optimization from Stable Baselines 3
+Train, save and evaluate a PPO agent with Stable-Baselines3.
 """
 
 import argparse
+import time
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
 from gymnasium.wrappers import TimeLimit
 
 import stable_retro as retro
+
+FRAME_SKIP = 4
 
 
 class StochasticFrameSkip(gym.Wrapper):
@@ -56,7 +62,7 @@ def make_retro(*, game, state=None, max_episode_steps=4500, **kwargs):
     if state is None:
         state = retro.State.DEFAULT
     env = retro.make(game, state, **kwargs)
-    env = StochasticFrameSkip(env, n=4, stickprob=0.25)
+    env = StochasticFrameSkip(env, n=FRAME_SKIP, stickprob=0.25)
     if max_episode_steps is not None:
         env = TimeLimit(env, max_episode_steps=max_episode_steps)
     return env
@@ -108,14 +114,58 @@ def parse_args(argv=None):
         default=100_000_000,
         help="total training steps across all environments, rounded up to a full rollout",
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--save-path",
+        type=Path,
+        help="model output path (omit for a timestamped ZIP in the current directory)",
+    )
+    parser.add_argument(
+        "--eval-episodes",
+        type=positive_int,
+        default=5,
+        help="number of episodes to evaluate after training",
+    )
+    parser.add_argument(
+        "--play",
+        action="store_true",
+        help="watch one episode after evaluation (requires a display)",
+    )
+    args = parser.parse_args(argv)
+    if args.save_path is not None:
+        if args.save_path.is_dir():
+            parser.error("--save-path must include a filename")
+        if not args.save_path.suffix:
+            args.save_path = args.save_path.with_suffix(".zip")
+    return args
+
+
+def play_episode(model, env):
+    """Show the full-color game at its original speed, with one action per frame skip."""
+    from stable_retro.rendering import SimpleImageViewer
+
+    step_duration = FRAME_SKIP / env.get_attr("metadata")[0]["video.frames_per_second"]
+    with closing(SimpleImageViewer()) as viewer:
+        obs = env.reset()
+        while True:
+            start = time.perf_counter()
+            viewer.imshow(env.render())
+            if not viewer.isopen:
+                break
+            action, _ = model.predict(obs, deterministic=True)
+            obs, _, done, _ = env.step(action)
+            if done[0]:
+                break
+            time.sleep(max(0, step_duration - (time.perf_counter() - start)))
 
 
 def main():
     args = parse_args()
 
     from stable_baselines3 import PPO
+    from stable_baselines3.common.evaluation import evaluate_policy
+    from stable_baselines3.common.monitor import Monitor
     from stable_baselines3.common.vec_env import (
+        DummyVecEnv,
         SubprocVecEnv,
         VecFrameStack,
         VecTransposeImage,
@@ -128,14 +178,16 @@ def main():
             scenario=args.scenario,
             render_mode="rgb_array",
         )
-        return wrap_deepmind_retro(env)
+        # Record the original episode return before clipping rewards for PPO.
+        return wrap_deepmind_retro(Monitor(env))
 
-    venv = SubprocVecEnv([make_env] * args.num_envs)
-    try:
-        venv = VecTransposeImage(VecFrameStack(venv, n_stack=4))
+    def stack_frames(venv):
+        return VecTransposeImage(VecFrameStack(venv, n_stack=4))
+
+    with closing(SubprocVecEnv([make_env] * args.num_envs)) as workers:
         model = PPO(
             policy="CnnPolicy",
-            env=venv,
+            env=stack_frames(workers),
             learning_rate=lambda f: f * 2.5e-4,
             n_steps=128,
             batch_size=32,
@@ -147,8 +199,27 @@ def main():
             verbose=1,
         )
         model.learn(total_timesteps=args.timesteps, log_interval=1)
-    finally:
-        venv.close()
+
+    path = args.save_path or Path(f"ppo-{args.game}-{datetime.now():%Y%m%d-%H%M%S}.zip")
+    model.save(path)
+    print(f"Saved model to {path}", flush=True)
+
+    with closing(DummyVecEnv([make_env])) as single_env:
+        env = stack_frames(single_env)
+        mean, std = evaluate_policy(
+            model,
+            env,
+            n_eval_episodes=args.eval_episodes,
+            deterministic=True,
+        )
+        print(
+            f"Evaluation results for {args.eval_episodes} "
+            f"{'episode' if args.eval_episodes == 1 else 'episodes'}\n"
+            f"Mean return = {mean:.2f}, standard deviation = {std:.2f}",
+        )
+        if args.play:
+            print("Playing one episode. Close the window to stop playback.")
+            play_episode(model, env)
 
 
 if __name__ == "__main__":
