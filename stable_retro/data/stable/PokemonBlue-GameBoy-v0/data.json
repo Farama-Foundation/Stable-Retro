@@ -1,0 +1,56 @@
+{
+  "info": {
+    "map": {
+      "address": 54110,
+      "type": "|u1"
+    },
+    "x": {
+      "address": 54114,
+      "type": "|u1"
+    },
+    "y": {
+      "address": 54113,
+      "type": "|u1"
+    },
+    "battle": {
+      "address": 53335,
+      "type": "|u1"
+    },
+    "enemy_hp": {
+      "address": 53222,
+      "type": ">u2"
+    },
+    "party_count": {
+      "address": 53603,
+      "type": "|u1"
+    },
+    "party1_species": {
+      "address": 53604,
+      "type": "|u1"
+    },
+    "party1_level": {
+      "address": 53644,
+      "type": "|u1"
+    },
+    "party1_hp": {
+      "address": 53612,
+      "type": ">u2"
+    },
+    "party1_max_hp": {
+      "address": 53645,
+      "type": ">u2"
+    },
+    "badges": {
+      "address": 54102,
+      "type": "|u1"
+    },
+    "money": {
+      "address": 54087,
+      "type": ">d3"
+    },
+    "bag_items": {
+      "address": 54045,
+      "type": "|u1"
+    }
+  }
+}

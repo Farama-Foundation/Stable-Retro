@@ -1,0 +1,10 @@
+{
+  "reward": {
+    "variables": {
+      "badges": {
+        "reward": 1.0
+      }
+    }
+  },
+  "done": {}
+}
