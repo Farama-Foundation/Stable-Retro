@@ -7,13 +7,6 @@ import argparse
 import gymnasium as gym
 import numpy as np
 from gymnasium.wrappers import TimeLimit
-from stable_baselines3 import PPO
-from stable_baselines3.common.atari_wrappers import ClipRewardEnv, WarpFrame
-from stable_baselines3.common.vec_env import (
-    SubprocVecEnv,
-    VecFrameStack,
-    VecTransposeImage,
-)
 
 import stable_retro as retro
 
@@ -73,41 +66,89 @@ def wrap_deepmind_retro(env):
     """
     Configure environment for retro games, using config similar to DeepMind-style Atari in openai/baseline's wrap_deepmind
     """
+    from stable_baselines3.common.atari_wrappers import ClipRewardEnv, WarpFrame
+
     env = WarpFrame(env)
     env = ClipRewardEnv(env)
     return env
 
 
+def positive_int(value):
+    value = int(value)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return value
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--game", default="Airstriker-Genesis-v0", help="game ID")
+    parser.add_argument(
+        "--state",
+        default=retro.State.DEFAULT,
+        help="initial save state",
+    )
+    parser.add_argument(
+        "--scenario",
+        default=None,
+        help="reward and termination scenario",
+    )
+    parser.add_argument(
+        "--num-envs",
+        type=positive_int,
+        default=8,
+        help="number of parallel environments",
+    )
+    parser.add_argument(
+        "--timesteps",
+        type=positive_int,
+        default=100_000_000,
+        help="total training steps across all environments, rounded up to a full rollout",
+    )
+    return parser.parse_args(argv)
+
+
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--game", default="Airstriker-Genesis")
-    parser.add_argument("--state", default=retro.State.DEFAULT)
-    parser.add_argument("--scenario", default=None)
-    args = parser.parse_args()
+    args = parse_args()
+
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.vec_env import (
+        SubprocVecEnv,
+        VecFrameStack,
+        VecTransposeImage,
+    )
 
     def make_env():
-        env = make_retro(game=args.game, state=args.state, scenario=args.scenario)
-        env = wrap_deepmind_retro(env)
-        return env
+        env = make_retro(
+            game=args.game,
+            state=args.state,
+            scenario=args.scenario,
+            render_mode="rgb_array",
+        )
+        return wrap_deepmind_retro(env)
 
-    venv = VecTransposeImage(VecFrameStack(SubprocVecEnv([make_env] * 8), n_stack=4))
-    model = PPO(
-        policy="CnnPolicy",
-        env=venv,
-        learning_rate=lambda f: f * 2.5e-4,
-        n_steps=128,
-        batch_size=32,
-        n_epochs=4,
-        gamma=0.99,
-        gae_lambda=0.95,
-        clip_range=0.1,
-        ent_coef=0.01,
-        verbose=1,
-    )
-    model.learn(
-        total_timesteps=100_000_000,
-        log_interval=1,
-    )
+    venv = SubprocVecEnv([make_env] * args.num_envs)
+    try:
+        venv = VecTransposeImage(VecFrameStack(venv, n_stack=4))
+        model = PPO(
+            policy="CnnPolicy",
+            env=venv,
+            learning_rate=lambda f: f * 2.5e-4,
+            n_steps=128,
+            batch_size=32,
+            n_epochs=4,
+            gamma=0.99,
+            gae_lambda=0.95,
+            clip_range=0.1,
+            ent_coef=0.01,
+            verbose=1,
+        )
+        model.learn(total_timesteps=args.timesteps, log_interval=1)
+    finally:
+        venv.close()
 
 
 if __name__ == "__main__":

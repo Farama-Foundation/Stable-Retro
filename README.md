@@ -79,28 +79,16 @@ For platform-specific instructions including building from source, optional core
 - [Linux Installation](docs/linux_installation.md) - Ubuntu/Debian dependencies, N64 and Dreamcast core setup, WSL2 guide
 - [macOS Installation](docs/macos_installation.md) - Apple Silicon build instructions, Homebrew dependencies
 
-## Example
+## Train a PPO agent on Airstriker
 
-'Nature CNN' model trained using PPO on Airstriker-Genesis env (rom already included in the repo)
+Stable Retro includes the Airstriker ROM. After installing Stable Retro, install Stable-Baselines3 and run the built-in PPO example with 16 parallel environments.
 
-```
-sudo apt-get update
-sudo apt-get install python3 python3-pip git zlib1g-dev libopenmpi-dev ffmpeg
-```
-You need to install a stable baselines 3 version that supports gymnasium
-```
-pip3 install git+https://github.com/Farama-Foundation/stable-retro.git
-pip3 install stable_baselines3[extra]
+```bash
+python3 -m pip install "stable-baselines3[extra]"
+python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 --timesteps 1000000
 ```
 
-Start training:
-```
-cd retro/examples
-python3 ppo.py --game='Airstriker-Genesis-v0'
-```
-
-More advanced examples:
-[https://github.com/MatPoliquin/stable-retro-scripts](https://github.com/MatPoliquin/stable-retro-scripts)
+`--timesteps` sets the total training target across all environments. PPO finishes the last rollout, so the final count may be slightly higher. The example defaults to 8 environments and 100 million timesteps.
 
 ## Documentation & Tutorials
 
