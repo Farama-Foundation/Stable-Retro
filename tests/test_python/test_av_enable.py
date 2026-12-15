@@ -1,4 +1,5 @@
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -31,6 +32,29 @@ def test_av_enable_api(generate_test_env):
     assert em.av_enable == 0b0100
     em.reset_av_enable()
     assert em.av_enable is None
+
+
+def test_get_screen_before_first_frame_with_video_disabled(tmp_path):
+    # FBNeo skips the first frame while allocating its video buffer.
+    game = "MortalKombat2-Arcade-v0"
+    try:
+        rom = retro.data.get_romfile_path(game)
+    except FileNotFoundError:
+        pytest.skip(f"{game} ROM is not installed")
+
+    path = tmp_path / "mk2.zip"
+    shutil.copyfile(rom, path)
+    em = retro.RetroEmulator(str(path))
+    em.set_av_enable(video=False)
+    em.step()
+    before = em.get_state()
+    with pytest.raises(RuntimeError, match="video is disabled"):
+        em.get_screen()
+    assert em.get_state() == before
+
+    em.reset_av_enable()
+    em.step()
+    assert em.get_screen().size > 0
 
 
 def test_av_enable_keeps_emulation_identical(generate_test_env):

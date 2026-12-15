@@ -52,14 +52,17 @@ env = stable_retro.make(game=..., obs_type=stable_retro.Observations.RAM)
 env.reset()
 env.unwrapped.em.set_av_enable(video=False, audio=False)
 ...
-env.unwrapped.em.set_av_enable()    # draw again before reading a frame
-env.unwrapped.em.reset_av_enable()  # back to the default: request left unanswered
+env.unwrapped.em.reset_av_enable()  # Restore the default behavior.
+env.step(action)  # Draw a new frame before reading the screen.
 ```
 
-While video is off, `get_screen()` (and image observations) return the last frame
-that was drawn. The setting is per emulator and is left unanswered by default, so
-existing code behaves as before. Cores that do not read the request ignore it; among the
-bundled cores this is currently FBNeo.
+When a core skips rendering, `get_screen()` and image observations return the last
+frame drawn. If you disable video before the first frame is available, `get_screen()`
+raises `RuntimeError` without advancing the game. Re-enable video and step once before
+reading the screen.
+
+The setting is per emulator. By default the request is left unanswered, so existing
+code behaves as before. FBNeo is currently the only bundled core that reads the request.
 
 ## Multiplayer Environments
 

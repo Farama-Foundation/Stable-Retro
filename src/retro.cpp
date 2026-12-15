@@ -75,6 +75,10 @@ struct PyRetroEmulator {
 		Image out(Image::Format::RGB888, data, w, h, w);
 		const void* img = m_re.getImageData();
 		if (!img) {
+			const int flags = m_re.audioVideoEnable();
+			if (flags >= 0 && !(flags & 1)) {
+				throw std::runtime_error("No frame is available while video is disabled. Enable video and step first.");
+			}
 			// Some cores (notably N64) can take a number of frames before the first CPU framebuffer is produced.
 			for (int i = 0; i < 180 && !img; ++i) {
 				m_re.run();
