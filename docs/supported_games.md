@@ -750,6 +750,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | CodeNameViper-Nes-v0 | stable |
 | Conan-Nes-v0 | stable |
 | ConquestOfTheCrystalPalace-Nes-v0 | stable |
+| Contra-Nes-v0 | stable |
 | ContraForce-Nes-v0 | stable |
 | CosmicEpsilon-Nes-v0 | stable |
 | CrossFire-Nes-v0 | stable |
@@ -844,6 +845,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | MechanizedAttack-Nes-v0 | stable |
 | MegaMan-Nes-v0 | stable |
 | MegaMan2-Nes-v0 | stable |
+| MegaMan3-Nes-v0 | stable |
 | MendelPalace-Nes-v0 | stable |
 | MetalStorm-Nes-v0 | stable |
 | Metroid-Nes-v0 | stable |
@@ -928,6 +930,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | SuperMarioBros2-Nes-v0 | stable |
 | SuperMarioBros2Japan-Nes-v0 | stable |
 | SuperMarioBros3-Nes-v0 | stable |
+| SuperMarioBrosDuckHunt-Nes-v0 | stable |
 | SuperPitfall-Nes-v0 | stable |
 | SuperStarForce-Nes-v0 | stable |
 | SuperXeviousGumpNoNazo-Nes-v0 | stable |
