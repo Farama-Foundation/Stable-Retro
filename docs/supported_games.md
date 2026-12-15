@@ -1129,6 +1129,7 @@ No bundled games found in `stable_retro/data` for this emulator core.
 
 | Game (folder name) | Dataset |
 | --- | --- |
+| KingOfFighters94-Arcade-v0 | stable |
 | MortalKombat2-Arcade-v0 | stable |
 
 ## Parallel N64 (Nintendo 64)
