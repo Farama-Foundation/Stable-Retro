@@ -75,6 +75,10 @@ struct PyRetroEmulator {
 		Image out(Image::Format::RGB888, data, w, h, w);
 		const void* img = m_re.getImageData();
 		if (!img) {
+			const int flags = m_re.audioVideoEnable();
+			if (flags >= 0 && !(flags & 1)) {
+				throw std::runtime_error("No frame is available while video is disabled. Enable video and step first.");
+			}
 			// Some cores (notably N64) can take a number of frames before the first CPU framebuffer is produced.
 			for (int i = 0; i < 180 && !img; ++i) {
 				m_re.run();
@@ -504,6 +508,22 @@ PYBIND11_MODULE(_retro, m) {
 		.def("set_controller_port_device", [](PyRetroEmulator& em, unsigned port, unsigned device) {
 			em.m_re.setControllerPortDevice(port, device);
 		}, py::arg("port"), py::arg("device"))
+		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio) {
+			// Bit 2 (fast savestates) is always set: while the request is unanswered, FBNeo assumes all
+			// bits are set, so this keeps its savestates exactly as they are without the switch.
+			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | 4);
+		}, py::arg("video") = true, py::arg("audio") = true,
+			"Answer the libretro GET_AUDIO_VIDEO_ENABLE request. Cores that read it may skip rendering "
+			"(video=False) or skip handing out audio (audio=False); emulation is unchanged.")
+		.def("reset_av_enable", [](PyRetroEmulator& em) { em.m_re.setAudioVideoEnable(-1); },
+			"Leave GET_AUDIO_VIDEO_ENABLE unanswered again (the default).")
+		.def_property_readonly("av_enable", [](const PyRetroEmulator& em) -> py::object {
+			int f = em.m_re.audioVideoEnable();
+			if (f < 0) {
+				return py::none();
+			}
+			return py::int_(f);
+		})
 		.def("step", &PyRetroEmulator::step)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
 		.def("get_state", &PyRetroEmulator::getState)
