@@ -132,10 +132,12 @@ def parse_args(argv=None):
     )
     args = parser.parse_args(argv)
     if args.save_path is not None:
-        if args.save_path.is_dir():
-            parser.error("--save-path must include a filename")
-        if not args.save_path.suffix:
+        if not args.save_path.suffix and not args.save_path.is_dir():
             args.save_path = args.save_path.with_suffix(".zip")
+        if args.save_path.is_dir():
+            parser.error(
+                f"--save-path must include a filename ({args.save_path} is a directory)",
+            )
     return args
 
 
@@ -184,12 +186,21 @@ def main():
     def stack_frames(venv):
         return VecTransposeImage(VecFrameStack(venv, n_stack=4))
 
+    n_steps = 128
+    rollout_fraction = n_steps * args.num_envs / args.timesteps
+
+    def learning_rate(progress_remaining):
+        # SB3 reports progress after collecting a rollout. Decay from its start
+        # so even a single rollout trains at the initial learning rate.
+        remaining_at_start = progress_remaining + rollout_fraction
+        return 2.5e-4 * min(1.0, max(0.0, remaining_at_start))
+
     with closing(SubprocVecEnv([make_env] * args.num_envs)) as workers:
         model = PPO(
             policy="CnnPolicy",
             env=stack_frames(workers),
-            learning_rate=lambda f: f * 2.5e-4,
-            n_steps=128,
+            learning_rate=learning_rate,
+            n_steps=n_steps,
             batch_size=32,
             n_epochs=4,
             gamma=0.99,
