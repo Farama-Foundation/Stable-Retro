@@ -376,6 +376,28 @@ also specify a string that is the name of the <code class="docutils literal notr
 
 </dd></dl>
 
+<section id="skipping-video-and-audio">
+<h3>Skipping video and audio<a class="headerlink" href="#skipping-video-and-audio" title="Link to this heading">¶</a></h3>
+<p>Agents that only read RAM (or look at a few frames) do not need the emulator to draw
+every frame. <code class="docutils literal notranslate"><span class="pre">env.unwrapped.em.set_av_enable(video=...,</span> <span class="pre">audio=...)</span></code> answers libretro’s
+<code class="docutils literal notranslate"><span class="pre">RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE</span></code> request, which lets cores that support it skip
+rendering and audio output. The emulated game is unchanged: the same inputs give the same
+RAM on every frame, and savestates behave as before.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">env</span> <span class="o">=</span> <span class="n">stable_retro</span><span class="o">.</span><span class="n">make</span><span class="p">(</span><span class="n">game</span><span class="o">=...</span><span class="p">,</span> <span class="n">obs_type</span><span class="o">=</span><span class="n">stable_retro</span><span class="o">.</span><span class="n">Observations</span><span class="o">.</span><span class="n">RAM</span><span class="p">)</span>
+<span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+<span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">set_av_enable</span><span class="p">(</span><span class="n">video</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">audio</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="o">...</span>
+<span class="n">env</span><span class="o">.</span><span class="n">unwrapped</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">reset_av_enable</span><span class="p">()</span>  <span class="c1"># Restore the default behavior.</span>
+<span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>  <span class="c1"># Draw a new frame before reading the screen.</span>
+</pre></div>
+</div>
+<p>When a core skips rendering, <code class="docutils literal notranslate"><span class="pre">get_screen()</span></code> and image observations return the last
+frame drawn. If you disable video before the first frame is available, <code class="docutils literal notranslate"><span class="pre">get_screen()</span></code>
+raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> without advancing the game. Re-enable video and step once before
+reading the screen.</p>
+<p>The setting is per emulator. By default the request is left unanswered, so existing
+code behaves as before. FBNeo is currently the only bundled core that reads the request.</p>
+</section>
 </section>
 <section id="multiplayer-environments">
 <h2>Multiplayer Environments<a class="headerlink" href="#multiplayer-environments" title="Link to this heading">¶</a></h2>
@@ -596,6 +618,7 @@ enable multiplayer in the game itself. This integration does not change
 <li><a class="reference internal" href="#stable_retro.Observations.RAM"><code class="docutils literal notranslate"><span class="pre">Observations.RAM</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#skipping-video-and-audio">Skipping video and audio</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#multiplayer-environments">Multiplayer Environments</a><ul>
