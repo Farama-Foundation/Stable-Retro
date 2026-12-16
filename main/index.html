@@ -304,24 +304,24 @@ Retro games for Reinforcement Learning
 <li><p><a class="reference internal" href="supported_emulators/"><span class="doc">Supported emulators</span></a></p></li>
 <li><p><a class="reference internal" href="supported_games/"><span class="doc">Supported games</span></a></p></li>
 </ul>
+<p>See <a class="reference internal" href="getting_started/"><span class="doc">Getting Started</span></a> for instructions on running this PPO example with the bundled Airstriker ROM.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Train an agent using Proximal Policy Optimization from Stable Baselines 3</span>
+<span class="sd">Train, save and evaluate a PPO agent with Stable-Baselines3.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">closing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">gymnasium.wrappers.time_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeLimit</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3</span><span class="w"> </span><span class="kn">import</span> <span class="n">PPO</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.atari_wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClipRewardEnv</span><span class="p">,</span> <span class="n">WarpFrame</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.vec_env</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">SubprocVecEnv</span><span class="p">,</span>
-    <span class="n">VecFrameStack</span><span class="p">,</span>
-    <span class="n">VecTransposeImage</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gymnasium.wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeLimit</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">retro</span>
+
+<span class="n">FRAME_SKIP</span> <span class="o">=</span> <span class="mi">4</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">StochasticFrameSkip</span><span class="p">(</span><span class="n">gym</span><span class="o">.</span><span class="n">Wrapper</span><span class="p">):</span>
@@ -369,7 +369,7 @@ Retro games for Reinforcement Learning
     <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">State</span><span class="o">.</span><span class="n">DEFAULT</span>
     <span class="n">env</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">make</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="n">env</span> <span class="o">=</span> <span class="n">StochasticFrameSkip</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">stickprob</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">StochasticFrameSkip</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">FRAME_SKIP</span><span class="p">,</span> <span class="n">stickprob</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">max_episode_steps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">env</span> <span class="o">=</span> <span class="n">TimeLimit</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">max_episode_steps</span><span class="o">=</span><span class="n">max_episode_steps</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">env</span>
@@ -379,41 +379,165 @@ Retro games for Reinforcement Learning
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Configure environment for retro games, using config similar to DeepMind-style Atari in openai/baseline's wrap_deepmind</span>
 <span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.atari_wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClipRewardEnv</span><span class="p">,</span> <span class="n">WarpFrame</span>
+
     <span class="n">env</span> <span class="o">=</span> <span class="n">WarpFrame</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
     <span class="n">env</span> <span class="o">=</span> <span class="n">ClipRewardEnv</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">env</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">positive_int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentTypeError</span><span class="p">(</span><span class="s2">"must be a positive integer"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span>
+        <span class="n">description</span><span class="o">=</span><span class="vm">__doc__</span><span class="p">,</span>
+        <span class="n">formatter_class</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentDefaultsHelpFormatter</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--game"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">"Airstriker-Genesis-v0"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"game ID"</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--state"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="n">retro</span><span class="o">.</span><span class="n">State</span><span class="o">.</span><span class="n">DEFAULT</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"initial save state"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--scenario"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"reward and termination scenario"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--num-envs"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">positive_int</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"number of parallel environments"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--timesteps"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">positive_int</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"total training steps across all environments, rounded up to a full rollout"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--save-path"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">Path</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"model output path (omit for a timestamped ZIP in the current directory)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--eval-episodes"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">positive_int</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"number of episodes to evaluate after training"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--play"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"watch one episode after evaluation (requires a display)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span><span class="o">.</span><span class="n">suffix</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+            <span class="n">args</span><span class="o">.</span><span class="n">save_path</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".zip"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"--save-path must include a filename (</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">save_path</span><span class="si">}</span><span class="s2"> is a directory)"</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="n">args</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">play_episode</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">env</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Show the full-color game at its original speed, with one action per frame skip."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_retro.rendering</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleImageViewer</span>
+
+    <span class="n">step_duration</span> <span class="o">=</span> <span class="n">FRAME_SKIP</span> <span class="o">/</span> <span class="n">env</span><span class="o">.</span><span class="n">get_attr</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"video.frames_per_second"</span><span class="p">]</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">SimpleImageViewer</span><span class="p">())</span> <span class="k">as</span> <span class="n">viewer</span><span class="p">:</span>
+        <span class="n">obs</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+            <span class="n">viewer</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">render</span><span class="p">())</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">viewer</span><span class="o">.</span><span class="n">isopen</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">action</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">obs</span><span class="p">,</span> <span class="n">deterministic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">obs</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">done</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">done</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+                <span class="k">break</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">step_duration</span> <span class="o">-</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">)))</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">()</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--game"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">"Airstriker-Genesis-v0"</span><span class="p">)</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--state"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">stable_retro</span><span class="o">.</span><span class="n">State</span><span class="o">.</span><span class="n">DEFAULT</span><span class="p">)</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--scenario"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">parse_args</span><span class="p">()</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3</span><span class="w"> </span><span class="kn">import</span> <span class="n">PPO</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.evaluation</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate_policy</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.monitor</span><span class="w"> </span><span class="kn">import</span> <span class="n">Monitor</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">stable_baselines3.common.vec_env</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">DummyVecEnv</span><span class="p">,</span>
+        <span class="n">SubprocVecEnv</span><span class="p">,</span>
+        <span class="n">VecFrameStack</span><span class="p">,</span>
+        <span class="n">VecTransposeImage</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">make_env</span><span class="p">():</span>
-        <span class="n">env</span> <span class="o">=</span> <span class="n">make_retro</span><span class="p">(</span><span class="n">game</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">game</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="n">scenario</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">scenario</span><span class="p">)</span>
-        <span class="n">env</span> <span class="o">=</span> <span class="n">wrap_deepmind_retro</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">env</span>
+        <span class="n">env</span> <span class="o">=</span> <span class="n">make_retro</span><span class="p">(</span>
+            <span class="n">game</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">game</span><span class="p">,</span>
+            <span class="n">state</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">state</span><span class="p">,</span>
+            <span class="n">scenario</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">scenario</span><span class="p">,</span>
+            <span class="n">render_mode</span><span class="o">=</span><span class="s2">"rgb_array"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="c1"># Record the original episode return before clipping rewards for PPO.</span>
+        <span class="k">return</span> <span class="n">wrap_deepmind_retro</span><span class="p">(</span><span class="n">Monitor</span><span class="p">(</span><span class="n">env</span><span class="p">))</span>
 
-    <span class="n">venv</span> <span class="o">=</span> <span class="n">VecTransposeImage</span><span class="p">(</span><span class="n">VecFrameStack</span><span class="p">(</span><span class="n">SubprocVecEnv</span><span class="p">([</span><span class="n">make_env</span><span class="p">]</span> <span class="o">*</span> <span class="mi">8</span><span class="p">),</span> <span class="n">n_stack</span><span class="o">=</span><span class="mi">4</span><span class="p">))</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">PPO</span><span class="p">(</span>
-        <span class="n">policy</span><span class="o">=</span><span class="s2">"CnnPolicy"</span><span class="p">,</span>
-        <span class="n">env</span><span class="o">=</span><span class="n">venv</span><span class="p">,</span>
-        <span class="n">learning_rate</span><span class="o">=</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span> <span class="o">*</span> <span class="mf">2.5e-4</span><span class="p">,</span>
-        <span class="n">n_steps</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span>
-        <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
-        <span class="n">n_epochs</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-        <span class="n">gamma</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span>
-        <span class="n">gae_lambda</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span>
-        <span class="n">clip_range</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
-        <span class="n">ent_coef</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
-        <span class="n">verbose</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">model</span><span class="o">.</span><span class="n">learn</span><span class="p">(</span>
-        <span class="n">total_timesteps</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">,</span>
-        <span class="n">log_interval</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">stack_frames</span><span class="p">(</span><span class="n">venv</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">VecTransposeImage</span><span class="p">(</span><span class="n">VecFrameStack</span><span class="p">(</span><span class="n">venv</span><span class="p">,</span> <span class="n">n_stack</span><span class="o">=</span><span class="mi">4</span><span class="p">))</span>
+
+    <span class="n">n_steps</span> <span class="o">=</span> <span class="mi">128</span>
+    <span class="n">rollout_fraction</span> <span class="o">=</span> <span class="n">n_steps</span> <span class="o">*</span> <span class="n">args</span><span class="o">.</span><span class="n">num_envs</span> <span class="o">/</span> <span class="n">args</span><span class="o">.</span><span class="n">timesteps</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">learning_rate</span><span class="p">(</span><span class="n">progress_remaining</span><span class="p">):</span>
+        <span class="c1"># SB3 reports progress after collecting a rollout. Decay from its start</span>
+        <span class="c1"># so even a single rollout trains at the initial learning rate.</span>
+        <span class="n">remaining_at_start</span> <span class="o">=</span> <span class="n">progress_remaining</span> <span class="o">+</span> <span class="n">rollout_fraction</span>
+        <span class="k">return</span> <span class="mf">2.5e-4</span> <span class="o">*</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">remaining_at_start</span><span class="p">))</span>
+
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">SubprocVecEnv</span><span class="p">([</span><span class="n">make_env</span><span class="p">]</span> <span class="o">*</span> <span class="n">args</span><span class="o">.</span><span class="n">num_envs</span><span class="p">))</span> <span class="k">as</span> <span class="n">workers</span><span class="p">:</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="n">PPO</span><span class="p">(</span>
+            <span class="n">policy</span><span class="o">=</span><span class="s2">"CnnPolicy"</span><span class="p">,</span>
+            <span class="n">env</span><span class="o">=</span><span class="n">stack_frames</span><span class="p">(</span><span class="n">workers</span><span class="p">),</span>
+            <span class="n">learning_rate</span><span class="o">=</span><span class="n">learning_rate</span><span class="p">,</span>
+            <span class="n">n_steps</span><span class="o">=</span><span class="n">n_steps</span><span class="p">,</span>
+            <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+            <span class="n">n_epochs</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+            <span class="n">gamma</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span>
+            <span class="n">gae_lambda</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span>
+            <span class="n">clip_range</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+            <span class="n">ent_coef</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+            <span class="n">verbose</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">learn</span><span class="p">(</span><span class="n">total_timesteps</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">timesteps</span><span class="p">,</span> <span class="n">log_interval</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">path</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">save_path</span> <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ppo-</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">game</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="si">:</span><span class="s2">%Y%m%d-%H%M%S</span><span class="si">}</span><span class="s2">.zip"</span><span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Saved model to </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">DummyVecEnv</span><span class="p">([</span><span class="n">make_env</span><span class="p">]))</span> <span class="k">as</span> <span class="n">single_env</span><span class="p">:</span>
+        <span class="n">env</span> <span class="o">=</span> <span class="n">stack_frames</span><span class="p">(</span><span class="n">single_env</span><span class="p">)</span>
+        <span class="n">mean</span><span class="p">,</span> <span class="n">std</span> <span class="o">=</span> <span class="n">evaluate_policy</span><span class="p">(</span>
+            <span class="n">model</span><span class="p">,</span>
+            <span class="n">env</span><span class="p">,</span>
+            <span class="n">n_eval_episodes</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">eval_episodes</span><span class="p">,</span>
+            <span class="n">deterministic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Evaluation results for </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">eval_episodes</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'episode'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">args</span><span class="o">.</span><span class="n">eval_episodes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'episodes'</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"Mean return = </span><span class="si">{</span><span class="n">mean</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, standard deviation = </span><span class="si">{</span><span class="n">std</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">play</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"Playing one episode. Close the window to stop playback."</span><span class="p">)</span>
+            <span class="n">play_episode</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
 
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>

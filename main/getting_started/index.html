@@ -372,12 +372,22 @@
 </section>
 <section id="ppo">
 <h3>PPO<a class="headerlink" href="#ppo" title="Link to this heading">¶</a></h3>
-<p>Using <a class="reference external" href="https://arxiv.org/abs/1707.06347">“Proximal Policy Optimization”</a> by Schulman et al., you can train an agent to play many of the games, though it takes awhile and is much faster with a GPU.</p>
-<p>This example requires installing <a class="reference external" href="https://github.com/DLR-RM/stable-baselines3">Stable Baselines</a>.  Once installed, you can run it:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>stable_retro.examples.ppo<span class="w"> </span>--game<span class="w"> </span>Airstriker-Genesis-v0
+<p>Train a convolutional policy on the bundled Airstriker ROM with <a class="reference external" href="https://arxiv.org/abs/1707.06347">Proximal Policy Optimization</a> (PPO) and <a class="reference external" href="https://github.com/DLR-RM/stable-baselines3">Stable-Baselines3</a>.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"stable-baselines3[extra]"</span>
+python3<span class="w"> </span>-m<span class="w"> </span>stable_retro.examples.ppo<span class="w"> </span>--game<span class="w"> </span>Airstriker-Genesis-v0<span class="w"> </span>--num-envs<span class="w"> </span><span class="m">16</span><span class="w"> </span>--timesteps<span class="w"> </span><span class="m">1000000</span>
 </pre></div>
 </div>
-<p>This will take awhile to train, but will print out progress as it goes.  More information about PPO can be found in <a class="reference external" href="https://spinningup.openai.com/en/latest/algorithms/ppo.html">Spinning Up</a>.</p>
+<p>Each environment runs in its own process without opening a game window. Use <code class="docutils literal notranslate"><span class="pre">--num-envs</span></code> to set the number of processes (default 8) and <code class="docutils literal notranslate"><span class="pre">--timesteps</span></code> to set the total training target across all environments (default 100 million).</p>
+<p>PPO collects 128 steps per environment before each update. With 16 environments, each rollout contains 2,048 steps. The example above finishes the last rollout at 1,001,472 steps.</p>
+</section>
+<section id="save-evaluate-and-watch-the-trained-agent">
+<h3>Save, evaluate and watch the trained agent<a class="headerlink" href="#save-evaluate-and-watch-the-trained-agent" title="Link to this heading">¶</a></h3>
+<p>The example saves the model in the current directory as <code class="docutils literal notranslate"><span class="pre">ppo-&lt;game&gt;-&lt;timestamp&gt;.zip</span></code> and prints its path. It then evaluates the trained policy in a fresh environment for five episodes. The reported mean and standard deviation use the original scenario rewards, before the reward clipping used in training.</p>
+<p>This command saves the model as <code class="docutils literal notranslate"><span class="pre">airstriker.zip</span></code>, evaluates it over ten episodes and opens a window to show one more episode.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>stable_retro.examples.ppo<span class="w"> </span>--game<span class="w"> </span>Airstriker-Genesis-v0<span class="w"> </span>--num-envs<span class="w"> </span><span class="m">16</span><span class="w"> </span>--timesteps<span class="w"> </span><span class="m">1000000</span><span class="w"> </span>--save-path<span class="w"> </span>airstriker.zip<span class="w"> </span>--eval-episodes<span class="w"> </span><span class="m">10</span><span class="w"> </span>--play
+</pre></div>
+</div>
+<p>Only <code class="docutils literal notranslate"><span class="pre">--play</span></code> requires a display. Close the game window to end playback early. The saved model and evaluation results are already available at that point.</p>
 </section>
 </section>
 <section id="integrations">
@@ -481,6 +491,7 @@
 <li><a class="reference internal" href="#random-agent">Random Agent</a></li>
 <li><a class="reference internal" href="#brute">Brute</a></li>
 <li><a class="reference internal" href="#ppo">PPO</a></li>
+<li><a class="reference internal" href="#save-evaluate-and-watch-the-trained-agent">Save, evaluate and watch the trained agent</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#integrations">Integrations</a></li>

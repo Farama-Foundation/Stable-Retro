@@ -105,15 +105,28 @@ This algorithm works by building up a sequence of button presses that do well in
 
 ### PPO
 
-Using [“Proximal Policy Optimization”](https://arxiv.org/abs/1707.06347) by Schulman et al., you can train an agent to play many of the games, though it takes awhile and is much faster with a GPU.
-
-This example requires installing [Stable Baselines](https://github.com/DLR-RM/stable-baselines3).  Once installed, you can run it:
+Train a convolutional policy on the bundled Airstriker ROM with [Proximal Policy Optimization](https://arxiv.org/abs/1707.06347) (PPO) and [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3).
 
 ```shell
-python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0
+python3 -m pip install "stable-baselines3[extra]"
+python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 --timesteps 1000000
 ```
 
-This will take awhile to train, but will print out progress as it goes.  More information about PPO can be found in [Spinning Up](https://spinningup.openai.com/en/latest/algorithms/ppo.html).
+Each environment runs in its own process without opening a game window. Use `--num-envs` to set the number of processes (default 8) and `--timesteps` to set the total training target across all environments (default 100 million).
+
+PPO collects 128 steps per environment before each update. With 16 environments, each rollout contains 2,048 steps. The example above finishes the last rollout at 1,001,472 steps.
+
+### Save, evaluate and watch the trained agent
+
+The example saves the model in the current directory as `ppo-<game>-<timestamp>.zip` and prints its path. It then evaluates the trained policy in a fresh environment for five episodes. The reported mean and standard deviation use the original scenario rewards, before the reward clipping used in training.
+
+This command saves the model as `airstriker.zip`, evaluates it over ten episodes and opens a window to show one more episode.
+
+```shell
+python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 --timesteps 1000000 --save-path airstriker.zip --eval-episodes 10 --play
+```
+
+Only `--play` requires a display. Close the game window to end playback early. The saved model and evaluation results are already available at that point.
 
 ## Integrations
 
