@@ -247,7 +247,7 @@ class RetroEnv(gym.Env, EzPickle):
             actions.append(ap)
         return actions
 
-    def _step_emulator(self, buttons):
+    def _step_emulator(self, buttons, *, frame_advance=False):
         for p, ap in enumerate(buttons):
             if self.movie:
                 for i in range(self.num_buttons):
@@ -255,7 +255,7 @@ class RetroEnv(gym.Env, EzPickle):
             self.em.set_button_mask(ap, p)
 
         if self.movie:
-            self.movie.step()
+            self.movie.step(frame_advance=frame_advance)
         self.em.step()
 
     def advance_frames(self, count=1, action=None):
@@ -278,7 +278,7 @@ class RetroEnv(gym.Env, EzPickle):
         else:
             buttons = self.action_to_array(action)
         for _ in range(count):
-            self._step_emulator(buttons)
+            self._step_emulator(buttons, frame_advance=True)
 
         self.data.update_ram(update_scenario=False)
         ob = self._update_obs()

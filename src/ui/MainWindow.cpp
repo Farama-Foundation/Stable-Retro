@@ -334,7 +334,7 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	m_controller = controller;
 	connect(controller, &EmulatorController::frameAvailable, screen(), &Screen::setImage);
 	connect(controller, &EmulatorController::dataUpdated, &m_dataModel, &GameDataModel::refresh);
-	connect(controller, &EmulatorController::dataUpdated, this, &MainWindow::updateScenario);
+	connect(controller, &EmulatorController::scenarioStep, this, &MainWindow::updateScenario);
 	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refresh);
 
 	connect(controller, &EmulatorController::pauseChanged, screen(), &Screen::setPaused);

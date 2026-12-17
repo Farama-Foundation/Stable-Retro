@@ -30,6 +30,7 @@ def playback_movie(
     ffmpeg_proc = None
     viewer_proc = None
     info_steps = []
+    frame_advances = []
     actions = np.empty(shape=(0, emulator.num_buttons * movie.players), dtype=bool)
     if viewer or video_file:
         video = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -192,6 +193,7 @@ def playback_movie(
         if viewer:
             viewer_proc = subprocess.Popen([viewer, "-"], stdin=ffmpeg_proc.stdout)
     frames = 0
+    steps = 0
     score = [0] * movie.players
     reward_fields = (
         ["r"] if movie.players == 1 else ["r%d" % i for i in range(movie.players)]
@@ -215,24 +217,34 @@ def playback_movie(
 
     while True:
         if movie.step():
-            keys = []
-            for p in range(movie.players):
-                for i in range(emulator.num_buttons):
-                    keys.append(movie.get_key(i, p))
+            advance = movie.is_frame_advance
+            keys = [
+                movie.get_key(i, p)
+                for p in range(movie.players)
+                for i in range(emulator.num_buttons)
+            ]
             if npy_file:
                 actions = np.vstack((actions, (keys,)))
+                frame_advances.append(advance)
         elif video_delay < 0 and frames < -video_delay:
-            keys = [0] * emulator.num_buttons
+            advance = False
+            keys = [0] * (emulator.num_buttons * movie.players)
         else:
             break
-        display, reward, terminated, truncated, info = emulator.step(keys)
-        if info_file:
-            info_steps.append(info)
-        if movie.players > 1:
-            for p in range(movie.players):
-                score[p] += reward[p]
+        if advance:
+            display = emulator.advance_frames(action=keys)
+            if info_file:
+                info_steps.append(emulator.data.lookup_all())
         else:
-            score[0] += reward
+            display, reward, terminated, truncated, info = emulator.step(keys)
+            steps += 1
+            if info_file:
+                info_steps.append(info)
+            if movie.players > 1:
+                for p in range(movie.players):
+                    score[p] += emulator.data.current_reward(p)
+            else:
+                score[0] += reward
         frames += 1
         try:
             if hasattr(signal, "SIGCHLD"):
@@ -255,26 +267,32 @@ def playback_movie(
         finally:
             if hasattr(signal, "SIGCHLD"):
                 signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+        if advance:
+            continue
         if (terminated or truncated) and not wasDone:
             if monitor_csv:
                 monitor_csv.writerow(
                     {
                         **dict(zip(reward_fields, score)),
-                        "l": frames,
+                        "l": steps,
                         "t": frames / 60.0,
                     },
                 )
             frames = 0
+            steps = 0
             score = [0] * movie.players
         wasDone = terminated or truncated
     if hasattr(signal, "SIGCHLD"):
         signal.signal(signal.SIGCHLD, signal.SIG_DFL)
-    if monitor_csv and frames:
+    if monitor_csv and steps:
         monitor_csv.writerow(
-            {**dict(zip(reward_fields, score)), "l": frames, "t": frames / 60.0},
+            {**dict(zip(reward_fields, score)), "l": steps, "t": frames / 60.0},
         )
     if npy_file:
-        kwargs = {"actions": actions}
+        kwargs = {
+            "actions": actions,
+            "frame_advance": np.asarray(frame_advances, dtype=bool),
+        }
         if info_file:
             kwargs["info"] = info_steps
         try:
@@ -302,6 +320,7 @@ def load_movie(movie_file):
         state=retro.State.NONE,
         use_restricted_actions=retro.Actions.ALL,
         players=movie.players,
+        render_mode="rgb_array",
     )
     data = movie.get_state()
     emulator.initial_state = data
@@ -378,9 +397,6 @@ def main(argv=sys.argv[1:]):
         choices=["mp4", "mp4rgb", "png", "ffv1"],
     )
     args = parser.parse_args(argv)
-    monitor_csv = None
-    monitor_file = None
-
     retro.data.add_integrations(retro.data.Integrations.ALL)
 
     if args.csv_out:
@@ -389,25 +405,29 @@ def main(argv=sys.argv[1:]):
         reward_fields = (
             ["r"] if m0.players == 1 else ["r%d" % i for i in range(m0.players)]
         )
-        monitor_file = open(args.csv_out, "w")
-        monitor_file.write(
-            '#{"t_start": 0.0, "gym_version": "gym_retro", "env_id": "%s"}\n' % game,
-        )
-        monitor_csv = csv.DictWriter(
-            monitor_file,
-            fieldnames=reward_fields + ["l", "t"],
-        )
-        monitor_csv.writeheader()
+        m0.close()
+        # --csv-out excludes --jobs. Keep the writer in the current process.
+        with open(args.csv_out, "w", newline="") as monitor_file:
+            monitor_file.write(
+                '#{"t_start": 0.0, "gym_version": "gym_retro", "env_id": "%s"}\n'
+                % game,
+            )
+            monitor_csv = csv.DictWriter(
+                monitor_file,
+                fieldnames=reward_fields + ["l", "t"],
+            )
+            monitor_csv.writeheader()
+            for movie in args.movies:
+                _play(movie, args, monitor_csv)
+        return
 
     with Executor(args.jobs or None) as pool:
         list(
             pool.map(
                 _play,
-                *zip(*[(movie, args, monitor_csv) for movie in args.movies]),
+                *zip(*[(movie, args, None) for movie in args.movies]),
             ),
         )
-    if monitor_file:
-        monitor_file.close()
 
 
 if __name__ == "__main__":

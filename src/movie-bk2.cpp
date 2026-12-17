@@ -8,6 +8,10 @@
 using namespace std;
 using namespace Retro;
 
+// One byte per input frame (1 pauses the scenario). Keep the standard BK2
+// input log unchanged so other readers can still replay the controller inputs.
+static const char* const s_frameAdvancePath = "StableRetro/FrameAdvance.bin";
+
 static const unordered_map<string, char> s_keyNames{
 	make_pair("A", 'A'),
 	make_pair("B", 'B'),
@@ -70,7 +74,8 @@ unique_ptr<Movie> MovieBK2::load(const string& path) {
 
 MovieBK2::MovieBK2(unique_ptr<Zip> zip)
 	: m_zip(move(zip))
-	, m_log(m_zip->openFile("Input Log.txt")) {
+	, m_log(m_zip->openFile("Input Log.txt"))
+	, m_frameAdvanceLog(m_zip->openFile(s_frameAdvancePath)) {
 	string platform;
 
 	Zip::File* header = m_zip->openFile("Header.txt");
@@ -131,6 +136,7 @@ MovieBK2::MovieBK2(const std::string& path, bool write, unsigned players)
 	m_players = players;
 	m_zip->open(write);
 	m_log = m_zip->openFile("Input Log.txt", write);
+	m_frameAdvanceLog = m_zip->openFile(s_frameAdvancePath, write);
 	if (write) {
 		stringstream headerText;
 		headerText << "[Input]" << endl;
@@ -234,8 +240,11 @@ bool MovieBK2::step() {
 		}
 		line << endl;
 		m_log->write(static_cast<const void*>(line.str().c_str()), line.str().size());
+		const uint8_t advance = m_frameAdvance;
+		m_frameAdvanceLog->write(&advance, sizeof(advance));
 		return true;
 	} else {
+		m_frameAdvance = false;
 		string tmp = m_log->readline();
 		while (tmp.size() && tmp[0] != '|') {
 			tmp = m_log->readline();
@@ -270,6 +279,10 @@ bool MovieBK2::step() {
 					}
 					++iter;
 				}
+			}
+			uint8_t advance = 0;
+			if (m_frameAdvanceLog && m_frameAdvanceLog->read(&advance, sizeof(advance)) == 1) {
+				m_frameAdvance = advance == 1;
 			}
 			return true;
 		}

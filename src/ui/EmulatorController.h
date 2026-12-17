@@ -58,6 +58,7 @@ signals:
 	void pauseChanged(bool);
 	void frameAvailable(const QImage&, int rotation);
 	void dataUpdated();
+	void scenarioStep();
 	void searchUpdated();
 	void movieStopped();
 	void gameChanged(const QString& path);

@@ -1,12 +1,28 @@
+import csv
 import json
+import subprocess
+import sys
+import zipfile
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 import stable_retro as retro
+from stable_retro.scripts.playback_movie import playback_movie
 
 DUMMY = str(Path(__file__).parents[1] / "dummy.json")
+
+
+@pytest.fixture
+def score_info(tmp_path):
+    # An unused RAM byte after the Dekadrive intro has initialized.
+    info = tmp_path / "data.json"
+    info.write_text(
+        json.dumps({"info": {"score": {"address": 0xFF7FFD, "type": "|u1"}}}),
+    )
+    return str(info)
 
 
 @pytest.mark.parametrize("obs_type", [retro.Observations.IMAGE, retro.Observations.RAM])
@@ -31,11 +47,7 @@ def test_frame_advance_matches_steps(generate_test_env, obs_type):
 
 
 @pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
-def test_frame_advance_scenario(generate_test_env, tmp_path):
-    info_path = tmp_path / "data.json"
-    info_path.write_text(
-        json.dumps({"info": {"score": {"address": 0xFF7FFD, "type": "|u1"}}}),
-    )
+def test_frame_advance_scenario(generate_test_env, tmp_path, score_info):
     scenario_path = tmp_path / "scenario.json"
     scenario_path.write_text(
         json.dumps(
@@ -52,7 +64,7 @@ def test_frame_advance_scenario(generate_test_env, tmp_path):
         "    return data.score == 17\n"
         "end\n",
     )
-    env = generate_test_env(info=str(info_path), scenario=str(scenario_path))
+    env = generate_test_env(info=score_info, scenario=str(scenario_path))
     env.reset()
     env.advance_frames(120)
     action = np.zeros(env.action_space.shape, dtype=np.int8)
@@ -77,11 +89,12 @@ def test_frame_advance_scenario(generate_test_env, tmp_path):
 
 @pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
 @pytest.mark.parametrize("advance", [False, True])
-def test_reset_discards_previous_episode_deltas(generate_test_env, tmp_path, advance):
-    info = tmp_path / "data.json"
-    info.write_text(
-        json.dumps({"info": {"score": {"address": 0xFF7FFD, "type": "|u1"}}}),
-    )
+def test_reset_discards_previous_episode_deltas(
+    generate_test_env,
+    tmp_path,
+    score_info,
+    advance,
+):
     scenario = tmp_path / "scenario.json"
     scenario.write_text(
         json.dumps(
@@ -93,7 +106,7 @@ def test_reset_discards_previous_episode_deltas(generate_test_env, tmp_path, adv
             },
         ),
     )
-    env = generate_test_env(info=str(info), scenario=str(scenario))
+    env = generate_test_env(info=score_info, scenario=str(scenario))
     action = np.zeros(env.action_space.shape, dtype=np.int8)
     env.reset()
     env.advance_frames(120)
@@ -136,17 +149,133 @@ def test_frame_advance_records_held_and_neutral_buttons(generate_test_env, tmp_p
 
     movie = retro.Movie(movie_path)
     env.em.set_state(movie.get_state())
-    for expected in (held, held, held, np.zeros_like(held)):
+    for frame, expected in enumerate((held, held, held, np.zeros_like(held))):
         assert movie.step()
+        assert movie.is_frame_advance == (frame > 0)
         buttons = [
             movie.get_key(i, p)
             for p in range(env.players)
             for i in range(env.num_buttons)
         ]
         np.testing.assert_array_equal(buttons, expected)
-        env.step(buttons)
+        if movie.is_frame_advance:
+            env.advance_frames(action=buttons)
+        else:
+            env.step(buttons)
     assert not movie.step()
     assert env.em.get_state() == final_state
+    movie.close()
+
+
+@pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
+@pytest.mark.parametrize("players", [1, 2])
+def test_movie_replays_scenario_pauses(
+    generate_test_env,
+    tmp_path,
+    score_info,
+    players,
+):
+    scenario = tmp_path / "scenario.json"
+    scenario.write_text(
+        json.dumps(
+            {
+                "rewards": [{"time": {"reward": 1}}, {"time": {"reward": -2}}],
+                "done": {"script": "check_done"},
+                "scripts": ["script.lua"],
+            },
+        ),
+    )
+    (tmp_path / "script.lua").write_text(
+        "function check_done()\n"
+        "    data.score = data.score + 1\n"
+        "    data.checked_frame = scenario.frame\n"
+        "    return data.score == 4\n"
+        "end\n",
+    )
+    env = generate_test_env(
+        info=score_info,
+        scenario=str(scenario),
+        players=players,
+        use_restricted_actions=retro.Actions.ALL,
+    )
+    env.reset()
+    env.advance_frames(120)
+    env.data["score"] = 0
+    env.initial_state = env.em.get_state()
+    path = str(tmp_path / "paused.bk2")
+    env.record_movie(path)
+    env.reset()
+    action = np.zeros(env.action_space.shape, dtype=np.int8)
+    env.step(action)
+    env.advance_frames(3)
+    env.step(action)
+    env.advance_frames()
+    env.stop_record()
+    final = env.em.get_state()
+    totals = [env.data.total_reward(p) for p in range(players)]
+
+    movie = retro.Movie(path)
+    assert movie.step()  # reset frame
+    env.initial_state = movie.get_state()
+    env.reset()
+    monitor = Mock()
+    actions = tmp_path / "actions.npz"
+    playback_movie(env, movie, monitor_csv=monitor, npy_file=actions)
+    movie.close()
+    assert env.em.get_state() == final
+    assert env.data["checked_frame"] == 2
+    assert [env.data.total_reward(p) for p in range(players)] == totals
+    rewards = {"r": 2} if players == 1 else {"r0": 2, "r1": -4}
+    monitor.writerow.assert_called_once_with({**rewards, "l": 2, "t": 6 / 60})
+    with np.load(actions) as replay:
+        assert len(replay["actions"]) == 6
+        np.testing.assert_array_equal(replay["frame_advance"], [0, 1, 1, 1, 0, 1])
+
+
+def test_playback_cli_counts_only_scenario_steps(tmp_path):
+    with retro.make(
+        "Airstriker-Genesis-v0",
+        record=str(tmp_path),
+        render_mode="rgb_array",
+    ) as env:
+        env.reset()
+        action = np.zeros(env.action_space.shape, dtype=np.int8)
+        env.step(action)
+        env.advance_frames(3)
+        env.step(action)
+        env.stop_record()
+
+    report = tmp_path / "report.csv"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "stable_retro.scripts.playback_movie",
+            "--no-video",
+            "--csv-out",
+            str(report),
+            str(next(tmp_path.glob("*.bk2"))),
+        ],
+        check=True,
+        timeout=30,
+    )
+    with report.open() as f:
+        next(f)  # Monitor metadata
+        (row,) = csv.DictReader(f)
+    assert int(row["l"]) == 2
+    assert float(row["t"]) == pytest.approx(5 / 60)
+
+
+def test_movie_without_frame_advance_metadata(tmp_path):
+    path = tmp_path / "legacy.bk2"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("Header.txt", "Platform GEN\nGameName homebrew\n")
+        archive.writestr("Core.bin", b"")
+        archive.writestr("Input Log.txt", "[Input]\nLogKey:#P1 B|\n|..|B|\n[/Input]")
+    movie = retro.Movie(str(path))
+    assert movie.step()
+    assert movie.get_key(0, 0)
+    assert not movie.is_frame_advance
     movie.close()
 
 
@@ -170,7 +299,8 @@ def test_discrete_action_can_be_reused(generate_test_env, writeable):
     env.step(action)
     assert action.item() == value
     np.testing.assert_array_equal(
-        env.action_to_array(action), env.action_to_array(value),
+        env.action_to_array(action),
+        env.action_to_array(value),
     )
 
 

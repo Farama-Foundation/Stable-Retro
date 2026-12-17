@@ -461,8 +461,15 @@ struct PyMovie {
 		return m_movie->getGameName();
 	}
 
-	bool step() {
+	bool step(bool frameAdvance) {
+		if (recording) {
+			m_movie->setFrameAdvance(frameAdvance);
+		}
 		return m_movie->step();
+	}
+
+	bool isFrameAdvance() const {
+		return m_movie->isFrameAdvance();
 	}
 
 	void close() {
@@ -586,7 +593,9 @@ PYBIND11_MODULE(_retro, m) {
 		.def(py::init<py::str, bool, unsigned>(), py::arg("path"), py::arg("record") = false, py::arg("players") = 1)
 		.def("configure", &PyMovie::configure)
 		.def("get_game", &PyMovie::getGameName)
-		.def("step", &PyMovie::step)
+		.def("step", &PyMovie::step, py::arg("frame_advance") = false)
+		.def_property_readonly("is_frame_advance", &PyMovie::isFrameAdvance,
+			"Whether the current input frame was recorded with scenario evaluation paused.")
 		.def("close", &PyMovie::close)
 		.def_property_readonly("players", &PyMovie::players)
 		.def("get_key", &PyMovie::getKey)

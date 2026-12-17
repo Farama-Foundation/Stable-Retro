@@ -488,9 +488,7 @@ void EmulatorController::runOnce() {
 		return;
 	}
 	runOneStep();
-	if (m_fastForward && !m_paused) {
-		runOneStep();
-		runOneStep();
+	for (int i = 1; i < 4 && m_fastForward && !m_paused; ++i) {
 		runOneStep();
 	}
 	size_t x;
@@ -565,11 +563,15 @@ void EmulatorController::runOneStep() {
 				setPaused(true);
 			}
 			stopMovie();
+			return;
 		}
 	}
 	m_re.run();
 	m_data->updateRam();
 	emit dataUpdated();
+	if (!m_movie || !m_movie->isFrameAdvance()) {
+		emit scenarioStep();
+	}
 }
 
 void EmulatorController::reloadCheats() {

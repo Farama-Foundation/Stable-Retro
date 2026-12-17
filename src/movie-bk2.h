@@ -34,6 +34,7 @@ private:
 
 	std::unique_ptr<Zip> m_zip;
 	Zip::File* m_log;
+	Zip::File* m_frameAdvanceLog;
 	std::vector<uint8_t> m_state;
 
 	std::unordered_map<char, int> m_keymap;

@@ -24,11 +24,14 @@ public:
 
 	bool getKey(int, unsigned player = 0);
 	void setKey(int key, bool, unsigned player = 0);
+	bool isFrameAdvance() const { return m_frameAdvance; }
+	void setFrameAdvance(bool advance) { m_frameAdvance = advance; }
 
 	unsigned players() const { return m_players; }
 
 protected:
 	uint16_t m_keys[MAX_PLAYERS] = { 0 };
 	unsigned m_players = 1;
+	bool m_frameAdvance = false;
 };
 }
