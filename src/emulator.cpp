@@ -553,6 +553,14 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 		}
 		return true;
 	}
+	case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+		if (s_loadedEmulator->m_avEnable < 0) {
+			return false;
+		}
+		if (data) {
+			*static_cast<int*>(data) = s_loadedEmulator->m_avEnable;
+		}
+		return true;
 #ifdef ENABLE_HW_RENDER
 	case RETRO_ENVIRONMENT_SET_HW_RENDER: {
 		auto* cb = static_cast<retro_hw_render_callback*>(data);

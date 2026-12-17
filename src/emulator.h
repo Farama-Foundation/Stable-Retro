@@ -21,6 +21,9 @@
 #ifndef RETRO_ENVIRONMENT_GET_INPUT_BITMASKS
 #define RETRO_ENVIRONMENT_GET_INPUT_BITMASKS (51 | RETRO_ENVIRONMENT_EXPERIMENTAL)
 #endif
+#ifndef RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE
+#define RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (47 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
 #ifndef RETRO_DEVICE_ID_JOYPAD_MASK
 #define RETRO_DEVICE_ID_JOYPAD_MASK 256
 #endif
@@ -82,6 +85,12 @@ public:
 	const std::vector<std::map<unsigned, std::string>>& controllerDevices() const { return m_controllerInfo; }
 	static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id);
 
+	// Answer to RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (bit 0 video, bit 1 audio, bit 2 fast
+	// savestates, bit 3 hard-disable audio). Negative: the request is left unanswered (default),
+	// so cores behave exactly as before.
+	void setAudioVideoEnable(int flags) { m_avEnable = flags; }
+	int audioVideoEnable() const { return m_avEnable; }
+
 	void clearCheats();
 	void setCheat(unsigned index, bool enabled, const char* code);
 
@@ -142,6 +151,7 @@ private:
 	uint64_t m_serializationQuirks = 0;
 	bool m_needsInitFrame = false;
 	bool m_updateGeometryFromVideoRefresh = false;
+	int m_avEnable = -1;
 
 #ifdef ENABLE_HW_RENDER
 	HWRenderContext m_hwRender;
