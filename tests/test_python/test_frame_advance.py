@@ -151,6 +151,30 @@ def test_frame_advance_records_held_and_neutral_buttons(generate_test_env, tmp_p
 
 
 @pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
+@pytest.mark.parametrize("writeable", [True, False])
+def test_discrete_action_can_be_reused(generate_test_env, writeable):
+    env = generate_test_env(
+        info=DUMMY,
+        scenario=DUMMY,
+        players=2,
+        use_restricted_actions=retro.Actions.DISCRETE,
+    )
+    env.reset()
+    value = int(env.action_space.n) - 1
+    action = np.array(value, dtype=np.int64)
+    action.flags.writeable = writeable
+    assert action in env.action_space
+
+    env.advance_frames(2, action)
+    assert action.item() == value
+    env.step(action)
+    assert action.item() == value
+    np.testing.assert_array_equal(
+        env.action_to_array(action), env.action_to_array(value),
+    )
+
+
+@pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
 def test_frame_advance_invalid_count(generate_test_env):
     env = generate_test_env(info=DUMMY, scenario=DUMMY)
     env.reset()

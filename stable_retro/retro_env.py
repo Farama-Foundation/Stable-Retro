@@ -227,8 +227,7 @@ class RetroEnv(gym.Env, EzPickle):
             action = 0
             if self.use_restricted_actions == retro.Actions.DISCRETE:
                 for combo in self.button_combos:
-                    current = a % len(combo)
-                    a //= len(combo)
+                    a, current = divmod(a, len(combo))
                     action |= combo[current]
             elif self.use_restricted_actions == retro.Actions.MULTI_DISCRETE:
                 num_combos = len(self.button_combos)
