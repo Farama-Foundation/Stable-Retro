@@ -76,6 +76,45 @@ def test_frame_advance_scenario(generate_test_env, tmp_path):
 
 
 @pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
+@pytest.mark.parametrize("advance", [False, True])
+def test_reset_discards_previous_episode_deltas(generate_test_env, tmp_path, advance):
+    info = tmp_path / "data.json"
+    info.write_text(
+        json.dumps({"info": {"score": {"address": 0xFF7FFD, "type": "|u1"}}}),
+    )
+    scenario = tmp_path / "scenario.json"
+    scenario.write_text(
+        json.dumps(
+            {
+                "reward": {"variables": {"score": {"reward": 1, "penalty": 1}}},
+                "done": {
+                    "variables": {"score": {"measurement": "delta", "op": "negative"}},
+                },
+            },
+        ),
+    )
+    env = generate_test_env(info=str(info), scenario=str(scenario))
+    action = np.zeros(env.action_space.shape, dtype=np.int8)
+    env.reset()
+    env.advance_frames(120)
+    env.data["score"] = 10
+    env.initial_state = env.em.get_state()
+    env.reset()
+    env.data["score"] = 17
+    if advance:
+        env.advance_frames(3)
+    else:
+        env.step(action)
+
+    env.reset()
+    assert env.data["score"] == 10
+    assert env.data.current_reward() == env.data.total_reward() == 0
+    assert not env.data.is_done()
+    env.data["score"] = 12
+    assert env.step(action)[1] == 2
+
+
+@pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
 def test_frame_advance_records_held_and_neutral_buttons(generate_test_env, tmp_path):
     env = generate_test_env(
         info=DUMMY,

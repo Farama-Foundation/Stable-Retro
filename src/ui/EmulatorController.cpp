@@ -366,9 +366,8 @@ void EmulatorController::start() {
 	if (!m_initialState.isEmpty()) {
 		m_re.unserialize(static_cast<void*>(m_initialState.data()), m_initialState.size());
 	}
-	m_data->updateRam();
-	m_data->updateRam();
 	m_scen->restart();
+	m_data->updateRam();
 	m_running = true;
 	schedule();
 	emit started();
