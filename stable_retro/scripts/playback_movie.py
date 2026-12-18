@@ -15,6 +15,21 @@ import numpy as np
 import stable_retro as retro
 
 
+def _movie_inputs(movie, num_buttons, min_frames):
+    """Yield recorded inputs followed by any neutral, video-only padding."""
+    count = 0
+    while movie.step():
+        keys = [
+            movie.get_key(i, p)
+            for p in range(movie.players)
+            for i in range(num_buttons)
+        ]
+        yield keys, movie.is_frame_advance
+        count += 1
+    for _ in range(count, min_frames):
+        yield None, True
+
+
 def playback_movie(
     emulator,
     movie,
@@ -192,7 +207,7 @@ def playback_movie(
             raise
         if viewer:
             viewer_proc = subprocess.Popen([viewer, "-"], stdin=ffmpeg_proc.stdout)
-    frames = 0
+    episode_frames = 0
     steps = 0
     score = [0] * movie.players
     reward_fields = (
@@ -215,25 +230,16 @@ def playback_movie(
             if not viewer_proc or viewer_proc.poll() is None:
                 ffmpeg_proc.wait()
 
-    while True:
-        if movie.step():
-            advance = movie.is_frame_advance
-            keys = [
-                movie.get_key(i, p)
-                for p in range(movie.players)
-                for i in range(emulator.num_buttons)
-            ]
+    inputs = _movie_inputs(movie, emulator.num_buttons, min_frames=-video_delay)
+    for video_frame, (keys, advance) in enumerate(inputs, start=1):
+        if keys is not None:
+            episode_frames += 1
             if npy_file:
                 actions = np.vstack((actions, (keys,)))
                 frame_advances.append(advance)
-        elif video_delay < 0 and frames < -video_delay:
-            advance = False
-            keys = [0] * (emulator.num_buttons * movie.players)
-        else:
-            break
         if advance:
             display = emulator.advance_frames(action=keys)
-            if info_file:
+            if info_file and keys is not None:
                 info_steps.append(emulator.data.lookup_all())
         else:
             display, reward, terminated, truncated, info = emulator.step(keys)
@@ -245,13 +251,12 @@ def playback_movie(
                     score[p] += emulator.data.current_reward(p)
             else:
                 score[0] += reward
-        frames += 1
         try:
             if hasattr(signal, "SIGCHLD"):
                 signal.signal(signal.SIGCHLD, killprocs)
             if viewer_proc and viewer_proc.poll() is not None:
                 break
-            if ffmpeg_proc and frames > video_delay:
+            if ffmpeg_proc and video_frame > video_delay:
                 video.sendall(bytes(display))
                 if audio:
                     sound = emulator.em.get_audio()
@@ -275,10 +280,10 @@ def playback_movie(
                     {
                         **dict(zip(reward_fields, score)),
                         "l": steps,
-                        "t": frames / 60.0,
+                        "t": episode_frames / 60.0,
                     },
                 )
-            frames = 0
+            episode_frames = 0
             steps = 0
             score = [0] * movie.players
         wasDone = terminated or truncated
@@ -286,7 +291,7 @@ def playback_movie(
         signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     if monitor_csv and steps:
         monitor_csv.writerow(
-            {**dict(zip(reward_fields, score)), "l": steps, "t": frames / 60.0},
+            {**dict(zip(reward_fields, score)), "l": steps, "t": episode_frames / 60.0},
         )
     if npy_file:
         kwargs = {
@@ -309,12 +314,23 @@ def playback_movie(
 
 
 def load_movie(movie_file):
+    """Return the environment, movie at its first gameplay input, and duration."""
     movie = retro.Movie(movie_file)
-    duration = -1
-    while movie.step():
-        duration += 1
+    duration = 0
+    skip_reset = False
+    try:
+        while movie.step():
+            if duration == 0:
+                # Before explicit start modes, a marked first input was
+                # still always gameplay, never the neutral reset frame.
+                skip_reset = movie.starts_with_reset and not movie.is_frame_advance
+            duration += 1
+    finally:
+        movie.close()
     movie = retro.Movie(movie_file)
-    movie.step()
+    if skip_reset:
+        movie.step()
+        duration -= 1
     emulator = retro.make(
         game=movie.get_game(),
         state=retro.State.NONE,
@@ -322,9 +338,17 @@ def load_movie(movie_file):
         players=movie.players,
         render_mode="rgb_array",
     )
-    data = movie.get_state()
-    emulator.initial_state = data
-    emulator.reset()
+    emulator.initial_state = movie.get_state()
+    if movie.starts_with_reset:
+        emulator.reset()
+    else:
+        # Core.bin is already immediately before the first logged input.
+        if not emulator.em.set_state(emulator.initial_state):
+            emulator.close()
+            raise RuntimeError("Could not restore movie snapshot")
+        emulator.data.reset()
+        emulator.data.update_ram(update_scenario=False)
+        emulator._update_obs()
     return emulator, movie, duration
 
 
@@ -350,7 +374,7 @@ def _play(movie, args, monitor_csv):
             emulator, m, duration = load_movie(movie)
             if args.ending is not None:
                 if args.ending < 0:
-                    delay = duration + args.ending
+                    delay = max(0, duration + args.ending)
                 else:
                     delay = -(duration + args.ending)
             else:

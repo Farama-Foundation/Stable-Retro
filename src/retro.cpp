@@ -472,6 +472,10 @@ struct PyMovie {
 		return m_movie->isFrameAdvance();
 	}
 
+	bool startsWithReset() const {
+		return m_movie->startsWithReset();
+	}
+
 	void close() {
 		m_movie->close();
 	}
@@ -494,7 +498,10 @@ struct PyMovie {
 		return py::bytes(reinterpret_cast<const char*>(data.data()), data.size());
 	}
 
-	void setState(py::bytes data) {
+	void setState(py::bytes data, bool startsWithReset) {
+		if (recording) {
+			static_cast<MovieBK2*>(m_movie.get())->setStartsWithReset(startsWithReset);
+		}
 		m_movie->setState(reinterpret_cast<uint8_t*>(PyBytes_AsString(data.ptr())), PyBytes_Size(data.ptr()));
 	}
 };
@@ -594,6 +601,8 @@ PYBIND11_MODULE(_retro, m) {
 		.def("configure", &PyMovie::configure)
 		.def("get_game", &PyMovie::getGameName)
 		.def("step", &PyMovie::step, py::arg("frame_advance") = false)
+		.def_property_readonly("starts_with_reset", &PyMovie::startsWithReset,
+			"Whether the first input represents the neutral frame within env.reset().")
 		.def_property_readonly("is_frame_advance", &PyMovie::isFrameAdvance,
 			"Whether the current input frame was recorded with scenario evaluation paused.")
 		.def("close", &PyMovie::close)
@@ -601,7 +610,7 @@ PYBIND11_MODULE(_retro, m) {
 		.def("get_key", &PyMovie::getKey)
 		.def("set_key", &PyMovie::setKey)
 		.def("get_state", &PyMovie::getState)
-		.def("set_state", &PyMovie::setState);
+		.def("set_state", &PyMovie::setState, py::arg("data"), py::arg("starts_with_reset") = false);
 
 	m.def("core_path", &::corePath, py::arg("hint") = py::none());
 	m.def("data_path", &::dataPath, py::arg("hint") = py::none());

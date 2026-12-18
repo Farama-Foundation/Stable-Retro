@@ -159,9 +159,11 @@ Stable Retro records an initial game state and a series of controller inputs
 in a compact [.bk2](https://tasvideos.org/Bizhawk/BK2Format.html) file.
 It also stores one byte per input frame in `StableRetro/FrameAdvance.bin`.
 A value of `1` marks a frame recorded by `advance_frames()`. The playback tool
-and integration UI pause scenario evaluation on these frames. Movies without
-this entry evaluate the scenario on every frame. Other BK2 readers can still
-read the standard input log, but may ignore the pause markers.
+and integration UI pause scenario evaluation on these frames. A value of
+`0` marks a normal frame. Movies without this entry evaluate the scenario
+on every frame. Playback reports an error if the entry has an invalid value
+or its length differs from the input log. Other BK2 readers can still read
+the standard input log, but may ignore the pause markers.
 
 In addition, if you wish to use the stored button presses for training, they may be useful.  For example, there are [replay files for each Sonic The Hedgehog level](https://github.com/openai/retro-movies) that were made available for the [Stable Retro Contest](https://openai.com/blog/retro-contest/).
 
@@ -180,29 +182,33 @@ while True:
     _, _, terminate, truncate, _ = env.step(env.action_space.sample())
     if terminate or truncate:
         break
+env.stop_record()
+env.close()
 ```
+
+For a complete episode, enable automatic recording or call
+`env.record_movie(path)` before `env.reset()`. The BK2 header contains
+`StableRetroStart Reset` and the first input is the neutral reset frame.
+The player evaluates this frame once to initialize the scenario.
+
+To record part of an episode, call `env.record_movie(path)` after reset.
+The header contains `StableRetroStart Snapshot`. Playback restores the
+emulator state immediately before the first recorded input, then plays
+every input, including a leading `advance_frames()`. A snapshot starts a
+fresh scenario. Earlier reward totals and Lua history are outside the clip.
 
 ### Playback
 
-For Python playback, use the same scenario as the recording. After each
-successful `movie.step()`, check `movie.is_frame_advance` to preserve the
-timing of rewards, termination checks and Lua callbacks.
+For Python playback, `load_movie()` uses the game's default scenario and
+positions the reader at the first gameplay input. For older files without a
+start mode it assumes the first input is the reset frame, unless marked as
+advanced. Check `movie.is_frame_advance` after each successful `movie.step()`
+to preserve the timing of rewards, termination checks and Lua callbacks.
 
 ```python
-import stable_retro
+from stable_retro.scripts.playback_movie import load_movie
 
-movie = stable_retro.Movie('Airstriker-Genesis-Level1-000000.bk2')
-movie.step()
-
-env = stable_retro.make(
-    game=movie.get_game(),
-    state=stable_retro.State.NONE,
-    # bk2s can contain any button presses, so allow everything
-    use_restricted_actions=stable_retro.Actions.ALL,
-    players=movie.players,
-)
-env.initial_state = movie.get_state()
-env.reset()
+env, movie, duration = load_movie("Airstriker-Genesis-v0-Level1-000000.bk2")
 
 while movie.step():
     keys = []
@@ -213,17 +219,22 @@ while movie.step():
         env.advance_frames(action=keys)
     else:
         env.step(keys)
+movie.close()
+env.close()
 ```
 
 The `playback_movie` command keeps every frame in video and action exports.
 With `--npy-actions`, the output archive includes a boolean `frame_advance`
 array aligned with `actions`. In `--csv-out` reports, episode length counts
 scenario steps and elapsed time includes the advanced frames.
+Use `--ending 60` to append 60 neutral frames to the video or
+`--ending -60` to render just the final 60 frames. Video padding skips
+scenario evaluation and leaves action, info and CSV exports unchanged.
 
 ### Render to Video
 
 This requires [ffmpeg](https://www.ffmpeg.org/) to be installed and writes the output to the directory that the input file is located in.
 
 ```shell
-python3 -m stable_retro.scripts.playback_movie Airstriker-Genesis-Level1-000000.bk2
+python3 -m stable_retro.scripts.playback_movie Airstriker-Genesis-v0-Level1-000000.bk2
 ```

@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <sstream>
+#include <stdexcept>
 
 #include "coreinfo.h"
 
@@ -75,7 +76,7 @@ unique_ptr<Movie> MovieBK2::load(const string& path) {
 MovieBK2::MovieBK2(unique_ptr<Zip> zip)
 	: m_zip(move(zip))
 	, m_log(m_zip->openFile("Input Log.txt"))
-	, m_frameAdvanceLog(m_zip->openFile(s_frameAdvancePath)) {
+	, m_frameAdvanceLog(openFrameAdvanceLog(false)) {
 	string platform;
 
 	Zip::File* header = m_zip->openFile("Header.txt");
@@ -99,6 +100,12 @@ MovieBK2::MovieBK2(unique_ptr<Zip> zip)
 		}
 		if (headerLine.compare(0, 8, "GameName") == 0) {
 			m_gameName = headerLine.substr(9);
+		}
+		if (headerLine.compare(0, 17, "StableRetroStart ") == 0) {
+			if (headerLine != "StableRetroStart Reset" && headerLine != "StableRetroStart Snapshot") {
+				throw invalid_argument("Invalid StableRetroStart in movie header");
+			}
+			m_startsWithReset = headerLine == "StableRetroStart Reset";
 		}
 	}
 
@@ -134,10 +141,13 @@ MovieBK2::MovieBK2(const std::string& path, bool write, unsigned players)
 		throw std::invalid_argument("movie players must be in 1..4");
 	}
 	m_players = players;
-	m_zip->open(write);
+	if (!m_zip->open(write)) {
+		throw runtime_error("Could not open BK2 movie: " + path);
+	}
 	m_log = m_zip->openFile("Input Log.txt", write);
-	m_frameAdvanceLog = m_zip->openFile(s_frameAdvancePath, write);
+	m_frameAdvanceLog = openFrameAdvanceLog(write);
 	if (write) {
+		m_startsWithReset = false;
 		stringstream headerText;
 		headerText << "[Input]" << endl;
 		m_log->write(static_cast<const void*>(headerText.str().c_str()), headerText.str().size());
@@ -148,6 +158,14 @@ MovieBK2::MovieBK2(const std::string& path, bool write, unsigned players)
 
 MovieBK2::~MovieBK2() {
 	close();
+}
+
+Zip::File* MovieBK2::openFrameAdvanceLog(bool write) {
+	auto* log = m_zip->openFile(s_frameAdvancePath, write);
+	if (!log && (write || m_zip->hasFile(s_frameAdvancePath))) {
+		throw runtime_error("Cannot open StableRetro/FrameAdvance.bin");
+	}
+	return log;
 }
 
 string MovieBK2::getGameName() const {
@@ -183,6 +201,12 @@ void MovieBK2::setGameName(const std::string& name) {
 	m_gameName = name;
 }
 
+void MovieBK2::setStartsWithReset(bool reset) {
+	if (!m_headerWritten) {
+		m_startsWithReset = reset;
+	}
+}
+
 void MovieBK2::writeHeader() {
 	if (m_headerWritten) {
 		return;
@@ -197,6 +221,7 @@ void MovieBK2::writeHeader() {
 	headerText << "SHA1 ?" << endl;
 	headerText << "Core ?" << endl;
 	headerText << "rerecordCount 1" << endl;
+	headerText << "StableRetroStart " << (m_startsWithReset ? "Reset" : "Snapshot") << endl;
 	header->write(static_cast<const void*>(headerText.str().c_str()), headerText.str().size());
 
 	headerText.str("LogKey:#Reset|Power|#");
@@ -250,6 +275,10 @@ bool MovieBK2::step() {
 			tmp = m_log->readline();
 		}
 		if (!tmp.size()) {
+			uint8_t extra;
+			if (m_frameAdvanceLog && m_frameAdvanceLog->read(&extra, 1) != 0) {
+				throw runtime_error("Invalid FrameAdvance.bin length or read error at end of movie");
+			}
 			return false;
 		}
 		auto iter = tmp.begin();
@@ -280,8 +309,14 @@ bool MovieBK2::step() {
 					++iter;
 				}
 			}
-			uint8_t advance = 0;
-			if (m_frameAdvanceLog && m_frameAdvanceLog->read(&advance, sizeof(advance)) == 1) {
+			if (m_frameAdvanceLog) {
+				uint8_t advance;
+				if (m_frameAdvanceLog->read(&advance, 1) != 1) {
+					throw runtime_error("Truncated or unreadable FrameAdvance.bin");
+				}
+				if (advance > 1) {
+					throw runtime_error("Invalid frame advance marker in FrameAdvance.bin");
+				}
 				m_frameAdvance = advance == 1;
 			}
 			return true;

@@ -182,6 +182,7 @@ class RetroEnv(gym.Env, EzPickle):
 
         self.use_restricted_actions = use_restricted_actions
         self.movie = None
+        self._movie_pending = False
         self.movie_id = 0
         self.movie_path = None
         if record is True:
@@ -247,7 +248,15 @@ class RetroEnv(gym.Env, EzPickle):
             actions.append(ap)
         return actions
 
+    def _start_movie(self, *, reset):
+        # The first input can come from reset() or from an already running game.
+        state = self.initial_state if reset else None
+        self.movie.set_state(state or self.em.get_state(), starts_with_reset=reset)
+        self._movie_pending = False
+
     def _step_emulator(self, buttons, *, frame_advance=False):
+        if self._movie_pending:
+            self._start_movie(reset=False)
         for p, ap in enumerate(buttons):
             if self.movie:
                 for i in range(self.num_buttons):
@@ -307,11 +316,10 @@ class RetroEnv(gym.Env, EzPickle):
 
         if self.initial_state:
             self.em.set_state(self.initial_state)
-        for p in range(self.players):
-            self.em.set_button_mask(np.zeros([self.num_buttons], np.uint8), p)
-        self.em.step()
         if self.movie_path is not None:
-            rel_statename = os.path.splitext(os.path.basename(self.statename))[0]
+            rel_statename = os.path.splitext(
+                os.path.basename(self.statename or "poweron"),
+            )[0]
             self.record_movie(
                 os.path.join(
                     self.movie_path,
@@ -319,6 +327,11 @@ class RetroEnv(gym.Env, EzPickle):
                 ),
             )
             self.movie_id += 1
+        if self._movie_pending:
+            self._start_movie(reset=True)
+        for p in range(self.players):
+            self.em.set_button_mask(np.zeros([self.num_buttons], np.uint8), p)
+        self.em.step()
         if self.movie:
             self.movie.step()
         self.data.reset()
@@ -421,11 +434,11 @@ class RetroEnv(gym.Env, EzPickle):
         """Start recording gameplay input to a BK2 movie at ``path``."""
         self.movie = retro.Movie(path, True, self.players)
         self.movie.configure(self.gamename, self.em)
-        if self.initial_state:
-            self.movie.set_state(self.initial_state)
+        self._movie_pending = True
 
     def stop_record(self):
         """Stop movie recording and clear recording state."""
+        self._movie_pending = False
         self.movie_path = None
         self.movie_id = 0
         if self.movie:

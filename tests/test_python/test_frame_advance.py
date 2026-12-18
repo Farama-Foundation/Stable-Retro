@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 import stable_retro as retro
-from stable_retro.scripts.playback_movie import playback_movie
+from stable_retro.scripts.playback_movie import load_movie, playback_movie
 
 DUMMY = str(Path(__file__).parents[1] / "dummy.json")
 
@@ -232,6 +232,108 @@ def test_movie_replays_scenario_pauses(
         np.testing.assert_array_equal(replay["frame_advance"], [0, 1, 1, 1, 0, 1])
 
 
+@pytest.mark.parametrize("start", ["reset", "after_reset", "midgame"])
+@pytest.mark.parametrize("advance", [False, True])
+def test_load_movie_preserves_first_input(tmp_path, start, advance):
+    path = str(tmp_path / "held.bk2")
+    with retro.make("Airstriker-Genesis-v0", render_mode="rgb_array") as env:
+        held = np.zeros(env.action_space.shape, dtype=np.int8)
+        held[env.buttons.index("RIGHT")] = 1
+        if start == "reset":
+            env.record_movie(path)
+        env.reset()
+        if start == "midgame":
+            env.advance_frames(12)
+        if start != "reset":
+            env.record_movie(path)
+        if advance:
+            env.advance_frames(action=held)
+        else:
+            env.step(held)
+        env.stop_record()
+        expected = env.em.get_state()
+
+    env, movie, duration = load_movie(path)
+    archive = tmp_path / "inputs.npz"
+    try:
+        assert movie.starts_with_reset == (start == "reset")
+        assert duration == 1
+        playback_movie(env, movie, npy_file=archive)
+        assert env.em.get_state() == expected
+        with np.load(archive) as inputs:
+            np.testing.assert_array_equal(inputs["actions"], [held])
+            np.testing.assert_array_equal(inputs["frame_advance"], [advance])
+    finally:
+        movie.close()
+        env.close()
+
+
+def test_ending_padding_ignores_episode_boundaries(tmp_path, monkeypatch):
+    # Repeated done transitions used to reset the padding counter forever.
+    scenario = tmp_path / "scenario.json"
+    scenario.write_text(
+        json.dumps(
+            {
+                "reward": {"time": {"reward": 1}},
+                "done": {"script": "done"},
+                "scripts": ["script.lua"],
+            },
+        ),
+    )
+    (tmp_path / "script.lua").write_text(
+        "function done() return scenario.frame % 2 == 0 end\n",
+    )
+    path = str(tmp_path / "ending.bk2")
+    with retro.make(
+        "Airstriker-Genesis-v0",
+        scenario=str(scenario),
+        render_mode="rgb_array",
+    ) as env:
+        env.record_movie(path)
+        env.reset()
+        neutral = np.zeros(env.action_space.shape, dtype=np.int8)
+        env.step(neutral)
+        env.advance_frames(3)
+        env.step(neutral)
+        env.advance_frames(2)
+        env.stop_record()
+
+        movie = retro.Movie(path)
+        assert movie.step()  # reset
+        env.reset()
+        original_step = env._step_emulator
+        frames = 0
+
+        def bounded_step(*args, **kwargs):
+            nonlocal frames
+            frames += 1
+            assert frames <= 9
+            return original_step(*args, **kwargs)
+
+        monkeypatch.setattr(env, "_step_emulator", bounded_step)
+        monitor = Mock()
+        archive = tmp_path / "inputs.npz"
+        playback_movie(
+            env,
+            movie,
+            monitor_csv=monitor,
+            npy_file=archive,
+            info_file=True,
+            video_delay=-(7 + 2),  # --ending 2
+        )
+        movie.close()
+        assert frames == 9
+        assert env.data.is_done()
+        assert env.data.total_reward() == 3  # reset and two steps
+        monitor.writerow.assert_called_once_with({"r": 2, "l": 2, "t": 5 / 60})
+        with np.load(archive, allow_pickle=True) as inputs:
+            assert len(inputs["actions"]) == len(inputs["info"]) == 7
+            np.testing.assert_array_equal(
+                inputs["frame_advance"],
+                [0, 1, 1, 1, 0, 1, 1],
+            )
+
+
 def test_playback_cli_counts_only_scenario_steps(tmp_path):
     with retro.make(
         "Airstriker-Genesis-v0",
@@ -266,6 +368,21 @@ def test_playback_cli_counts_only_scenario_steps(tmp_path):
     assert float(row["t"]) == pytest.approx(5 / 60)
 
 
+@pytest.mark.parametrize("markers", [b"", b"\x00", b"\x00\x02", b"\x00\x01\x00"])
+def test_movie_rejects_corrupt_frame_advance_metadata(tmp_path, markers):
+    path = tmp_path / "corrupt.bk2"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("Header.txt", "Platform GEN\nGameName homebrew\n")
+        archive.writestr("Core.bin", b"")
+        archive.writestr(
+            "Input Log.txt",
+            "[Input]\nLogKey:#P1 B|\n|..|.|\n|..|B|\n[/Input]",
+        )
+        archive.writestr("StableRetro/FrameAdvance.bin", markers)
+    with pytest.raises(RuntimeError, match="FrameAdvance.bin"):
+        load_movie(str(path))
+
+
 def test_movie_without_frame_advance_metadata(tmp_path):
     path = tmp_path / "legacy.bk2"
     with zipfile.ZipFile(path, "w") as archive:
@@ -277,6 +394,40 @@ def test_movie_without_frame_advance_metadata(tmp_path):
     assert movie.get_key(0, 0)
     assert not movie.is_frame_advance
     movie.close()
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_load_movie_without_start_mode(tmp_path, marked):
+    # Early pause-aware movies could omit the reset input when recorded
+    # manually. A marked first input unambiguously belongs to gameplay.
+    game = "Airstriker-Genesis-v0"
+    with retro.make(game, render_mode="rgb_array") as env:
+        initial = env.initial_state
+        env.reset()
+        held = np.zeros(env.action_space.shape, dtype=np.int8)
+        held[env.buttons.index("RIGHT")] = 1
+        env.advance_frames(action=held)
+        expected = env.em.get_state()
+
+    path = tmp_path / "legacy.bk2"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("Header.txt", f"Platform GEN\nGameName {game}\n")
+        archive.writestr("Core.bin", initial)
+        reset = "" if marked else "|..|.|\n"
+        archive.writestr(
+            "Input Log.txt",
+            f"[Input]\nLogKey:#P1 Right|\n{reset}|..|R|\n[/Input]",
+        )
+        if marked:
+            archive.writestr("StableRetro/FrameAdvance.bin", b"\x01")
+    env, movie, duration = load_movie(str(path))
+    try:
+        assert duration == 1
+        playback_movie(env, movie)
+        assert env.em.get_state() == expected
+    finally:
+        movie.close()
+        env.close()
 
 
 @pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
