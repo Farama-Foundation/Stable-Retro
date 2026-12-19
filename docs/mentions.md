@@ -1,6 +1,6 @@
 # Research Mentions
 
-Papers and theses that mention, use, or discuss Stable Retro or its predecessor, Gym Retro. To suggest an addition, please [open a GitHub issue](https://github.com/Farama-Foundation/Stable-Retro/issues).
+Papers and theses that mention Stable Retro. To suggest an addition, please [open a GitHub issue](https://github.com/Farama-Foundation/Stable-Retro/issues).
 
 ## 2026
 

@@ -155,7 +155,7 @@ CPU with `SSE3` or better
 
 ## Papers
 
-See [Research Mentions](docs/mentions.md) for the full list of papers and theses mentioning Stable Retro or its predecessor, Gym Retro.
+See [Research Mentions](docs/mentions.md) for the full list of papers and theses mentioning Stable Retro.
 
 *	[Exploration-Driven Generative Interactive Environments](https://arxiv.org/pdf/2504.02515)
 *	[Gymnasium: A Standardized Interface for Reinforcement Learning Environments](https://openreview.net/pdf?id=qPMLvJxtPK)
