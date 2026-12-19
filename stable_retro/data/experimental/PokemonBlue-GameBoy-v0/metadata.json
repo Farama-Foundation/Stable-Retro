@@ -1,0 +1,8 @@
+{
+  "default_state": "PlayersRoom",
+  "whitelist": {
+    "scenario.json": [
+      "missing done"
+    ]
+  }
+}
