@@ -42,6 +42,10 @@ jobs:
         with:
           platforms: arm64
 
+      - name: Limit PR wheels to the oldest and newest supported Python
+        if: github.event_name == 'pull_request'
+        run: echo "CIBW_SKIP=cp312-* cp313-*" >> "$GITHUB_ENV"
+
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.4.0
         env:
