@@ -1091,16 +1091,16 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | BoobyBoys-GameBoy-v0 | stable |
 | BoulderDash-GameBoy-v0 | stable |
 | BubbleGhost-GameBoy-v0 | stable |
-| CastlevaniaTheAdventure-GameBoy-v0 | stable |
 | GradiusTheInterstellarAssault-GameBoy-v0 | stable |
 | HighStakesGambling-GameBoy-v0 | stable |
-| KirbysDreamLand-GameBoy-v0 | stable |
-| PokemonBlue-GameBoy-v0 | stable |
 | Tetris-GameBoy-v0 | stable |
 | AdventureIsland-GameBoy | experimental |
 | AfterBurst-GameBoy | experimental |
 | AsterixAndObelix-GameBoy | experimental |
 | BarbieGameGirl-GameBoy | experimental |
+| CastlevaniaTheAdventure-GameBoy-v0 | experimental |
+| KirbysDreamLand-GameBoy-v0 | experimental |
+| PokemonBlue-GameBoy-v0 | experimental |
 
 ## mGBA (GBA)
 
