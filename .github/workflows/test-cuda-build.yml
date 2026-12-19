@@ -1,0 +1,64 @@
+name: Compile CUDA backends
+
+on:
+  pull_request:
+    paths: &cuda_build_paths
+      - '.github/workflows/test-cuda-build.yml'
+      - 'CMakeLists.txt'
+      - 'src/gpu/**'
+      - 'cores/gpu/**'
+      - 'cores/atari2600/stella/src/emucore/**'
+      - 'cores/atari2600/stella/license.txt'
+      - 'cores/gb/common/**'
+      - 'cores/gb/libgambatte/**'
+      - 'cores/gb/Makefile.common'
+      - 'cores/gb/COPYING'
+      - 'cores/genesis/core/**'
+      - 'cores/genesis/libretro/**'
+      - 'cores/genesis/LICENSE.txt'
+      - 'cores/nes/src/**'
+      - 'cores/nes/Copying'
+      - 'stable_retro/gpu/*_profiles.json'
+      - 'third-party/pybind11/include/**'
+      - '!**/*.md'
+  push:
+    branches: ['**']
+    paths: *cuda_build_paths
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    env:
+      CUDACXX: /usr/local/cuda-12.8/bin/nvcc
+      WASI_SDK_PREFIX: /opt/wasi-sdk
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install CUDA and Game Boy build tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 -o cuda-keyring.deb \
+            https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          echo 'd2a6b11c096396d868758b86dab1823b25e14d70333f1dfa74da5ddaf6a06dba  cuda-keyring.deb' | sha256sum --check
+          sudo dpkg -i cuda-keyring.deb
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake build-essential python3-dev zlib1g-dev libzip-dev wabt cuda-nvcc-12-8
+
+          curl --fail --location --retry 3 -o wasi-sdk.deb \
+            https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-linux.deb
+          echo '31be4b9c05bb88681091176e4e59ed2cac5f525491a0b3c89446edf8b2117c92  wasi-sdk.deb' | sha256sum --check
+          sudo dpkg -i wasi-sdk.deb
+
+      - name: Compile and link all CUDA modules without a GPU
+        run: |
+          /usr/bin/cmake -S . -B build -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DPython_EXECUTABLE=/usr/bin/python3 \
+            -DBUILD_GPU_ATARI2600=ON -DBUILD_GPU_GB=ON -DBUILD_GPU_GENESIS=ON -DBUILD_GPU_NES=ON \
+            -DSTABLE_RETRO_CUDA_ARCHITECTURES=89 -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89
+          /usr/bin/cmake --build build --parallel 2 --target \
+            stable_retro_gpu_cuda stable_retro_atari2600_cuda stable_retro_gb_cuda \
+            stable_retro_genesis_cuda stable_retro_nes_cuda

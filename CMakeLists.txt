@@ -77,6 +77,13 @@ option(ENABLE_HW_RENDER
        OFF)
 option(BUILD_FBNEO "Build FinalBurn Neo arcade core" ON)
 option(BUILD_N64 "Build Parallel N64 core (requires OpenGL headers)" ON)
+option(BUILD_GPU_ATARI2600
+       "Build the experimental CUDA Stella Atari 2600 backend" OFF)
+option(BUILD_GPU_GB "Build the experimental CUDA DMG Gambatte backend" OFF)
+option(BUILD_GPU_NES "Build the experimental CUDA NES backend" OFF)
+option(BUILD_GPU_GENESIS "Build the experimental CUDA Genesis backend" OFF)
+option(BUILD_GPU_GENESIS_PROBE
+       "Expose the explicit Genesis CUDA diagnostic build target" OFF)
 
 set(BUILD_PYTHON
     ON
@@ -496,6 +503,8 @@ if(BUILD_PYTHON)
   target_link_libraries(stable_retro retro-base ${PYBIND_LIBS}
                         ${STATIC_LDFLAGS})
 endif()
+
+add_subdirectory(src/gpu)
 
 if(BUILD_TESTS)
   enable_testing()

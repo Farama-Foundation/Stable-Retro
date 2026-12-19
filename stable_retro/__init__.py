@@ -25,6 +25,7 @@ __all__ = [
     "get_fbneo_rom_name",
     "is_fbneo_game",
     "make",
+    "make_vec",
     "RetroEnv",
 ]
 
@@ -70,6 +71,13 @@ def make(
                 f"Game not found: {game}. Did you make sure to import the ROM?",
             )
     return RetroEnv(game, state, inttype=inttype, **kwargs)
+
+
+def make_vec(game, num_envs, **kwargs):
+    """Create an opt-in experimental GPU batch without changing ``make()``."""
+    from stable_retro.gpu import make_vec as make_gpu_vec
+
+    return make_gpu_vec(game, num_envs, **kwargs)
 
 
 def get_fbneo_rom_name(game, inttype=stable_retro.data.Integrations.DEFAULT):
