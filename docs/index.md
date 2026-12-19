@@ -46,6 +46,7 @@ developing.md
 integration.md
 controllers.md
 python.md
+mentions.md
 ```
 
 [//]: # (```{toctree})
