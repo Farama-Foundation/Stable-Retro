@@ -18,7 +18,7 @@ Initialize a Retro environment for a specific game/state configuration.
 
 If you want to specify either the default state named in the game integration’s `metadata.json` or specify that you want to start from the initial power on state of the console, you can use the [`stable_retro.State`](#stable_retro.State) enum:
 
-### *class* stable_retro.State(value, names=None, \*, module=None, qualname=None, type=None, start=1, boundary=None)
+### *class* stable_retro.State(value)
 
 Special values for setting the restart state of the environment.  You can
 also specify a string that is the name of the `.state` file
@@ -35,7 +35,7 @@ Start the game at the power on screen for the emulator
 
 There are a few possible action spaces included with [`stable_retro.RetroEnv`](#stable_retro.RetroEnv):
 
-### *class* stable_retro.Actions(value, names=None, \*, module=None, qualname=None, type=None, start=1, boundary=None)
+### *class* stable_retro.Actions(value)
 
 Different settings for the action space of the environment
 
@@ -57,7 +57,7 @@ You can also create your own action spaces derived from these.  For an example, 
 
 The default observations are RGB images of the game, but you can view RAM values instead (often much smaller than the RGB images and also your agent can observe the game state more directly).  If you want variable values, any variables defined in `data.json` will appear in the `info` dict after each step.
 
-### *class* stable_retro.Observations(value, names=None, \*, module=None, qualname=None, type=None, start=1, boundary=None)
+### *class* stable_retro.Observations(value)
 
 Different settings for the observation space of the environment
 

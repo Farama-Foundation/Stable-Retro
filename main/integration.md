@@ -170,8 +170,8 @@ The integration UI helps you easily find variables and see what is going on with
 
 You can normally download the compiled UI package for your platform here:
 
-- [Windows Integration UI]()
-- [Mac Integration UI]()
+- [Windows Integration UI](TODO)
+- [Mac Integration UI](TODO)
 
 However, if those URLs no longer work, you can also download these packages from [GitHub’s Releases](https://github.com/farama-foundation/stable-retro/releases/)
 
