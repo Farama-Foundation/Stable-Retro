@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* add NES integrations for Contra, Mega Man 3 and Super Mario Bros. / Duck Hunt (USA)
+* add experimental NES integrations for Contra, Mega Man 3 and Super Mario Bros. / Duck Hunt (USA)
 * extend the Mega Man and Mega Man 2 NES integrations with more RAM variables and a start state for each Robot Master stage
 * add NES integrations for Metroid, Batman: The Video Game and Super Mario Bros. 2 (USA)
 * initialize unused save-state bytes for deterministic serialization and movie roundtrips
