@@ -982,13 +982,16 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | BadDudes-Nes | experimental |
 | BugsBunnyBirthdayBlowout-Nes | experimental |
 | Contra-Nes | experimental |
+| Contra-Nes-v0 | experimental |
 | ElevatorAction-Nes | experimental |
 | KirbysAdventure-Nes | experimental |
 | LegendOfKage-Nes | experimental |
 | LegendOfPrinceValiant-Nes | experimental |
 | MCKids-Nes | experimental |
+| MegaMan3-Nes-v0 | experimental |
 | NinjaGaiden-Nes | experimental |
 | SeikimaIIAkumaNoGyakushuu-Nes | experimental |
+| SuperMarioBrosDuckHunt-Nes-v0 | experimental |
 | TeenageMutantNinjaTurtlesIIITheManhattanProject-Nes | experimental |
 | ViceProjectDoom-Nes | experimental |
 
