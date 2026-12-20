@@ -1,6 +1,7 @@
 name: Test Stable-Retro
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -15,8 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep the full Python matrix on non-PR runs.
-        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11","3.14"]' || '["3.11","3.12","3.13","3.14"]') }}
+        python-version: ['3.11', '3.12', '3.13', '3.14']
 
     steps:
       - uses: actions/checkout@v7
