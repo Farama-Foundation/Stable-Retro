@@ -70,9 +70,9 @@ static __inline void SekRunM68k(int cyc)
 {
   // refresh slowdown handling, 2 cycles every 128 - make this 1 every 64
   // NB must be quite accurate, so handle fractions as well (c/f OutRunners)
-  static int refresh;
+  // The refresh phase follows the cycle target, including after state load.
+  int refresh = Pico.t.m68c_aim & 0x3f;
   Pico.t.m68c_cnt += (cyc + refresh) >> 6;
-  refresh = (cyc + refresh) & 0x3f;
   Pico.t.m68c_aim += cyc;
 
   SekSyncM68k(0);
