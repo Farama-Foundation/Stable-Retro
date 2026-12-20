@@ -1,0 +1,52 @@
+{
+  "info": {
+    "stage": {
+      "address": 49195,
+      "type": "|u1"
+    },
+    "sublevel": {
+      "address": 50194,
+      "type": "|u1"
+    },
+    "x_metatile": {
+      "address": 50178,
+      "type": "|u1"
+    },
+    "lives": {
+      "address": 49216,
+      "type": "|u1"
+    },
+    "score": {
+      "address": 49204,
+      "type": "<d3"
+    },
+    "timer_seconds": {
+      "address": 50230,
+      "type": "|d1"
+    },
+    "timer_minutes": {
+      "address": 50231,
+      "type": "|d1"
+    },
+    "action": {
+      "address": 50434,
+      "type": "|u1"
+    },
+    "x": {
+      "address": 50443,
+      "type": "|u1"
+    },
+    "y": {
+      "address": 50450,
+      "type": "|u1"
+    },
+    "health": {
+      "address": 50457,
+      "type": "|u1"
+    },
+    "whip": {
+      "address": 50460,
+      "type": "|u1"
+    }
+  }
+}
