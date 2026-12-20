@@ -473,6 +473,39 @@ reading the screen.</p>
 code behaves as before. FBNeo is currently the only bundled core that reads the request.</p>
 </section>
 </section>
+<section id="skipping-non-gameplay-frames">
+<h2>Skipping non-gameplay frames<a class="headerlink" href="#skipping-non-gameplay-frames" title="Link to this heading">¶</a></h2>
+<p>After reset, <code class="docutils literal notranslate"><span class="pre">env.advance_frames(count=1,</span> <span class="pre">action=None)</span></code> runs a positive integer
+number of emulator frames and returns the final image or RAM observation. All
+players release their buttons by default. Pass an action from the environment’s
+action space to hold it for the entire advance. Movies record every input frame,
+and human rendering displays the final frame.</p>
+<p>The scenario clock, reward totals, and termination state stay at their last
+evaluated values during the skip. The next <code class="docutils literal notranslate"><span class="pre">step()</span></code> measures RAM deltas from
+the final skipped frame. Lua reward and done callbacks resume on that step,
+so any history they maintain still reflects their previous call.</p>
+<p>For a known-length sequence, call <code class="docutils literal notranslate"><span class="pre">env.advance_frames(60)</span></code> to skip 60 frames.
+For a variable-length sequence, wrap the base <code class="docutils literal notranslate"><span class="pre">RetroEnv</span></code> directly, before any
+observation or action wrappers. This example assumes the game integration
+defines an <code class="docutils literal notranslate"><span class="pre">in_cutscene</span></code> RAM variable in <code class="docutils literal notranslate"><span class="pre">data.json</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SkipCutscene</span><span class="p">(</span><span class="n">gym</span><span class="o">.</span><span class="n">Wrapper</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">):</span>
+        <span class="n">obs</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">terminated</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">terminated</span> <span class="ow">or</span> <span class="n">truncated</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">info</span><span class="p">[</span><span class="s2">"in_cutscene"</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="n">obs</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">terminated</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">info</span>
+
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3600</span><span class="p">):</span>
+            <span class="n">obs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">advance_frames</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"in_cutscene"</span><span class="p">]:</span>
+                <span class="n">info</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">lookup_all</span><span class="p">())</span>
+                <span class="k">return</span> <span class="n">obs</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">terminated</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">info</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Cutscene exceeded the 3600-frame limit"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 <section id="multiplayer-environments">
 <h2>Multiplayer Environments<a class="headerlink" href="#multiplayer-environments" title="Link to this heading">¶</a></h2>
 <p>A small number of games support multiplayer. To use this feature, pass
@@ -542,7 +575,15 @@ enable multiplayer in the game itself. This integration does not change
 </section>
 <section id="replay-files">
 <h2>Replay files<a class="headerlink" href="#replay-files" title="Link to this heading">¶</a></h2>
-<p>Stable Retro can create  <a class="reference external" href="http://tasvideos.org/Bizhawk/BK2Format.html">.bk2</a> files which are recordings of an initial game state and a series of button presses.  Because the emulators are deterministic, you will see the same output each time you play back this file.  Because it only stores button presses, the file can be about 1000 times smaller than storing the full video.</p>
+<p>Stable Retro records an initial game state and a series of controller inputs
+in a compact <a class="reference external" href="https://tasvideos.org/Bizhawk/BK2Format.html">.bk2</a> file.
+It also stores one byte per input frame in <code class="docutils literal notranslate"><span class="pre">StableRetro/FrameAdvance.bin</span></code>.
+A value of <code class="docutils literal notranslate"><span class="pre">1</span></code> marks a frame recorded by <code class="docutils literal notranslate"><span class="pre">advance_frames()</span></code>. The playback tool
+and integration UI pause scenario evaluation on these frames. A value of
+<code class="docutils literal notranslate"><span class="pre">0</span></code> marks a normal frame. Movies without this entry evaluate the scenario
+on every frame. Playback reports an error if the entry has an invalid value
+or its length differs from the input log. Other BK2 readers can still read
+the standard input log, but may ignore the pause markers.</p>
 <p>In addition, if you wish to use the stored button presses for training, they may be useful.  For example, there are <a class="reference external" href="https://github.com/openai/retro-movies">replay files for each Sonic The Hedgehog level</a> that were made available for the <a class="reference external" href="https://openai.com/blog/retro-contest/">Stable Retro Contest</a>.</p>
 <p>You can create and view replay files using the <a class="reference internal" href="../integration/#integration-ui"><span class="std std-ref">The Integration UI</span></a> (Game &gt; Play Movie…).  If you want to use replay files from Python, see the following sections.</p>
 <section id="record">
@@ -556,40 +597,56 @@ enable multiplayer in the game itself. This integration does not change
     <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">terminate</span><span class="p">,</span> <span class="n">truncate</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="o">.</span><span class="n">sample</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">terminate</span> <span class="ow">or</span> <span class="n">truncate</span><span class="p">:</span>
         <span class="k">break</span>
+<span class="n">env</span><span class="o">.</span><span class="n">stop_record</span><span class="p">()</span>
+<span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </pre></div>
 </div>
+<p>For a complete episode, enable automatic recording or call
+<code class="docutils literal notranslate"><span class="pre">env.record_movie(path)</span></code> before <code class="docutils literal notranslate"><span class="pre">env.reset()</span></code>. The BK2 header contains
+<code class="docutils literal notranslate"><span class="pre">StableRetroStart</span> <span class="pre">Reset</span></code> and the first input is the neutral reset frame.
+The player evaluates this frame once to initialize the scenario.</p>
+<p>To record part of an episode, call <code class="docutils literal notranslate"><span class="pre">env.record_movie(path)</span></code> after reset.
+The header contains <code class="docutils literal notranslate"><span class="pre">StableRetroStart</span> <span class="pre">Snapshot</span></code>. Playback restores the
+emulator state immediately before the first recorded input, then plays
+every input, including a leading <code class="docutils literal notranslate"><span class="pre">advance_frames()</span></code>. A snapshot starts a
+fresh scenario. Earlier reward totals and Lua history are outside the clip.</p>
 </section>
 <section id="playback">
 <h3>Playback<a class="headerlink" href="#playback" title="Link to this heading">¶</a></h3>
-<p>Given a <code class="docutils literal notranslate"><span class="pre">.bk2</span></code> file you can load it in python and either play it back or use the actions for training.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro</span>
+<p>For Python playback, <code class="docutils literal notranslate"><span class="pre">load_movie()</span></code> uses the game’s default scenario and
+positions the reader at the first gameplay input. For older files without a
+start mode it assumes the first input is the reset frame, unless marked as
+advanced. Check <code class="docutils literal notranslate"><span class="pre">movie.is_frame_advance</span></code> after each successful <code class="docutils literal notranslate"><span class="pre">movie.step()</span></code>
+to preserve the timing of rewards, termination checks and Lua callbacks.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">stable_retro.scripts.playback_movie</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_movie</span>
 
-<span class="n">movie</span> <span class="o">=</span> <span class="n">stable_retro</span><span class="o">.</span><span class="n">Movie</span><span class="p">(</span><span class="s1">'Airstriker-Genesis-Level1-000000.bk2'</span><span class="p">)</span>
-<span class="n">movie</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-
-<span class="n">env</span> <span class="o">=</span> <span class="n">stable_retro</span><span class="o">.</span><span class="n">make</span><span class="p">(</span>
-    <span class="n">game</span><span class="o">=</span><span class="n">movie</span><span class="o">.</span><span class="n">get_game</span><span class="p">(),</span>
-    <span class="n">state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-    <span class="c1"># bk2s can contain any button presses, so allow everything</span>
-    <span class="n">use_restricted_actions</span><span class="o">=</span><span class="n">stable_retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">ALL</span><span class="p">,</span>
-    <span class="n">players</span><span class="o">=</span><span class="n">movie</span><span class="o">.</span><span class="n">players</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="n">env</span><span class="o">.</span><span class="n">initial_state</span> <span class="o">=</span> <span class="n">movie</span><span class="o">.</span><span class="n">get_state</span><span class="p">()</span>
-<span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+<span class="n">env</span><span class="p">,</span> <span class="n">movie</span><span class="p">,</span> <span class="n">duration</span> <span class="o">=</span> <span class="n">load_movie</span><span class="p">(</span><span class="s2">"Airstriker-Genesis-v0-Level1-000000.bk2"</span><span class="p">)</span>
 
 <span class="k">while</span> <span class="n">movie</span><span class="o">.</span><span class="n">step</span><span class="p">():</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">movie</span><span class="o">.</span><span class="n">players</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">num_buttons</span><span class="p">):</span>
             <span class="n">keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">movie</span><span class="o">.</span><span class="n">get_key</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">p</span><span class="p">))</span>
-    <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">movie</span><span class="o">.</span><span class="n">is_frame_advance</span><span class="p">:</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">advance_frames</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="n">keys</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+<span class="n">movie</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="n">env</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </pre></div>
 </div>
+<p>The <code class="docutils literal notranslate"><span class="pre">playback_movie</span></code> command keeps every frame in video and action exports.
+With <code class="docutils literal notranslate"><span class="pre">--npy-actions</span></code>, the output archive includes a boolean <code class="docutils literal notranslate"><span class="pre">frame_advance</span></code>
+array aligned with <code class="docutils literal notranslate"><span class="pre">actions</span></code>. In <code class="docutils literal notranslate"><span class="pre">--csv-out</span></code> reports, episode length counts
+scenario steps and elapsed time includes the advanced frames.
+Use <code class="docutils literal notranslate"><span class="pre">--ending</span> <span class="pre">60</span></code> to append 60 neutral frames to the video or
+<code class="docutils literal notranslate"><span class="pre">--ending</span> <span class="pre">-60</span></code> to render just the final 60 frames. Video padding skips
+scenario evaluation and leaves action, info and CSV exports unchanged.</p>
 </section>
 <section id="render-to-video">
 <h3>Render to Video<a class="headerlink" href="#render-to-video" title="Link to this heading">¶</a></h3>
 <p>This requires <a class="reference external" href="https://www.ffmpeg.org/">ffmpeg</a> to be installed and writes the output to the directory that the input file is located in.</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>stable_retro.scripts.playback_movie<span class="w"> </span>Airstriker-Genesis-Level1-000000.bk2
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>-m<span class="w"> </span>stable_retro.scripts.playback_movie<span class="w"> </span>Airstriker-Genesis-v0-Level1-000000.bk2
 </pre></div>
 </div>
 </section>
@@ -695,6 +752,7 @@ enable multiplayer in the game itself. This integration does not change
 <li><a class="reference internal" href="#skipping-video-and-audio">Skipping video and audio</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#skipping-non-gameplay-frames">Skipping non-gameplay frames</a></li>
 <li><a class="reference internal" href="#multiplayer-environments">Multiplayer Environments</a><ul>
 <li><a class="reference internal" href="#pettingzoo">PettingZoo</a></li>
 </ul>
