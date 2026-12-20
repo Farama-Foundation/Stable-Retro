@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* add experimental Game Boy integrations for Castlevania: The Adventure, Kirby's Dream Land and Pokemon Blue
 * add an experimental FBNeo (Arcade) integration for The King of Fighters '94
 * add NES integrations for Metroid, Batman: The Video Game and Super Mario Bros. 2 (USA)
 * add experimental NES integrations for Contra, Mega Man 3 and Super Mario Bros. / Duck Hunt (USA)

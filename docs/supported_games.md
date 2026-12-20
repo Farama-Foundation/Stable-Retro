@@ -1101,6 +1101,9 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | AfterBurst-GameBoy | experimental |
 | AsterixAndObelix-GameBoy | experimental |
 | BarbieGameGirl-GameBoy | experimental |
+| CastlevaniaTheAdventure-GameBoy-v0 | experimental |
+| KirbysDreamLand-GameBoy-v0 | experimental |
+| PokemonBlue-GameBoy-v0 | experimental |
 
 ## mGBA (GBA)
 
