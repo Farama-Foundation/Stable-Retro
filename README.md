@@ -155,7 +155,7 @@ CPU with `SSE3` or better
 
 ## Papers
 
-List of papers mentioning stable-retro. If you want your paper to be added here please open a github issue.
+See [Research Mentions](docs/mentions.md) for the full list of papers and theses mentioning Stable Retro.
 
 *	[Exploration-Driven Generative Interactive Environments](https://arxiv.org/pdf/2504.02515)
 *	[Gymnasium: A Standardized Interface for Reinforcement Learning Environments](https://openreview.net/pdf?id=qPMLvJxtPK)
