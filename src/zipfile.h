@@ -34,6 +34,7 @@ public:
 
 	bool open(bool readwrite = false);
 	void close();
+	bool hasFile(const std::string& name) const;
 
 	File* openFile(const std::string& name, bool write = false);
 

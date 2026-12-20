@@ -18,6 +18,7 @@ public:
 
 	void loadKeymap(const std::string& platform);
 	void setGameName(const std::string& name);
+	void setStartsWithReset(bool reset);
 	void writeHeader();
 
 	static std::unique_ptr<Movie> load(const std::string& path);
@@ -31,9 +32,11 @@ public:
 
 private:
 	void loadState();
+	Zip::File* openFrameAdvanceLog(bool write);
 
 	std::unique_ptr<Zip> m_zip;
 	Zip::File* m_log;
+	Zip::File* m_frameAdvanceLog;
 	std::vector<uint8_t> m_state;
 
 	std::unordered_map<char, int> m_keymap;

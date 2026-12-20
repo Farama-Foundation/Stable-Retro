@@ -182,6 +182,7 @@ class RetroEnv(gym.Env, EzPickle):
 
         self.use_restricted_actions = use_restricted_actions
         self.movie = None
+        self._movie_pending = False
         self.movie_id = 0
         self.movie_path = None
         if record is True:
@@ -227,8 +228,7 @@ class RetroEnv(gym.Env, EzPickle):
             action = 0
             if self.use_restricted_actions == retro.Actions.DISCRETE:
                 for combo in self.button_combos:
-                    current = a % len(combo)
-                    a //= len(combo)
+                    a, current = divmod(a, len(combo))
                     action |= combo[current]
             elif self.use_restricted_actions == retro.Actions.MULTI_DISCRETE:
                 num_combos = len(self.button_combos)
@@ -248,20 +248,59 @@ class RetroEnv(gym.Env, EzPickle):
             actions.append(ap)
         return actions
 
-    def step(self, a):
-        """Advance one emulator frame and return Gymnasium step outputs."""
-        if self.img is None and self.ram is None:
-            raise RuntimeError("Please call env.reset() before env.step()")
+    def _start_movie(self, *, reset):
+        # The first input can come from reset() or from an already running game.
+        state = self.initial_state if reset else None
+        self.movie.set_state(state or self.em.get_state(), starts_with_reset=reset)
+        self._movie_pending = False
 
-        for p, ap in enumerate(self.action_to_array(a)):
+    def _step_emulator(self, buttons, *, frame_advance=False):
+        if self._movie_pending:
+            self._start_movie(reset=False)
+        for p, ap in enumerate(buttons):
             if self.movie:
                 for i in range(self.num_buttons):
                     self.movie.set_key(i, ap[i], p)
             self.em.set_button_mask(ap, p)
 
         if self.movie:
-            self.movie.step()
+            self.movie.step(frame_advance=frame_advance)
         self.em.step()
+
+    def advance_frames(self, count=1, action=None):
+        """Emulate count frames with a held action and return the final observation.
+
+        Omit action to release all buttons. Scenario evaluation pauses during
+        the advance, and the last frame becomes the baseline for RAM deltas.
+        """
+        if self.img is None and self.ram is None:
+            raise RuntimeError("Please call env.reset() before env.advance_frames()")
+        if (
+            isinstance(count, bool)
+            or not isinstance(count, (int, np.integer))
+            or count < 1
+        ):
+            raise ValueError("count must be a positive integer")
+
+        if action is None:
+            buttons = np.zeros((self.players, self.num_buttons), dtype=np.uint8)
+        else:
+            buttons = self.action_to_array(action)
+        for _ in range(count):
+            self._step_emulator(buttons, frame_advance=True)
+
+        self.data.update_ram(update_scenario=False)
+        ob = self._update_obs()
+        if self.render_mode == "human":
+            self.render()
+        return ob
+
+    def step(self, a):
+        """Advance one emulator frame and return Gymnasium step outputs."""
+        if self.img is None and self.ram is None:
+            raise RuntimeError("Please call env.reset() before env.step()")
+
+        self._step_emulator(self.action_to_array(a))
         self.data.update_ram()
         ob = self._update_obs()
         rew, done, info = self.compute_step()
@@ -277,11 +316,10 @@ class RetroEnv(gym.Env, EzPickle):
 
         if self.initial_state:
             self.em.set_state(self.initial_state)
-        for p in range(self.players):
-            self.em.set_button_mask(np.zeros([self.num_buttons], np.uint8), p)
-        self.em.step()
         if self.movie_path is not None:
-            rel_statename = os.path.splitext(os.path.basename(self.statename))[0]
+            rel_statename = os.path.splitext(
+                os.path.basename(self.statename or "poweron"),
+            )[0]
             self.record_movie(
                 os.path.join(
                     self.movie_path,
@@ -289,6 +327,11 @@ class RetroEnv(gym.Env, EzPickle):
                 ),
             )
             self.movie_id += 1
+        if self._movie_pending:
+            self._start_movie(reset=True)
+        for p in range(self.players):
+            self.em.set_button_mask(np.zeros([self.num_buttons], np.uint8), p)
+        self.em.step()
         if self.movie:
             self.movie.step()
         self.data.reset()
@@ -391,11 +434,11 @@ class RetroEnv(gym.Env, EzPickle):
         """Start recording gameplay input to a BK2 movie at ``path``."""
         self.movie = retro.Movie(path, True, self.players)
         self.movie.configure(self.gamename, self.em)
-        if self.initial_state:
-            self.movie.set_state(self.initial_state)
+        self._movie_pending = True
 
     def stop_record(self):
         """Stop movie recording and clear recording state."""
+        self._movie_pending = False
         self.movie_path = None
         self.movie_id = 0
         if self.movie:
