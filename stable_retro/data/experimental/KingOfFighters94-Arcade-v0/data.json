@@ -1,0 +1,40 @@
+{
+  "info": {
+    "p1_health": {
+      "address": 33312,
+      "type": ">u2"
+    },
+    "p2_health": {
+      "address": 33824,
+      "type": ">u2"
+    },
+    "p1_fallen": {
+      "address": 33384,
+      "type": "|u1"
+    },
+    "p2_fallen": {
+      "address": 33896,
+      "type": "|u1"
+    },
+    "p1_character": {
+      "address": 33137,
+      "type": "|u1"
+    },
+    "p2_character": {
+      "address": 33649,
+      "type": "|u1"
+    },
+    "timer": {
+      "address": 34862,
+      "type": "|d1"
+    },
+    "p1_status": {
+      "address": 64950,
+      "type": "|u1"
+    },
+    "game_mode": {
+      "address": 64943,
+      "type": "|u1"
+    }
+  }
+}

@@ -123,6 +123,26 @@ TEST(GameData, Delta) {
 	EXPECT_EQI(data.lookupDelta("foo"), 1);
 }
 
+TEST(GameData, RestartClearsDeltas) {
+	GameData data;
+	uint8_t ram[] = { 10 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setVariable("score", {"|u1", 0});
+	data.updateRam();
+	ram[0] = 17;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 7);
+
+	data.restart();
+	EXPECT_EQ(data.lookupDelta("score"), 0);
+	ram[0] = 10;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 0);
+	ram[0] = 12;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 2);
+}
+
 TEST(Scenario, Measurement) {
 	EXPECT_EQ(Scenario::measurement("", M::ABSOLUTE), M::ABSOLUTE);
 	EXPECT_EQ(Scenario::measurement("", M::DELTA), M::DELTA);

@@ -30,6 +30,10 @@ void Zip::close() {
 	m_files.clear();
 }
 
+bool Zip::hasFile(const std::string& name) const {
+	return m_zip && zip_name_locate(m_zip, name.c_str(), 0) >= 0;
+}
+
 Zip::File* Zip::openFile(const std::string& name, bool write) {
 	if (!m_zip) {
 		return nullptr;
