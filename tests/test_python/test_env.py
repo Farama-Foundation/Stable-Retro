@@ -157,3 +157,8 @@ def test_32x_repeated_state_replay_preserves_ram(generate_test_env):
         assert env.em.set_state(state)
         for ram in expected:
             np.testing.assert_array_equal(env.step(action)[0], ram)
+
+        # Check the batched path from the same checkpoint and refresh phase.
+        assert env.em.set_state(state)
+        observed = env.advance_frames(len(expected), action)
+        np.testing.assert_array_equal(observed, expected[-1])
