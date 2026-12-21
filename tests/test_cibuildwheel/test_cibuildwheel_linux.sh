@@ -13,24 +13,21 @@ IMAGE_PREFIX="stable-retro_wheels"
 
 # Array in format "<base docker image> <base dockerfile to use> <additional commands to add to the dockerfile after FROM statement>"
 DOCKERFILES_TO_BUILD_AND_RUN=(
-    "debian:11 apt-based.Dockerfile ENV LANG C.UTF-8"  # Python 3.9
-    "debian:latest apt-based.Dockerfile ENV LANG C.UTF-8"  # Python 3.11
-    "ubuntu:20.04 apt-based.Dockerfile"  # Python 3.8
-    "ubuntu:22.04 apt-based.Dockerfile"  # Python 3.10
-    "ubuntu:23.04 apt-based.Dockerfile"  # Python 3.11
-    "ubuntu:latest apt-based.Dockerfile"  # Python 3.11
-    "continuumio/miniconda3:latest conda-based.Dockerfile"  # Python 3.11
-    #"almalinux:9 dnf-based.Dockerfile"  # Python 3.9  - test doesn't work becouse of pyglet requirement for X server
-    #"rockylinux:9 dnf-based.Dockerfile"  # Python 3.9 - as above
-    #"fedora:36 dnf-based.Dockerfile"  # Python 3.10 - as above
-    #"fedora:37 dnf-based.Dockerfile"  # Python 3.11 - as above
+    "debian:12 apt-based.Dockerfile ENV LANG C.UTF-8"
+    "debian:latest apt-based.Dockerfile ENV LANG C.UTF-8"
+    "ubuntu:24.04 apt-based.Dockerfile"
+    "ubuntu:latest apt-based.Dockerfile"
+    "continuumio/miniconda3:latest conda-based.Dockerfile"
+    #"almalinux:10 dnf-based.Dockerfile"  # test doesn't work becouse of pyglet requirement for X server
+    #"rockylinux:10 dnf-based.Dockerfile"  # as above
+    #"fedora:latest dnf-based.Dockerfile"  # as above
 )
 
 # Clean local directory to avoid problems
 cd $REPO_ROOT
 rm -f CMakeCache.txt
 rm -rf CMakeFiles
-rm -f retro/*.so retro/cores/*.so retro/cores/*.json retro/cores/*-version
+rm -f stable_retro/*.so stable_retro/cores/*.so stable_retro/cores/*.json stable_retro/cores/*-version
 rm -f cores/*/*.so cores/snes/libretro/*.so
 rm -rf build
 

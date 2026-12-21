@@ -3,7 +3,10 @@
 #include "libretro.h"
 #include "memory.h"
 
+#include <cstdint>
 #include <string>
+#include <map>
+#include <stdexcept>
 #include <vector>
 #include <cstring>
 #include <stdarg.h>
@@ -11,10 +14,32 @@
 #include <windows.h>
 #endif
 
+#ifdef ENABLE_HW_RENDER
+#include "hwrender.h"
+#endif
+
+#ifndef RETRO_ENVIRONMENT_GET_INPUT_BITMASKS
+#define RETRO_ENVIRONMENT_GET_INPUT_BITMASKS (51 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
+#ifndef RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE
+#define RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (47 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
+#ifndef RETRO_DEVICE_ID_JOYPAD_MASK
+#define RETRO_DEVICE_ID_JOYPAD_MASK 256
+#endif
+
+// Backfill serialization quirk definitions if building against an older libretro.h
+#ifndef RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS
+#define RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS 44
+#endif
+#ifndef RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE
+#define RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE (1 << 1)
+#endif
+
 namespace Retro {
 
 const int N_BUTTONS = 16;
-const int MAX_PLAYERS = 2;
+const int MAX_PLAYERS = 4;
 
 class GameData;
 class Emulator {
@@ -35,6 +60,8 @@ public:
 	int getImageWidth() { return m_avInfo.geometry.base_width; }
 	int getImagePitch() { return m_imgPitch; }
 	int getImageDepth() { return m_imgDepth; }
+	int getRotation() const { return m_rotation; }
+	bool isHWRenderEnabled() const;
 	double getFrameRate() { return m_avInfo.timing.fps; }
 	int getAudioSamples() { return m_audioData.size() / 2; }
 	double getAudioRate() { return m_avInfo.timing.sample_rate; }
@@ -46,8 +73,23 @@ public:
 	bool unserialize(const void* data, size_t size);
 	size_t serializeSize();
 
-	void setKey(int port, int key, bool active) { m_buttonMask[port][key] = active; }
-	bool getKey(int port, int key) { return m_buttonMask[port][key]; }
+	void setKey(int port, int key, bool active) {
+		validateKey(port, key);
+		m_buttonMask[port][key] = active;
+	}
+	bool getKey(int port, int key) {
+		validateKey(port, key);
+		return m_buttonMask[port][key];
+	}
+	void setControllerPortDevice(unsigned port, unsigned device);
+	const std::vector<std::map<unsigned, std::string>>& controllerDevices() const { return m_controllerInfo; }
+	static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id);
+
+	// Answer to RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (bit 0 video, bit 1 audio, bit 2 fast
+	// savestates, bit 3 hard-disable audio). Negative: the request is left unanswered (default),
+	// so cores behave exactly as before.
+	void setAudioVideoEnable(int flags) { m_avEnable = flags; }
+	int audioVideoEnable() const { return m_avEnable; }
 
 	void clearCheats();
 	void setCheat(unsigned index, bool enabled, const char* code);
@@ -56,6 +98,9 @@ public:
 	void configureData(GameData*);
 	std::vector<std::string> buttons() const;
 	std::vector<std::string> keybinds() const;
+
+	// Ensure the core has run at least one frame after (re)initialization when required
+	void ensureInitializedForSerialization();
 
 private:
 	bool loadCore(const std::string& corePath);
@@ -69,10 +114,17 @@ private:
 	static void cbInputPoll();
 	static int16_t cbInputState(unsigned port, unsigned device, unsigned index, unsigned id);
 
+	static void validateKey(int port, int key) {
+		if (port < 0 || port >= MAX_PLAYERS || key < 0 || key >= N_BUTTONS) {
+			throw std::out_of_range("controller port or button out of bounds");
+		}
+	}
+	std::vector<std::map<unsigned, std::string>> m_controllerInfo;
 	bool m_buttonMask[MAX_PLAYERS][N_BUTTONS]{};
 
 	// Video frame info
 	const void* m_imgData = nullptr;
+	std::vector<uint16_t> m_paddedFrame;
 	size_t m_imgPitch = 0;
 	int m_imgDepth = 0;
 
@@ -82,6 +134,7 @@ private:
 
 	retro_system_av_info m_avInfo = {};
 	std::vector<retro_memory_descriptor> m_map;
+	int m_rotation = 0;
 
 	char* m_corePath = nullptr;
 
@@ -93,5 +146,18 @@ private:
 	bool m_romLoaded = false;
 	std::string m_core;
 	std::string m_romPath;
+	std::vector<char> m_romData;  // Keep ROM data alive for cores that need it on reset
+	retro_game_info m_gameInfo{};  // Keep game info struct alive for cores that cache the pointer
+
+	uint64_t m_serializationQuirks = 0;
+	bool m_needsInitFrame = false;
+	bool m_updateGeometryFromVideoRefresh = false;
+	int m_avEnable = -1;
+
+#ifdef ENABLE_HW_RENDER
+	HWRenderContext m_hwRender;
+	static uintptr_t cbGetCurrentFramebuffer();
+	static retro_proc_address_t cbGetProcAddress(const char* sym);
+#endif
 };
 }

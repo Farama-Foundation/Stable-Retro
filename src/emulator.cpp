@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -28,7 +29,39 @@ static Emulator* s_loadedEmulator = nullptr;
 static map<string, const char*> s_envVariables = {
 	{ "genesis_plus_gx_bram", "per game" },
 	{ "genesis_plus_gx_render", "single field" },
-	{ "genesis_plus_gx_blargg_ntsc_filter", "disabled" }
+	{ "genesis_plus_gx_blargg_ntsc_filter", "disabled" },
+
+	// Parallel-N64 defaults: force a CPU-rendered framebuffer so the frontend can read pixels.
+	// If left on auto, the core may choose an OpenGL path and provide no CPU buffer.
+	{ "parallel-n64-gfxplugin", "angrylion" },
+
+	// Beetle Saturn: trim overscan so hi-res video fills the viewport without letterboxing.
+	{ "beetle_saturn_initial_scanline", "8" },
+	{ "beetle_saturn_last_scanline", "231" },
+	{ "beetle_saturn_initial_scanline_pal", "16" },
+	{ "beetle_saturn_last_scanline_pal", "271" },
+
+	// Flycast (Dreamcast) settings for training
+	{ "flycast_internal_resolution", "640x480" },
+	{ "flycast_gdrom_fast_loading", "enabled" },
+	{ "flycast_system", "auto" },
+	{ "flycast_boot_to_bios", "disabled" },
+	{ "flycast_mipmapping", "disabled" },
+	{ "flycast_volume_modifier_enable", "disabled" },
+	{ "flycast_threaded_rendering", "enabled" },
+	{ "flycast_alpha_sorting", "per-strip (fast, least accurate)" },
+	// Force OpenGL instead of Vulkan
+	{ "flycast_pvr2_filtering", "disabled" },
+	{ "flycast_region", "Auto" },
+
+	// melonDS (Nintendo DS) settings for training
+	{ "melonds_boot_directly", "enabled" },
+	{ "melonds_console_mode", "DS" },
+	{ "melonds_threaded_renderer", "enabled" },
+	{ "melonds_opengl_renderer", "disabled" },
+	{ "melonds_jit_enable", "enabled" },
+	{ "melonds_touch_mode", "joystick" },
+	{ "melonds_screen_layout", "Bottom Only" },
 };
 
 static void (*retro_init)(void);
@@ -52,6 +85,7 @@ static void (*retro_set_video_refresh)(retro_video_refresh_t);
 static void (*retro_set_audio_sample)(retro_audio_sample_t);
 static void (*retro_set_audio_sample_batch)(retro_audio_sample_batch_t);
 static void (*retro_set_input_poll)(retro_input_poll_t);
+static void (*retro_set_controller_port_device)(unsigned, unsigned);
 static void (*retro_set_input_state)(retro_input_state_t);
 
 Emulator::Emulator() {
@@ -64,6 +98,11 @@ Emulator::~Emulator() {
 	if (m_romLoaded) {
 		unloadRom();
 	}
+#ifdef ENABLE_HW_RENDER
+	// Destroy HW render context after unloading ROM but before unloading core
+	// This ensures the GL context is still valid during context_destroy callback
+	m_hwRender.destroy();
+#endif
 	if (m_coreHandle) {
 		unloadCore();
 	}
@@ -95,40 +134,71 @@ bool Emulator::loadRom(const string& romPath) {
 #else
 		lib += "so";
 #endif
-		if (!loadCore(corePath() + "/" + lib)) {
+		string fullPath = corePath() + "/" + lib;
+		if (!loadCore(fullPath)) {
 			return false;
 		}
 		m_core = core;
 	}
 
-	retro_game_info gameInfo;
+	m_romPath = romPath;
 	ifstream in(romPath, ios::binary | ios::ate);
 	if (in.fail()) {
 		return false;
 	}
 	ostringstream out;
-	gameInfo.size = in.tellg();
+	m_gameInfo.size = in.tellg();
 	if (in.fail()) {
 		return false;
 	}
-	char* romData = new char[gameInfo.size];
-	gameInfo.path = romPath.c_str();
-	gameInfo.data = romData;
+	m_romData.resize(m_gameInfo.size);
+	m_gameInfo.path = m_romPath.c_str();
+	m_gameInfo.data = m_romData.data();
 	in.seekg(0, ios::beg);
-	in.read(romData, gameInfo.size);
+	in.read(m_romData.data(), m_gameInfo.size);
 	if (in.fail()) {
-		delete[] romData;
+		m_romData.clear();
 		return false;
 	}
 	in.close();
 
-	auto res = retro_load_game(&gameInfo);
-	delete[] romData;
+	m_rotation = 0;
+	auto res = retro_load_game(&m_gameInfo);
 	if (!res) {
+		m_romData.clear();
 		return false;
 	}
+
+#ifdef ENABLE_HW_RENDER
+	// If HW rendering was enabled during retro_load_game, now call context_reset
+	// This must be done after RETRO_ENVIRONMENT_SET_HW_RENDER has returned and
+	// the frontend callbacks are wired up
+	if (m_hwRender.isEnabled()) {
+		std::cerr << "Emulator: About to call m_hwRender.contextReset()..." << std::endl;
+		m_hwRender.contextReset();
+		std::cerr << "Emulator: m_hwRender.contextReset() returned" << std::endl;
+	}
+#endif
+
 	retro_get_system_av_info(&m_avInfo);
 	fixScreenSize(romPath);
+
+	// For some cores (notably some N64 cores), the initial AV info can be wrong.
+	// Prefer the per-frame dimensions passed to cbVideoRefresh.
+	{
+		retro_system_info systemInfo;
+		retro_get_system_info(&systemInfo);
+		m_updateGeometryFromVideoRefresh =
+			!strcmp(systemInfo.library_name, "ParaLLEl N64") ||
+			!strcmp(systemInfo.library_name, "Mupen64Plus") ||
+			!strcmp(systemInfo.library_name, "Mupen64Plus-Next") ||
+			!strcmp(systemInfo.library_name, "Beetle Saturn") ||
+			!strcmp(systemInfo.library_name, "Mednafen Saturn");
+	}
+
+	if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+		m_needsInitFrame = true;
+	}
 
 	m_romLoaded = true;
 	m_romPath = romPath;
@@ -139,6 +209,9 @@ void Emulator::run() {
 	assert(s_loadedEmulator == this);
 	m_audioData.clear();
 	retro_run();
+	if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+		m_needsInitFrame = false;
+	}
 }
 
 void Emulator::reset() {
@@ -168,6 +241,10 @@ void Emulator::reset() {
 	}
 
 	retro_reset();
+
+	if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+		m_needsInitFrame = true;
+	}
 }
 
 void Emulator::unloadCore() {
@@ -185,6 +262,7 @@ void Emulator::unloadCore() {
 #endif
 	m_coreHandle = nullptr;
 	s_loadedEmulator = nullptr;
+	m_controllerInfo.clear();
 }
 
 void Emulator::unloadRom() {
@@ -194,12 +272,15 @@ void Emulator::unloadRom() {
 	retro_unload_game();
 	m_romLoaded = false;
 	m_romPath.clear();
+	m_romData.clear();
+	m_gameInfo = {};
 	m_addressSpace = nullptr;
 	m_map.clear();
 }
 
 bool Emulator::serialize(void* data, size_t size) {
 	assert(s_loadedEmulator == this);
+	ensureInitializedForSerialization();
 	return retro_serialize(data, size);
 }
 
@@ -212,7 +293,13 @@ bool Emulator::unserialize(const void* data, size_t size) {
 			reset();
 		}
 
-		return retro_unserialize(data, size);
+
+			ensureInitializedForSerialization();
+			bool ok = retro_unserialize(data, size);
+			if (ok && (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE)) {
+				m_needsInitFrame = false;
+			}
+			return ok;
 	} catch (...) {
 		return false;
 	}
@@ -221,6 +308,13 @@ bool Emulator::unserialize(const void* data, size_t size) {
 size_t Emulator::serializeSize() {
 	assert(s_loadedEmulator == this);
 	return retro_serialize_size();
+}
+
+void Emulator::ensureInitializedForSerialization() {
+	if ((m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) && m_needsInitFrame) {
+		// Run a single frame to satisfy cores that require initialization before (de)serialization
+		run();
+	}
 }
 
 void Emulator::clearCheats() {
@@ -263,6 +357,7 @@ bool Emulator::loadCore(const string& corePath) {
 	retro_get_memory_size = reinterpret_cast<size_t (*)(unsigned int)>(GETSYM(m_coreHandle, "retro_get_memory_size"));
 	retro_cheat_reset = reinterpret_cast<void (*)()>(GETSYM(m_coreHandle, "retro_cheat_reset"));
 	retro_cheat_set = reinterpret_cast<void (*)(unsigned int, bool, const char*)>(GETSYM(m_coreHandle, "retro_cheat_set"));
+	retro_set_controller_port_device = reinterpret_cast<void (*)(unsigned, unsigned)>(GETSYM(m_coreHandle, "retro_set_controller_port_device"));
 	retro_set_environment = reinterpret_cast<void (*)(retro_environment_t)>(GETSYM(m_coreHandle, "retro_set_environment"));
 	retro_set_video_refresh = reinterpret_cast<void (*)(retro_video_refresh_t)>(GETSYM(m_coreHandle, "retro_set_video_refresh"));
 	retro_set_audio_sample = reinterpret_cast<void (*)(retro_audio_sample_t)>(GETSYM(m_coreHandle, "retro_set_audio_sample"));
@@ -281,6 +376,10 @@ bool Emulator::loadCore(const string& corePath) {
 	retro_set_input_poll(cbInputPoll);
 	retro_set_input_state(cbInputState);
 	retro_init();
+
+		if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+			m_needsInitFrame = true;
+		}
 
 	return true;
 }
@@ -311,6 +410,22 @@ void Emulator::fixScreenSize(const string& romName) {
 	} else if (!strcmp(systemInfo.library_name, "Mednafen PCE Fast")) {
 		m_avInfo.geometry.base_width = 256;
 		m_avInfo.geometry.base_height = 242;
+	} else if (!strcmp(systemInfo.library_name, "Beetle Saturn") ||
+			   !strcmp(systemInfo.library_name, "Mednafen Saturn")) {
+		// Beetle Saturn always reports 320x240 even when outputting wider/higher frames
+		m_avInfo.geometry.base_width = 352;
+		m_avInfo.geometry.base_height = 240;
+		m_updateGeometryFromVideoRefresh = true;
+	} else if (!strcmp(systemInfo.library_name, "ParaLLEl N64") ||
+			   !strcmp(systemInfo.library_name, "Mupen64Plus") ||
+			   !strcmp(systemInfo.library_name, "Mupen64Plus-Next")) {
+		// Some N64 libretro cores report a half-height (or otherwise unexpected)
+		// base_height which causes the frontend to display only the top half
+		// of the frame. Ensure we have at least a 480px height reported so the
+		// image isn't vertically cropped.
+		if (m_avInfo.geometry.base_height < 480) {
+			m_avInfo.geometry.base_height = 480;
+		}
 	}
 }
 
@@ -356,7 +471,24 @@ static void cbLog(enum retro_log_level level, const char *fmt, ...) {
 
 bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 	assert(s_loadedEmulator);
+
 	switch (cmd) {
+	case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO: {
+		auto& info = s_loadedEmulator->m_controllerInfo;
+		info.clear();
+		const auto* ports = static_cast<const retro_controller_info*>(data);
+		if (ports) {
+			for (unsigned p = 0; p < MAX_PLAYERS && ports[p].types; ++p) {
+				info.emplace_back();
+				for (unsigned i = 0; i < ports[p].num_types; ++i) {
+					info.back()[ports[p].types[i].id] = ports[p].types[i].desc;
+				}
+			}
+		}
+		return true;
+	}
+	case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+		return true;
 	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
 		switch (*reinterpret_cast<retro_pixel_format*>(data)) {
 		case RETRO_PIXEL_FORMAT_XRGB8888:
@@ -397,6 +529,17 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 		}
 		s_loadedEmulator->reconfigureAddressSpace();
 		return true;
+	case RETRO_ENVIRONMENT_SET_ROTATION: {
+		const unsigned* rotation = reinterpret_cast<const unsigned*>(data);
+		if (rotation) {
+			unsigned raw = *rotation % 4;
+			if (s_loadedEmulator->m_core == "FBNeo") {
+				raw = (4 - raw) % 4;
+			}
+			s_loadedEmulator->m_rotation = static_cast<int>(raw);
+		}
+		return true;
+	}
 	// Logs needs to be handled even when not used, otherwise some cores (ex: mame2003_plus) will crash
 	// Also very useful when integrating new emulators to debug issues within the core itself
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE: {
@@ -404,14 +547,93 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 		cb->log = cbLog;
 		return true;
 	}
+	case RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS: {
+		s_loadedEmulator->m_serializationQuirks = *reinterpret_cast<const uint64_t*>(data);
+		if (s_loadedEmulator->m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+			s_loadedEmulator->m_needsInitFrame = true;
+		}
+		return true;
+	}
+	case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+		if (s_loadedEmulator->m_avEnable < 0) {
+			return false;
+		}
+		if (data) {
+			*static_cast<int*>(data) = s_loadedEmulator->m_avEnable;
+		}
+		return true;
+#ifdef ENABLE_HW_RENDER
+	case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+		auto* cb = static_cast<retro_hw_render_callback*>(data);
+		if (!s_loadedEmulator->m_hwRender.init(*cb)) {
+			return false;
+		}
+		// Provide frontend callbacks to the core
+		cb->get_current_framebuffer = cbGetCurrentFramebuffer;
+		cb->get_proc_address = cbGetProcAddress;
+		return true;
+	}
+#endif
 	default:
 		return false;
 	}
 	return false;
 }
 
-void Emulator::cbVideoRefresh(const void* data, unsigned, unsigned, size_t pitch) {
+void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height, size_t pitch) {
 	assert(s_loadedEmulator);
+	if (s_loadedEmulator->m_updateGeometryFromVideoRefresh && width && height) {
+		s_loadedEmulator->m_avInfo.geometry.base_width = width;
+		s_loadedEmulator->m_avInfo.geometry.base_height = height;
+
+		s_loadedEmulator->m_avInfo.geometry.aspect_ratio =
+			static_cast<float>(width) / static_cast<float>(height);
+
+		if (s_loadedEmulator->m_avInfo.geometry.max_width < width) {
+			s_loadedEmulator->m_avInfo.geometry.max_width = width;
+		}
+		if (s_loadedEmulator->m_avInfo.geometry.max_height < height) {
+			s_loadedEmulator->m_avInfo.geometry.max_height = height;
+		}
+	}
+	// Hardware rendering: the core is signaling that the framebuffer lives on the GPU.
+	if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+#ifdef ENABLE_HW_RENDER
+		if (s_loadedEmulator->m_hwRender.isEnabled()) {
+			// Read pixels from GPU framebuffer to CPU
+			const void* pixels = s_loadedEmulator->m_hwRender.readbackFramebuffer(width, height);
+			if (pixels) {
+				s_loadedEmulator->m_imgData = pixels;
+				s_loadedEmulator->m_imgPitch = s_loadedEmulator->m_hwRender.getReadbackPitch();
+				s_loadedEmulator->m_imgDepth = 32;  // RGBA8888
+				return;
+			}
+		}
+#endif
+		// HW render not enabled or failed - keep m_imgData null
+		s_loadedEmulator->m_imgData = nullptr;
+		s_loadedEmulator->m_imgPitch = 0;
+		return;
+	}
+	if (s_loadedEmulator->m_core == "32x") {
+		// PicoDrive passes the active RGB565 viewport, which may be smaller
+		// than the fixed observation. A null frame repeats the previous one.
+		if (!data)
+			return;
+		const auto& geometry = s_loadedEmulator->m_avInfo.geometry;
+		if (width < geometry.base_width || height < geometry.base_height) {
+			auto& frame = s_loadedEmulator->m_paddedFrame;
+			frame.assign(size_t(geometry.base_width) * geometry.base_height, 0);
+			const size_t rowBytes = std::min<unsigned>(width, geometry.base_width) * sizeof(uint16_t);
+			const unsigned rows = std::min<unsigned>(height, geometry.base_height);
+			for (unsigned y = 0; y < rows; ++y) {
+				memcpy(frame.data() + size_t(y) * geometry.base_width,
+				       static_cast<const uint8_t*>(data) + size_t(y) * pitch, rowBytes);
+			}
+			data = frame.data();
+			pitch = geometry.base_width * sizeof(uint16_t);
+		}
+	}
 	if (data) {
 		s_loadedEmulator->m_imgData = data;
 	}
@@ -436,9 +658,36 @@ void Emulator::cbInputPoll() {
 	assert(s_loadedEmulator);
 }
 
-int16_t Emulator::cbInputState(unsigned port, unsigned, unsigned, unsigned id) {
-	assert(s_loadedEmulator);
-	return s_loadedEmulator->m_buttonMask[port][id];
+void Emulator::setControllerPortDevice(unsigned port, unsigned device) {
+	if (port >= MAX_PLAYERS || (!m_controllerInfo.empty() && port >= m_controllerInfo.size())) {
+		throw std::out_of_range("controller configuration port out of bounds");
+	}
+	if (!m_romLoaded || !retro_set_controller_port_device) {
+		throw std::runtime_error("controller configuration requires a loaded core and ROM");
+	}
+	if ((m_controllerInfo.empty() && device != RETRO_DEVICE_NONE && device != RETRO_DEVICE_JOYPAD)
+	    || (!m_controllerInfo.empty() && !m_controllerInfo[port].count(device))) {
+		throw std::invalid_argument("controller device is not advertised for this port");
+	}
+	retro_set_controller_port_device(port, device);
+}
+
+int16_t Emulator::inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+	if (!s_loadedEmulator || port >= MAX_PLAYERS || device != RETRO_DEVICE_JOYPAD || index != 0) {
+		return 0;
+	}
+	if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
+		uint16_t mask = 0;
+		for (unsigned key = 0; key < N_BUTTONS; ++key) {
+			mask |= uint16_t(s_loadedEmulator->m_buttonMask[port][key]) << key;
+		}
+		return static_cast<int16_t>(mask);
+	}
+	return id < N_BUTTONS ? s_loadedEmulator->m_buttonMask[port][id] : 0;
+}
+
+int16_t Emulator::cbInputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+	return inputState(port, device, index, id);
 }
 
 void Emulator::configureData(GameData* data) {
@@ -458,4 +707,24 @@ vector<string> Emulator::buttons() const {
 vector<string> Emulator::keybinds() const {
 	return Retro::keybinds(m_core);
 }
+
+bool Emulator::isHWRenderEnabled() const {
+#ifdef ENABLE_HW_RENDER
+	return m_hwRender.isEnabled();
+#else
+	return false;
+#endif
+}
+
+#ifdef ENABLE_HW_RENDER
+uintptr_t Emulator::cbGetCurrentFramebuffer() {
+	assert(s_loadedEmulator);
+	return s_loadedEmulator->m_hwRender.getCurrentFramebuffer();
+}
+
+retro_proc_address_t Emulator::cbGetProcAddress(const char* sym) {
+	assert(s_loadedEmulator);
+	return s_loadedEmulator->m_hwRender.getProcAddress(sym);
+}
+#endif
 }

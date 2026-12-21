@@ -129,8 +129,8 @@ lib*.a
 *.app
 *_autogen
 *.capnp.*
-retro/cores/*-version
-retro/cores/*.json
+stable_retro/cores/*-version
+stable_retro/cores/*.json
 
 # FBNeo build artifacts (only ignore actual build outputs, not source dependencies)
 cores/fbneo/src/obj/
@@ -152,5 +152,18 @@ tests/test_cibuildwheel/tmp_dockerfiles
 
 # build artifacts
 *.cmake
-# Makefile - removed to allow FBNeo and other core Makefiles to be tracked
+Makefile
 *.tmp
+
+# thirdparty
+third-party/libzip/man/
+
+# Local tools
+gym-retro-integration
+
+# libzip generated/test artifacts
+third-party/libzip/examples/
+third-party/libzip/regress/
+third-party/libzip/src/zipcmp
+third-party/libzip/src/zipmerge
+third-party/libzip/src/ziptool

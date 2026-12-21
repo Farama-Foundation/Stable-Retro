@@ -21,20 +21,23 @@ jobs:
     env:
       SPHINX_GITHUB_CHANGELOG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: inputs.commit == ''
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: inputs.commit != ''
         with:
           ref: ${{ inputs.commit }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-            python-version: '3.9'
+            python-version: '3.13'
 
       - name: Install dependencies
         run: pip install -r docs/requirements.txt
+
+      - name: Install OpenGL development libraries
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev
 
       - name: Install Stable-retro
         run: pip install .
@@ -44,6 +47,11 @@ jobs:
 
       - name: Build
         run: sphinx-build -b dirhtml -v docs _build
+
+      - name: Build Markdown
+        run: |
+          sphinx-build -b markdown -d _build/.doctrees docs _build_md
+          rsync -a --include='*/' --include='*.md' --exclude='*' --prune-empty-dirs _build_md/ _build/
 
       - name: Move 404
         run: mv _build/404/index.html _build/404.html

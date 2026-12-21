@@ -1,18 +1,11 @@
 import os
+import shlex
 import subprocess
 import sys
 import sysconfig
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
-
-VERSION_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "retro/VERSION.txt",
-)
-
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-README = open(os.path.join(SCRIPT_DIR, "README.md")).read()
 
 
 class CMakeBuild(build_ext):
@@ -36,22 +29,32 @@ class CMakeBuild(build_ext):
         python_include_dir = f"-DPython_INCLUDE_DIR={sysconfig.get_path('include')}"
         python_library = f"-DPython_LIBRARY={sysconfig.get_path('platlib')}"
 
-        subprocess.check_call(
-            [
-                "cmake",
-                ".",
-                "-G",
-                "Unix Makefiles",
-                build_type,
-                pyext_suffix,
-                pylib_dir,
-                python_root_dir,
-                python_find_strategy,
-                python_executable,
-                python_include_dir,
-                python_library,
-            ],
-        )
+        # Allow users to pass extra CMake configure flags when building via pip.
+        # Example:
+        #   CMAKE_ARGS="-DBUILD_N64=OFF -DENABLE_HW_RENDER=ON" pip3 install -e .
+        extra_cmake_args = []
+        for env_var in ("STABLE_RETRO_CMAKE_ARGS", "CMAKE_ARGS"):
+            value = os.environ.get(env_var)
+            if value:
+                extra_cmake_args.extend(shlex.split(value))
+
+        cmake_cmd = [
+            "cmake",
+            ".",
+            "-G",
+            "Unix Makefiles",
+            build_type,
+            pyext_suffix,
+            pylib_dir,
+            python_root_dir,
+            python_find_strategy,
+            python_executable,
+            python_include_dir,
+            python_library,
+            *extra_cmake_args,
+        ]
+
+        subprocess.check_call([arg for arg in cmake_cmd if arg])
         if self.parallel:
             jobs = f"-j{self.parallel:d}"
         else:
@@ -59,67 +62,67 @@ class CMakeBuild(build_ext):
 
             jobs = f"-j{multiprocessing.cpu_count():d}"
 
-        subprocess.check_call(["make", jobs, "retro"])
+        subprocess.check_call(["make", jobs, "stable_retro"])
 
 
+platforms = [
+    "Nes",
+    "Snes",
+    "Genesis",
+    "Atari2600",
+    "GameBoy",
+    "Sms",
+    "GameGear",
+    "PCEngine",
+    "GbColor",
+    "GbAdvance",
+    "32x",
+    "Saturn",
+    "SCD",
+    "NintendoDS",
+    "Dreamcast",
+    "N64",
+    "Arcade",
+]
+
+# Data folders are named both with and without a version suffix, e.g.
+#   Pong-Atari2600/
+#   Pong-Atari2600-v0/
 platform_globs = [
-    "*-%s/*" % plat
-    for plat in [
-        "Nes",
-        "Snes",
-        "Genesis",
-        "Atari2600",
-        "GameBoy",
-        "Sms",
-        "GameGear",
-        "PCEngine",
-        "GbColor",
-        "GbAdvance",
-        "32x",
-        "Saturn",
-        "Arcade",
-    ]
+    pattern
+    for plat in platforms
+    for pattern in (
+        "*-%s/*" % plat,
+        "*-%s-v*/*" % plat,
+    )
 ]
 
 
 setup(
-    name="stable-retro",
-    long_description=README,
-    long_description_content_type="text/markdown",
-    author="Farama Foundation",
-    author_email="contact@farama.org",
-    url="https://github.com/farama-foundation/stable-retro",
-    version=open(VERSION_PATH).read().strip(),
-    license="MIT",
-    install_requires=[
-        "gymnasium>=0.27.1",
-        "pyglet>=1.3.2,==1.*",
-        "farama-notifications>=0.0.1",
-    ],
-    python_requires=">=3.8.0,<3.13",
-    ext_modules=[Extension("retro._retro", ["CMakeLists.txt", "src/*.cpp"])],
+    ext_modules=[Extension("stable_retro._retro", ["CMakeLists.txt", "src/*.cpp"])],
     cmdclass={"build_ext": CMakeBuild},
     packages=[
-        "retro",
-        "retro.data",
-        "retro.data.stable",
-        "retro.data.experimental",
-        "retro.data.contrib",
-        "retro.scripts",
-        "retro.import",
-        "retro.examples",
-        "retro.testing",
+        "retro",  # Compatibility shim
+        "stable_retro",
+        "stable_retro.data",
+        "stable_retro.data.stable",
+        "stable_retro.data.experimental",
+        "stable_retro.data.contrib",
+        "stable_retro.scripts",
+        "stable_retro.import",
+        "stable_retro.examples",
+        "stable_retro.testing",
     ],
     package_data={
-        "retro": [
+        "stable_retro": [
             "cores/*.json",
             "cores/*_libretro*",
             "VERSION.txt",
             "README.md",
             "LICENSES.md",
         ],
-        "retro.data.stable": platform_globs,
-        "retro.data.experimental": platform_globs,
-        "retro.data.contrib": platform_globs,
+        "stable_retro.data.stable": platform_globs,
+        "stable_retro.data.experimental": platform_globs,
+        "stable_retro.data.contrib": platform_globs,
     },
 )

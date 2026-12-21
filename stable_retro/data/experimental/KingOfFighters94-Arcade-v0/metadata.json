@@ -1,0 +1,10 @@
+{
+  "system": "FBNeo",
+  "original_rom_name": "kof94.zip",
+  "title": "The King of Fighters '94",
+  "players": 2,
+  "default_state": "TeamJapanVsTeamKorea",
+  "whitelist": {
+    "rom.zip": []
+  }
+}
