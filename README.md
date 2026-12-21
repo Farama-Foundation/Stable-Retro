@@ -1,69 +1,69 @@
-[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/) [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/) [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-# Stable-Retro
+<p align="center">
+    <a href="https://gymnasium.farama.org/" target = "_blank">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/stable-retro-text-transparent-white.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/stable-retro-text-transparent.png">
+      <img alt="Stable-Retro" src="https://raw.githubusercontent.com/Farama-Foundation/Stable-Retro/main/docs/_static/img/stable-retro-text-transparent.png" width="500px">
+    </picture>
+</a></p>
 
-A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic video games into Gymnasium environments for reinforcement learning') with additional games, emulators and supported platforms. Since gym-retro is in maintenance now and doesn't accept new games, platforms or bug fixes, you can instead submit PRs with new games or features here in stable-retro.
+A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic video games into Gymnasium environments for reinforcement learning') with additional games, emulators and supported platforms. Since gym-retro is in maintenance now, you can instead submit PRs with new games or features here in stable-retro.
 
-Currently added games on top of gym-retro:
-*	Super Mario Bros 2 Japan (Lost Levels) - NES
-*	Hang On - SMS
-*	Punch Out - NES
-*	WWF Wrestlemania the Arcade Game - Genesis
-*	NHL 94 - Genesis
-*	NHL 94 (1 on 1 rom hack) - Genesis
-*	Super Hang On - Genesis
-*	Tetris - GameBoy
-*	Virtua Fighter - 32x
-*	Virtua Fighter 2 - Genesis
-*	Virtua Fighter 2 - Saturn
-*	Mortal Kombat 1 - Sega CD
-
-PvP games that support two models fighting each other:
-*	Samurai Showdown - Genesis
-*	WWF Wrestlemania the Arcade Game - Genesis
-*	Mortal Kombat II - Genesis
-*	NHL 94 - Genesis
-
-As well as additional states on already integrated games.
+- [Supported emulators](docs/supported_emulators.md)
+- [Supported games/envs](docs/supported_games.md)
 
 ## Emulated Systems
 
-- Atari
-	- Atari2600 (via Stella)
-- NEC
-	- TurboGrafx-16/PC Engine (via Mednafen/Beetle PCE Fast)
-- Nintendo
-	- Game Boy/Game Boy Color (via gambatte)
-	- Game Boy Advance (via mGBA)
-	- Nintendo Entertainment System (via FCEUmm)
-	- Super Nintendo Entertainment System (via Snes9x)
-- Sega
-	- GameGear (via Genesis Plus GX)
-	- Genesis/Mega Drive (via Genesis Plus GX)
-	- Master System (via Genesis Plus GX)
- 	- 32x (via Picodrive)
-  	- Saturn (via Beetle Saturn)
-  	- Sega CD (via Genesis Plus GX)
+| System| Linux | Windows | Apple |
+| --- | --- | --- | --- |
+| Atari 2600 | ✓ | ✓ | ✓ |
+| NES | ✓ | ✓ | ✓ |
+| SNES| ✓ | ✓ | ✓ |
+| Nintendo 64 | ✓† | ✓† | — |
+| Nintendo DS | ✓ | ✓ | ✓ |
+| Gameboy/Color | ✓ | ✓ | ✓ |
+| Gameboy Advance| ✓ | ✓ | ✓ |
+| Sega Genesis | ✓ | ✓ | ✓ |
+| Sega Master System | ✓ | ✓ | ✓ |
+| Sega CD | ✓ | ✓ | ✓ |
+| Sega 32X | ✓ | ✓ | ✓ |
+| Sega Saturn | ✓ | ✓ | ✓ |
+| Sega Dreamcast | ✓‡ | — | — |
+| PC Engine | ✓ | ✓ | ✓ |
+| Arcade Machines | ✓ | ✓ | — |
 
-**Experimental** (accessible in the fbneo branch)
-- Arcade Machines:
-  	- Neo Geo (MVS hardware: 1990–2004)
- 	- Sega System 1 (1983–1987)
- 	- Sega System 16 (And similar. 1985–1994)
- 	- Sega System 18 (1989–1992)
- 	- Sega System 24 (1988–1994)
- 	- Capcom CPS1 (1988–1995)
- 	- Capcom CPS2 (1993–2003)
- 	- Capcom CPS3 (1996–1999)
+† Built by default when BUILD_N64=ON and OpenGL headers are available. If headers are missing, the build skips the N64 core.
 
-[Full list of supported Arcade machines here](https://emulation.gametechwiki.com/index.php/FinalBurn_Neo)
+‡ Only available when hardware rendering is enabled (ENABLE_HW_RENDER=ON). Hardware rendering support is currently Linux-only in this project.
+
+## Supported Games
+
+Currently over 1000 games are integrated including:
+
+| Category | Games |
+| --- | --- |
+| Platformers | Super Mario World, Sonic The Hedgehog 2, Mega Man 2, Castlevania IV |
+| Fighters | Mortal Kombat Trilogy, Street Fighter II, Fatal Fury, King of Fighters '98 |
+| Sports | NHL94, NBA Jam, Baseball Stars |
+| Puzzle | Tetris, Columns |
+| Shmups | 1943, Thunder Force IV, Gradius III, R-Type |
+| BeatEmUps | Streets Of Rage, Double Dragon, TMNT 2: The Arcade Game, Golden Axe, Final Fight |
+| Racing | Super Hang On, F-Zero, OutRun |
+| RPGs (experimental) | Pokemon Red, Legend Of Zelda, Final Fantasy, Dragon Warrior |
+
+> **Note:** If the game you want is not included but is supported by one of the systems in the list above, an integration tool is provided to help add new games.
+
 
 ## Installation
+
+Stable Retro supports Python 3.11 through 3.14.
 
 ```
 pip3 install stable-retro
 ```
-or if the above doesn't work for your plateform:
+or if the above doesn't work for your platform:
 ```
 pip3 install git+https://github.com/Farama-Foundation/stable-retro.git
 ```
@@ -75,102 +75,38 @@ cd stable-retro
 pip3 install -e .
 ```
 
-#### Apple Silicon Installation (Tested on python3.10)
-- NOTE: The Game Boy (gambatte) emulator is not supported on Apple Silicon
+For platform-specific instructions including building from source, optional core dependencies, and the Integration UI:
+- [Linux Installation](docs/linux_installation.md) - Ubuntu/Debian dependencies, N64 and Dreamcast core setup, WSL2 guide
+- [macOS Installation](docs/macos_installation.md) - Apple Silicon build instructions, Homebrew dependencies
 
-**Build from source**
-1. `pip install cmake wheel`
-2. `brew install pkg-config lua@5.3 libzip qt@5 capnp`
-3. `echo 'export PATH="/opt/homebrew/opt/qt@5/bin:$PATH"' >> ~/.zshrc`
-4. `export SDKROOT=$(xcrun --sdk macosx --show-sdk-path)`
-5. `pip install -e .`
+## Train a PPO agent on Airstriker
 
-**Build Integration UI**
-1. build package from source
-2. `cmake . -DCMAKE_PREFIX_PATH=/usr/local/opt/qt -DBUILD_UI=ON -UPYLIB_DIRECTORY`
-3. `make -j$(sysctl hw.ncpu | cut -d: -f2)`
-4. `open "Gym Retro Integration.app"`
+Stable Retro includes the Airstriker ROM. After installing Stable Retro, install Stable-Baselines3 and run the built-in PPO example with 16 parallel environments.
 
-Docker image for M1 Macs:
-https://github.com/arvganesh/stable-retro-docker
-
-## Example
-
-'Nature CNN' model trained using PPO on Airstriker-Genesis env (rom already included in the repo)
-
-Tested on Ubuntu 20.04 and Windows 11 WSL2 (Ubuntu 20.04 VM)
-```
-sudo apt-get update
-sudo apt-get install python3 python3-pip git zlib1g-dev libopenmpi-dev ffmpeg
-```
-You need to install a stable baselines 3 version that supports gymnasium
-```
-pip3 install git+https://github.com/Farama-Foundation/stable-retro.git
-pip3 install stable_baselines3[extra]
+```bash
+python3 -m pip install "stable-baselines3[extra]"
+python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 --timesteps 1000000
 ```
 
-Start training:
-```
-cd retro/examples
-python3 ppo.py --game='Airstriker-Genesis'
-```
+`--timesteps` sets the total training target across all environments. PPO finishes the last rollout, so the final count may be slightly higher. The example defaults to 8 environments and 100 million timesteps.
 
-More advanced examples:
-[https://github.com/MatPoliquin/stable-retro-scripts](https://github.com/MatPoliquin/stable-retro-scripts)
+After training, the example saves the model as a timestamped ZIP file in the current directory. It then runs five evaluation episodes and prints the mean and standard deviation of the returns. Use `--save-path airstriker.zip` to choose the filename and `--eval-episodes` to change the episode count.
 
-## Citation
+**To watch the trained agent play**, add `--play` to the command. Training and evaluation run headlessly. Playback opens a window for one additional episode.
 
-```
-@misc{stable-retro,
-  author = {Poliquin, Mathieu},
-  title = {Stable Retro, a maintained fork of OpenAI's gym-retro},
-  year = {2025},
-  publisher = {GitHub},
-  journal = {GitHub repository},
-  howpublished = {\url{https://github.com/Farama-Foundation/stable-retro}},
-}
-```
-
-## Tutorials
-
-Windows WSL2 + Ubuntu 22.04 setup guide:
-https://www.youtube.com/watch?v=vPnJiUR21Og
-
-Game Integration tool:
-https://www.youtube.com/playlist?list=PLmwlWbdWpZVvWqzOxu0jVBy-CaRpYha0t
-
-How to run a custom version of RetroArch that supports overriding player input with models trained with stable-retro/stable-baselines:
-https://www.youtube.com/watch?v=hkOcxJvJVjk
-
-## Discord channel
-
-Join here:
-https://discord.gg/dXuBSg3B4D
-
-## Contributing
-
-[See CONTRIBUTING.md](https://github.com/Farama-Foundation/stable-retro/blob/master/CONTRIBUTING.md)
-
-There is an effort to get this project to the [Farama Foundation Project Standards](https://farama.org/project_standards). These development efforts are being coordinated in the `stable-retro` channel of the Farama Foundation's Discord. Click [here](https://discord.gg/aPjhD5cf) for the invite
-
-## Supported specs:
-
-Plateforms:
-- Windows 10, 11 (via WSL2)
-- macOS 10.13 (High Sierra), 10.14 (Mojave)
-- Linux (manylinux1). Ubuntu 22.04 is recommended
-
-CPU with `SSE3` or better
-
-Supported Pythons: 3.7 to 3.12
-
-## Documentation
+## Documentation & Tutorials
 
 Documentation is available at [https://stable-retro.farama.org/](https://stable-retro.farama.org/) (work in progress)
 
-See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/master/LICENSES.md) for information on the licenses of the individual cores.
+See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/main/LICENSES.md) for information on the licenses of the individual cores.
 
-## ROMs
+| Topic | Description |
+| --- | --- |
+| [Windows WSL2 Setup](https://www.youtube.com/watch?v=vPnJiUR21Og) | Step-by-step guide for setting up stable-retro on Windows 11 with WSL2 and Ubuntu 22.04 |
+| [Game Integration Tool](https://www.youtube.com/playlist?list=PLmwlWbdWpZVvWqzOxu0jVBy-CaRpYha0t) | Playlist covering how to use the integration tool to add new games |
+| [RetroArch + ML Models](https://www.youtube.com/watch?v=hkOcxJvJVjk) | Running a custom RetroArch build that supports overriding player input with trained models |
+
+## ROMs and BIOS files
 
 Each game integration has files listing memory locations for in-game variables, reward functions based on those variables, episode end conditions, savestates at the beginning of levels and a file containing hashes of ROMs that work with these files.
 
@@ -181,15 +117,53 @@ Run this script in the roms folder you want to import. If the checksum matches i
 python3 -m retro.import .
 ```
 
-The following non-commercial ROMs are included with Stable Retro for testing purposes:
+Some platforms like Sega Saturn and Dreamcast also need to be provided a BIOS.
+ [List of BIOS names and checksums](docs/core_bios.md).
 
-- [the 128 sine-dot](http://www.pouet.net/prod.php?which=2762) by Anthrox
-- [Sega Tween](https://pdroms.de/files/gamegear/sega-tween) by Ben Ryves
-- [Happy 10!](http://www.pouet.net/prod.php?which=52716) by Blind IO
-- [512-Colour Test Demo](https://pdroms.de/files/pcengine/512-colour-test-demo) by Chris Covell
-- [Dekadrive](http://www.pouet.net/prod.php?which=67142) by Dekadence
-- [Automaton](https://pdroms.de/files/atari2600/automaton-minigame-compo-2003) by Derek Ledbetter
-- [Fire](http://privat.bahnhof.se/wb800787/gb/demo/64/) by dox
-- [FamiCON intro](http://www.pouet.net/prod.php?which=53497) by dr88
+The following non-commercial Sega Genesis ROM is included with Stable Retro for testing purposes:
 - [Airstriker](https://pdroms.de/genesis/airstriker-v1-50-genesis-game) by Electrokinesis
-- [Lost Marbles](https://pdroms.de/files/gameboyadvance/lost-marbles) by Vantage
+
+ [List of other included ROMs](docs/included_roms.md).
+
+## Contributing & Support
+
+[See CONTRIBUTING.md](https://github.com/Farama-Foundation/stable-retro/blob/main/CONTRIBUTING.md)
+
+For any issues, suggestions, or discussions related to Stable-Retro, please use [GitHub Issues](https://github.com/Farama-Foundation/stable-retro/issues) or the Farama Foundation's [Discord](https://discord.gg/aPjhD5cf).
+
+## Supported specs:
+
+Platforms:
+- Windows 10, 11 (via WSL2)
+- macOS 10.13 (High Sierra), 10.14 (Mojave)
+- Linux (manylinux1). Ubuntu 24.04 is recommended
+
+CPU with `SSE3` or better
+
+## Citation
+
+```
+@misc{stable-retro,
+  author = {Poliquin, Mathieu},
+  title = {Stable Retro, a maintained fork of OpenAI's gym-retro},
+  year = {2026},
+  publisher = {GitHub},
+  journal = {GitHub repository},
+  howpublished = {\url{https://github.com/Farama-Foundation/stable-retro}},
+}
+```
+
+## Papers
+
+See [Research Mentions](docs/mentions.md) for the full list of papers and theses mentioning Stable Retro.
+
+*	[Exploration-Driven Generative Interactive Environments](https://arxiv.org/pdf/2504.02515)
+*	[Gymnasium: A Standardized Interface for Reinforcement Learning Environments](https://openreview.net/pdf?id=qPMLvJxtPK)
+*	[IPR-1: Interactive Physical Reasoner](https://arxiv.org/html/2511.15407v1)
+*	[SAFE-SMART: Safety Analysis and Formal Evaluation using STL Metrics for Autonomous RoboTs](https://arxiv.org/html/2511.17781v1)
+*	[General Modular Harness for LLM Agents in Multi-Turn Gaming Environments](https://arxiv.org/abs/2507.11633v1)
+*	[ReactiveGWM: Steering NPC in Reactive Game World Models](https://arxiv.org/pdf/2605.15256)
+*	[Dissecting Discrete Soft Actor-Critic: Limitations and Principled Alternatives](https://arxiv.org/pdf/2509.09838)
+*	[StatePlay: State-Aware Game World Models for Mechanics-Consistent Generation](https://arxiv.org/html/2607.26754v1)
+*	[FootsiesGym: A Fighting Game Benchmark for TwoPlayer Zero-Sum Imperfect-Information Games](https://arxiv.org/pdf/2607.06514)
+*	[LiveAct: Towards Real-Time Multi-Agent World Models with Heterogeneous Action Interfaces](https://arxiv.org/abs/2610.29408)

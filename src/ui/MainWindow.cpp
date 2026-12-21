@@ -219,7 +219,7 @@ MainWindow::MainWindow(QWidget* parent)
 			QString text = QInputDialog::getText(this, tr("Destination name"),
 				tr("Please enter game name:"), QLineEdit::Normal, name, &ok);
 			if (!text.isNull() && ok) {
-				integrate(file, text, fileinfo.suffix());
+				integrate(file, text, fileinfo.suffix(), core);
 			}
 		}
 	});
@@ -247,7 +247,6 @@ MainWindow::MainWindow(QWidget* parent)
 		}
 		if (m_controller->loadMovie(movie)) {
 			m_ui->movie->setText(tr("Playing"));
-			resetScenario();
 		}
 	});
 
@@ -258,7 +257,6 @@ MainWindow::MainWindow(QWidget* parent)
 		}
 		if (m_controller->recordMovie(movie, m_gameName)) {
 			m_ui->movie->setText(tr("Recording"));
-			resetScenario();
 		}
 	});
 
@@ -334,7 +332,7 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	m_controller = controller;
 	connect(controller, &EmulatorController::frameAvailable, screen(), &Screen::setImage);
 	connect(controller, &EmulatorController::dataUpdated, &m_dataModel, &GameDataModel::refresh);
-	connect(controller, &EmulatorController::dataUpdated, this, &MainWindow::updateScenario);
+	connect(controller, &EmulatorController::scenarioStep, this, &MainWindow::updateScenario);
 	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refresh);
 
 	connect(controller, &EmulatorController::pauseChanged, screen(), &Screen::setPaused);
@@ -366,7 +364,8 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 		setData(m_controller->data());
 		m_ui->actionControls->setEnabled(true);
 		m_searchUpdateTimer.start();
-		resetScenario();
+		m_didEnd = false;
+		refreshScenario();
 		screen()->setFocus();
 	});
 
@@ -378,6 +377,11 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	connect(m_ui->actionStopMovie, &QAction::triggered, m_controller, &EmulatorController::stopMovie);
 	connect(controller, &EmulatorController::movieStopped, [this]() {
 		m_ui->movie->setText(tr("None"));
+	});
+	connect(controller, &EmulatorController::movieError, this, [this](const QString& error) {
+		auto* warning = new QMessageBox(QMessageBox::Warning, tr("Movie error"), error, QMessageBox::Ok, this);
+		warning->setAttribute(Qt::WA_DeleteOnClose);
+		warning->show();
 	});
 	connect(controller, &EmulatorController::gameChanged, [this](const QString& path) {
 		changeGame(path);
@@ -414,10 +418,11 @@ void MainWindow::openAny(const QString& file) {
 	}
 	if (m_controller->loadMovie(file)) {
 		m_ui->movie->setText(tr("Playing"));
-		resetScenario();
 		return;
 	}
-	loadState(file);
+	if (!file.endsWith(".bk2", Qt::CaseInsensitive) && !file.endsWith(".fm2", Qt::CaseInsensitive)) {
+		loadState(file);
+	}
 }
 
 void MainWindow::loadState(const QString& path) {
@@ -437,45 +442,39 @@ void MainWindow::resetScenario() {
 		return;
 	}
 	m_didEnd = false;
+	m_controller->scenario()->restart();
 	m_controller->scenario()->reloadScripts();
-	updateScenario();
+	m_controller->data()->updateRam();
+	refreshScenario();
 }
 
 void MainWindow::updateScenario() {
-	if (!m_controller) {
-		return;
-	}
 	Retro::Scenario* scen = m_controller->scenario();
 	if (!scen) {
 		return;
 	}
-	float reward = 0;
-	float totalReward = 0;
-	bool done = false;
-	bool rewardError = false;
-	bool doneError = false;
+	bool error = false;
 	try {
 		scen->update();
-	} catch (std::runtime_error e) {
+	} catch (const std::runtime_error& e) {
 		std::cerr << e.what() << std::endl;
-		rewardError = true;
-		doneError = true;
+		error = true;
 	}
-	reward = scen->currentReward();
-	totalReward = scen->totalReward();
-	done = scen->isDone();
-	if (done) {
-		m_didEnd = true;
+	m_didEnd = m_didEnd || scen->isDone();
+	refreshScenario(error);
+	if (m_recordingMode && scen->isDone()) {
+		startEpisode();
 	}
-	m_ui->reward->setText(rewardError ? tr("Error") : QString::number(reward));
-	m_ui->cumReward->setText(QString::number(totalReward));
-	m_ui->done->setText(doneError ? tr("Error") : done ? tr("Yes") : tr("No"));
+}
+
+void MainWindow::refreshScenario(bool error) {
+	const auto* scen = m_controller->scenario();
+	m_ui->reward->setText(error ? tr("Error") : QString::number(scen->currentReward()));
+	m_ui->cumReward->setText(QString::number(scen->totalReward()));
+	m_ui->done->setText(error ? tr("Error") : scen->isDone() ? tr("Yes") : tr("No"));
 	m_ui->didEnd->setText(m_didEnd ? tr("Yes") : tr("No"));
 	m_ui->frame->setText(QString::number(scen->frame()));
 	m_ui->ts->setText(QString::number(scen->timestep()));
-	if (m_recordingMode && done) {
-		startEpisode();
-	}
 }
 
 void MainWindow::performSearch() {
@@ -597,13 +596,23 @@ void MainWindow::removeCheat() {
 	m_cheatModel.removeRows(minRow, maxRow - minRow + 1, QModelIndex());
 }
 
-void MainWindow::integrate(const QString& before, const QString& after, const QString& extension) {
+void MainWindow::integrate(const QString& before, const QString& after, const QString& extension, const QString& core) {
 	QDir newDir(EmulatorController::dataPath());
 	newDir.cd("contrib");
 	newDir.mkpath(after);
 	newDir.cd(after);
-	QString newPath = newDir.filePath("rom." + extension);
+
+	QString newPath;
+	// For FBNeo arcade ROMs, keep the original filename for ROM identification
+	// For other platforms, use the standard rom.[ext] naming
+	if (core == "FBNeo" || extension == "zip" || extension == "7z") {
+		QFileInfo sourceInfo(before);
+		newPath = newDir.filePath(sourceInfo.fileName());
+	} else {
+		newPath = newDir.filePath("rom." + extension);
+	}
 	QFile::copy(before, newPath);
+
 	if (m_controller->loadGame(newPath)) {
 		QCryptographicHash sha1(QCryptographicHash::Sha1);
 		QFile newFile(newPath);
@@ -654,6 +663,7 @@ void MainWindow::startEpisode() {
 	QStringList entryList(recordDir.entryList());
 	int i = entryList.size();
 	episodeName = QString("%1%2").arg(episodeName).arg(i, 4, 10, QLatin1Char('0'));
-	m_controller->recordMovie(episodeName + ".bk2", m_gameName);
-	m_ui->movie->setText(tr("Recording"));
+	if (m_controller->recordMovie(episodeName + ".bk2", m_gameName)) {
+		m_ui->movie->setText(tr("Recording"));
+	}
 }

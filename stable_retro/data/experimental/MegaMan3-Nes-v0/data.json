@@ -1,0 +1,122 @@
+{
+  "info": {
+    "stage": {
+      "address": 34,
+      "type": "|u1"
+    },
+    "health": {
+      "address": 162,
+      "type": "|u1",
+      "mask": 31
+    },
+    "lives": {
+      "address": 174,
+      "type": "|d1"
+    },
+    "etanks": {
+      "address": 175,
+      "type": "|d1"
+    },
+    "weapon": {
+      "address": 160,
+      "type": "|u1"
+    },
+    "x_screen": {
+      "address": 896,
+      "type": "|u1"
+    },
+    "x": {
+      "address": 864,
+      "type": "|u1"
+    },
+    "y": {
+      "address": 960,
+      "type": "|u1"
+    },
+    "y_screen": {
+      "address": 992,
+      "type": "|u1"
+    },
+    "max_screen": {
+      "address": 111,
+      "type": "|u1"
+    },
+    "player_state": {
+      "address": 48,
+      "type": "|u1"
+    },
+    "boss_health": {
+      "address": 176,
+      "type": "|u1",
+      "mask": 31
+    },
+    "boss_fight": {
+      "address": 90,
+      "type": "|u1",
+      "mask": 128
+    },
+    "bosses_beaten": {
+      "address": 97,
+      "type": "|u1"
+    },
+    "game_phase": {
+      "address": 96,
+      "type": "|u1"
+    },
+    "gemini_energy": {
+      "address": 163,
+      "type": "|u1",
+      "mask": 31
+    },
+    "needle_energy": {
+      "address": 164,
+      "type": "|u1",
+      "mask": 31
+    },
+    "hard_energy": {
+      "address": 165,
+      "type": "|u1",
+      "mask": 31
+    },
+    "magnet_energy": {
+      "address": 166,
+      "type": "|u1",
+      "mask": 31
+    },
+    "top_energy": {
+      "address": 167,
+      "type": "|u1",
+      "mask": 31
+    },
+    "snake_energy": {
+      "address": 168,
+      "type": "|u1",
+      "mask": 31
+    },
+    "rush_coil_energy": {
+      "address": 169,
+      "type": "|u1",
+      "mask": 31
+    },
+    "spark_energy": {
+      "address": 170,
+      "type": "|u1",
+      "mask": 31
+    },
+    "rush_marine_energy": {
+      "address": 171,
+      "type": "|u1",
+      "mask": 31
+    },
+    "shadow_energy": {
+      "address": 172,
+      "type": "|u1",
+      "mask": 31
+    },
+    "rush_jet_energy": {
+      "address": 173,
+      "type": "|u1",
+      "mask": 31
+    }
+  }
+}

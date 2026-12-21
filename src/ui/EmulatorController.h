@@ -56,10 +56,12 @@ public:
 signals:
 	void started();
 	void pauseChanged(bool);
-	void frameAvailable(const QImage&);
+	void frameAvailable(const QImage&, int rotation);
 	void dataUpdated();
+	void scenarioStep();
 	void searchUpdated();
 	void movieStopped();
+	void movieError(const QString& message);
 	void gameChanged(const QString& path);
 
 public slots:
@@ -100,6 +102,7 @@ protected:
 
 private:
 	void initCorePath();
+	void startFromState(bool resetFrame);
 	void runOneStep();
 
 	Retro::Emulator m_re;
@@ -108,6 +111,7 @@ private:
 	QByteArray m_initialState;
 	std::unique_ptr<Retro::Movie> m_movie;
 	bool m_recording = false;
+	bool m_resetFramePending = false;
 
 	QImage m_screen;
 	QRect m_crop;
@@ -116,6 +120,7 @@ private:
 	bool m_running = false;
 	bool m_paused = false;
 	bool m_fastForward = false;
+	int m_rotation = 0;
 
 	QList<Cheat> m_cheats;
 
