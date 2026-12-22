@@ -267,6 +267,11 @@ class SearchHandle:
     row. Use ``search.num_results()`` to count rows and ``search.result_at(index)``
     to read one zero-based row as ``((address, mult, div, bias), type)``.
 
+    Reading results before the first search or after deletion raises ``KeyError``.
+    If you reuse the name, existing handles refer to the new search.
+    Once the emulator closes, you can still inspect results, but starting
+    or refining a search raises ``RuntimeError``.
+
     ``search.typed_results()`` builds the full list of matches grouped by address
     and conversion. This can use substantial memory for broad searches.
     """
