@@ -155,7 +155,7 @@ Needles searchValues(int64_t value) {
 
 // Keep the byte prefilter separate from decoding. A numeric comparison
 // alone would accept extra scaled, BCD and zero-padded representations.
-void markCandidates(const MemoryView<>& block, const uint8_t* logical, size_t begin, size_t end, int64_t value, const array<bool, 256>& present, uint8_t* matches) {
+void markCandidates(const uint8_t* logical, size_t count, size_t size, int64_t value, const array<bool, 256>& present, uint8_t* matches) {
 	uint64_t encoded = value;
 	if (value < 0) {
 		if (value > -0x100) {
@@ -167,9 +167,8 @@ void markCandidates(const MemoryView<>& block, const uint8_t* logical, size_t be
 		}
 	}
 
-	// Start with raw byte hits, then extend them in both byte orders using
-	// the memory overlay. Eight bytes of lookahead cover the widest type.
-	const size_t size = min(block.size() - begin, end - begin + 8);
+	// Match every byte in the same logical order used by the type decoder.
+	// The window includes up to eight bytes of lookahead beyond count.
 	uint8_t starts[chunkSize + 8];
 	uint8_t ends[chunkSize + 8];
 	size_t width = 0;
@@ -185,7 +184,7 @@ void markCandidates(const MemoryView<>& block, const uint8_t* logical, size_t be
 				continue;
 			}
 			for (size_t i = 0; i < size; ++i) {
-				starts[i] = ends[i] = block[begin + i] == byte;
+				starts[i] = ends[i] = logical[i] == byte;
 			}
 			started = true;
 		} else {
@@ -200,7 +199,7 @@ void markCandidates(const MemoryView<>& block, const uint8_t* logical, size_t be
 	if (!started) {
 		return;
 	}
-	for (size_t i = 0; i < end - begin; ++i) {
+	for (size_t i = 0; i < count; ++i) {
 		if (starts[i] && i + width <= size && ends[i + width - 1]) {
 			matches[i] = 1;
 		}
@@ -364,6 +363,7 @@ void Search::scan(const AddressSpace& mem, const AddressSpace* previous, Operati
 		values[{ 0, 1, 1, 0 }] = {};
 	} else {
 		values = searchValues(value);
+		// Byte order changes positions but leaves the set of bytes unchanged.
 		for (const auto& block : mem.blocks()) {
 			for (size_t i = 0; i < block.second.size(); ++i) {
 				present[block.second[i]] = true;
@@ -407,7 +407,7 @@ void Search::scan(const AddressSpace& mem, const AddressSpace* previous, Operati
 			for (const auto& needle : values) {
 				uint8_t candidates[chunkSize]{};
 				for (int64_t encoded : needle.second) {
-					markCandidates(block, current.bytes, begin, begin + count, encoded, present, candidates);
+					markCandidates(current.bytes, count, span, encoded, present, candidates);
 				}
 				for (size_t band = 0; band < bands; ++band) {
 					filter.apply(&masks[column * chunkSize], band * maskBits, count, needle.first, previous ? nullptr : candidates);

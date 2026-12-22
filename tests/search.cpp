@@ -81,6 +81,32 @@ TEST(Search, AbsoluteAcrossChunkAndBlockBoundaries) {
 	EXPECT_EQ(search.uniqueResult().address, 7u + 4095);
 }
 
+TEST(Search, AbsoluteWithWordOverlay) {
+	vector<uint8_t> ram(4100, 99);
+	AddressSpace mem;
+	mem.setOverlay(MemoryOverlay('=', '>', 2));
+	mem.addBlock(0, ram.size(), ram.data());
+	mem[Variable("|u1", 0)] = 42;
+	mem[Variable(">u2", 4095)] = 0x1234;
+	mem[Variable(">u2", 4098)] = 0x1234;
+
+	Search bytes(vector<DataType>{ "|u1" });
+	bytes.search(mem, 42);
+	ASSERT_EQ(bytes.numResults(), 1u);
+	EXPECT_EQ(bytes.resultAt(0).address, 0u);
+
+	Search words(vector<DataType>{ ">u2" });
+	words.search(mem, 0x1234);
+	ASSERT_EQ(words.numResults(), 2u);
+	EXPECT_EQ(words.resultAt(0).address, 4095u);
+	EXPECT_EQ(words.resultAt(1).address, 4098u);
+
+	mem[Variable(">u2", 4095)] = 0x1236;
+	words.search(mem, 0x1236);
+	ASSERT_EQ(words.numResults(), 1u);
+	EXPECT_EQ(words.resultAt(0).address, 4095u);
+}
+
 TEST(Search, OverlayAcrossChunks) {
 	vector<uint8_t> ram(4100, 99);
 	AddressSpace mem;
