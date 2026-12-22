@@ -264,6 +264,7 @@ function(add_core platform core_name)
       "${CMAKE_CURRENT_SOURCE_DIR}/cores/${platform}.json"
       "${PYLIB_DIRECTORY}/stable_retro/cores/${core_name}.json"
     DEPENDS
+      "${CMAKE_CURRENT_SOURCE_DIR}/cores/${platform}.json"
       "${CMAKE_CURRENT_SOURCE_DIR}/stable_retro/cores/${core_name}-version")
 
   add_custom_target(

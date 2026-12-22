@@ -2,6 +2,7 @@ import gc
 import gzip
 import json
 import os
+import warnings
 
 import gymnasium as gym
 import numpy as np
@@ -17,7 +18,11 @@ class RetroEnv(gym.Env, EzPickle):
     """
     Gym Retro environment class
 
-    Provides a Gym interface to classic video games
+    Provides a Gym interface to classic video games.
+
+    The experimental ``analog=True`` option adds normalized stick axes on
+    N64 and Dreamcast. Verify the controls in your game before training.
+    BK2 recording is unavailable with analog input.
     """
 
     metadata = {"render_modes": ["human", "rgb_array"], "video.frames_per_second": 60.0}
@@ -35,8 +40,12 @@ class RetroEnv(gym.Env, EzPickle):
         obs_type=retro.Observations.IMAGE,
         render_mode="human",
         controller_devices=None,
+        *,
+        analog=False,
     ):
         """Initialize a Retro environment for a specific game/state configuration."""
+        if not isinstance(analog, bool):
+            raise ValueError("analog must be a boolean")
         if (
             isinstance(players, bool)
             or not isinstance(players, int)
@@ -63,6 +72,7 @@ class RetroEnv(gym.Env, EzPickle):
             obs_type,
             render_mode,
             controller_devices,
+            analog=analog,
         )
         if not hasattr(self, "spec"):
             self.spec = None
@@ -125,6 +135,22 @@ class RetroEnv(gym.Env, EzPickle):
             scenario_path = retro.data.get_file_path(game, scenario + ".json", inttype)
 
         self.system = retro.get_romfile_system(rom_path)
+        core = retro.get_system_info(self.system)
+        self.num_sticks = core.get("analog_sticks", 0) if analog else 0
+        if analog:
+            if not self.num_sticks:
+                raise ValueError(f"Analog sticks are unavailable for {self.system}")
+            warnings.warn(
+                "Analog stick support is experimental. Verify the controls in your "
+                "game before training. BK2 recording is unavailable.",
+                stacklevel=2,
+            )
+
+        self.movie_path = None
+        if record is True:
+            self.auto_record()
+        elif record is not False:
+            self.auto_record(record)
 
         # We can't have more than one emulator per process. Before creating an
         # emulator, ensure that unused ones are garbage-collected
@@ -139,7 +165,6 @@ class RetroEnv(gym.Env, EzPickle):
         self.em.configure_data(self.data)
         self.em.step()
 
-        core = retro.get_system_info(self.system)
         self.buttons = core["buttons"]
         self.num_buttons = len(self.buttons)
 
@@ -156,17 +181,8 @@ class RetroEnv(gym.Env, EzPickle):
             raise
 
         self.button_combos = self.data.valid_actions()
-        if use_restricted_actions == retro.Actions.DISCRETE:
-            combos = 1
-            for combo in self.button_combos:
-                combos *= len(combo)
-            self.action_space = gym.spaces.Discrete(combos**players)
-        elif use_restricted_actions == retro.Actions.MULTI_DISCRETE:
-            self.action_space = gym.spaces.MultiDiscrete(
-                [len(combos) for combos in self.button_combos] * players,
-            )
-        else:
-            self.action_space = gym.spaces.MultiBinary(self.num_buttons * players)
+        self.use_restricted_actions = use_restricted_actions
+        self.action_space = self._make_action_space(players)
 
         if self._obs_type == retro.Observations.RAM:
             shape = self.get_ram().shape
@@ -180,17 +196,29 @@ class RetroEnv(gym.Env, EzPickle):
             dtype=np.uint8,
         )
 
-        self.use_restricted_actions = use_restricted_actions
         self.movie = None
         self._movie_pending = False
         self.movie_id = 0
-        self.movie_path = None
-        if record is True:
-            self.auto_record()
-        elif record is not False:
-            self.auto_record(record)
-
         self.render_mode = render_mode
+
+    def _make_action_space(self, players):
+        if self.use_restricted_actions == retro.Actions.DISCRETE:
+            combos = 1
+            for combo in self.button_combos:
+                combos *= len(combo)
+            buttons = gym.spaces.Discrete(combos**players)
+        elif self.use_restricted_actions == retro.Actions.MULTI_DISCRETE:
+            buttons = gym.spaces.MultiDiscrete(
+                [len(combos) for combos in self.button_combos] * players,
+            )
+        else:
+            buttons = gym.spaces.MultiBinary(self.num_buttons * players)
+        if not self.num_sticks:
+            return buttons
+        return gym.spaces.Dict(
+            buttons=buttons,
+            sticks=gym.spaces.Box(-1, 1, (players * self.num_sticks, 2), np.float32),
+        )
 
     def _update_obs(self):
         if self._obs_type == retro.Observations.RAM:
@@ -222,7 +250,11 @@ class RetroEnv(gym.Env, EzPickle):
         return image
 
     def action_to_array(self, a):
-        """Convert an action-space value into per-player button-mask arrays."""
+        """Return the per-player digital button masks, excluding stick axes."""
+        if self.num_sticks:
+            if not self.action_space.contains(a):
+                raise ValueError(f"Expected an analog action in {self.action_space}")
+            a = a["buttons"]
         actions = []
         for p in range(self.players):
             action = 0
@@ -248,6 +280,19 @@ class RetroEnv(gym.Env, EzPickle):
             actions.append(ap)
         return actions
 
+    def _set_sticks(self, sticks=None):
+        # Like a button mask, each stick holds its value until the next update.
+        for i in range(self.players * self.num_sticks):
+            player, stick = divmod(i, self.num_sticks)
+            x, y = (0, 0) if sticks is None else sticks[i]
+            self.em.set_analog_stick(x, y, stick, player)
+
+    def _prepare_action(self, action):
+        buttons = self.action_to_array(action)
+        if self.num_sticks:
+            self._set_sticks(action["sticks"])
+        return buttons
+
     def _start_movie(self, *, reset):
         # The first input can come from reset() or from an already running game.
         state = self.initial_state if reset else None
@@ -270,8 +315,9 @@ class RetroEnv(gym.Env, EzPickle):
     def advance_frames(self, count=1, action=None):
         """Emulate count frames with a held action and return the final observation.
 
-        Omit action to release all buttons. Scenario evaluation pauses during
-        the advance, and the last frame becomes the baseline for RAM deltas.
+        Omit action to release all buttons and center the sticks. Scenario
+        evaluation pauses during the advance, and the last frame becomes the
+        baseline for RAM deltas.
         """
         if self.img is None and self.ram is None:
             raise RuntimeError("Please call env.reset() before env.advance_frames()")
@@ -284,8 +330,9 @@ class RetroEnv(gym.Env, EzPickle):
 
         if action is None:
             buttons = np.zeros((self.players, self.num_buttons), dtype=np.uint8)
+            self._set_sticks()
         else:
-            buttons = self.action_to_array(action)
+            buttons = self._prepare_action(action)
         for _ in range(count):
             self._step_emulator(buttons, frame_advance=True)
 
@@ -300,7 +347,7 @@ class RetroEnv(gym.Env, EzPickle):
         if self.img is None and self.ram is None:
             raise RuntimeError("Please call env.reset() before env.step()")
 
-        self._step_emulator(self.action_to_array(a))
+        self._step_emulator(self._prepare_action(a))
         self.data.update_ram()
         ob = self._update_obs()
         rew, done, info = self.compute_step()
@@ -329,6 +376,7 @@ class RetroEnv(gym.Env, EzPickle):
             self.movie_id += 1
         if self._movie_pending:
             self._start_movie(reset=True)
+        self._set_sticks()
         for p in range(self.players):
             self.em.set_button_mask(np.zeros([self.num_buttons], np.uint8), p)
         self.em.step()
@@ -432,6 +480,7 @@ class RetroEnv(gym.Env, EzPickle):
 
     def record_movie(self, path):
         """Start recording gameplay input to a BK2 movie at ``path``."""
+        self._check_recording()
         self.movie = retro.Movie(path, True, self.players)
         self.movie.configure(self.gamename, self.em)
         self._movie_pending = True
@@ -447,6 +496,11 @@ class RetroEnv(gym.Env, EzPickle):
 
     def auto_record(self, path=None):
         """Enable automatic per-episode movie recording to a directory."""
+        self._check_recording()
         if not path:
             path = os.getcwd()
         self.movie_path = path
+
+    def _check_recording(self):
+        if self.num_sticks:
+            raise ValueError("BK2 recording cannot capture experimental analog inputs")

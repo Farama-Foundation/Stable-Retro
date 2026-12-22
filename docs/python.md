@@ -30,6 +30,11 @@ There are a few possible action spaces included with {class}`stable_retro.RetroE
 
 To change which buttons the agent can press, see {ref}`filtered-actions`.
 
+N64 and Dreamcast have **experimental** stick support. Passing `analog=True`
+changes the action space to a `Dict` and disables BK2 recording. Check the
+controls in your game before training. See {ref}`experimental-analog` for
+the axis layout and a flat `Box` wrapper for Stable-Baselines3 PPO.
+
 You can also limit the action space in Python. For example, Sonic has 126 actions with `stable_retro.Actions.DISCRETE`. The wrapper in [discretizer.py](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/examples/discretizer.py) gives the agent just seven button combinations.
 
 ## Observations

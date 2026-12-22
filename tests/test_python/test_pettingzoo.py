@@ -120,6 +120,26 @@ def test_actions_and_rewards_follow_controller_order(make_env, monkeypatch, mode
         assert rewards == {p0: 1.0, p1: -2.0}
 
 
+@pytest.mark.parametrize("mode", list(retro.Actions))
+def test_analog_actions_follow_controller_order(make_env, monkeypatch, mode):
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 1)
+    with (
+        pytest.warns(UserWarning, match="experimental"),
+        closing(
+            make_env(analog=True, use_restricted_actions=mode),
+        ) as env,
+    ):
+        env.reset()
+        p0, p1 = env.agents
+        actions = {p: env.action_space(p).sample() for p in (p1, p0)}
+        actions[p0]["sticks"][:] = [[0.5, -1]]
+        actions[p1]["sticks"][:] = [[0, 0.25]]
+        joint = env._joint_action(actions)
+        assert joint in env._env.action_space
+        np.testing.assert_array_equal(joint["sticks"], [[0.5, -1], [0, 0.25]])
+        env.step(actions)
+
+
 def test_image_observations_use_each_players_crop(make_env):
     with closing(make_env(render_mode="rgb_array")) as env:
         observations, _ = env.reset()

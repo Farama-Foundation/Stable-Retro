@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import stable_retro as retro
+from stable_retro.wrappers import FlatAnalogActions
 
 ROM = Path(__file__).parents[1] / "roms" / "Dekadence-Dekadrive.md"
 
@@ -38,6 +39,135 @@ def make_env(monkeypatch):
         )
 
     return create
+
+
+def test_experimental_analog_binding(emulator):
+    assert "Experimental" in emulator.set_analog_stick.__doc__
+    emulator.set_analog_stick(0.5, -1, stick=1, player=3)
+    for value in (-1.1, 1.1, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            emulator.set_analog_stick(value, 0)
+        with pytest.raises(ValueError):
+            emulator.set_analog_stick(0, value)
+    with pytest.raises(IndexError):
+        emulator.set_analog_stick(0, 0, stick=2)
+    with pytest.raises(IndexError):
+        emulator.set_analog_stick(0, 0, player=4)
+
+
+def test_analog_requires_opt_in_and_supported_core(make_env, monkeypatch):
+    with pytest.raises(ValueError, match="boolean"):
+        make_env(analog="False")
+    with pytest.raises(ValueError, match="unavailable for Genesis"):
+        make_env(analog=True)
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 2)
+    with make_env() as env:
+        assert env.action_space.shape == (env.num_buttons,)
+        with pytest.raises(ValueError, match="analog=True"):
+            FlatAnalogActions(env)
+
+
+@pytest.mark.parametrize("mode", list(retro.Actions))
+@pytest.mark.parametrize("num_sticks", [1, 2])
+def test_experimental_analog_actions(make_env, monkeypatch, mode, num_sticks):
+    # Use the homebrew core to exercise the frontend without commercial games.
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", num_sticks)
+    with pytest.warns(UserWarning, match="experimental"):
+        env = make_env(analog=True, players=2, use_restricted_actions=mode)
+    with env:
+        assert env.action_space["sticks"].shape == (2 * num_sticks, 2)
+        assert env.action_space["sticks"].dtype == np.float32
+        env.reset()
+        action = env.action_space.sample()
+        assert len(env.action_to_array(action)) == 2
+        assert len(env.get_action_meaning(action)) == 2
+        assert env.step(action)[0] in env.observation_space
+        payload = pickle.dumps(env)
+    with (
+        pytest.warns(UserWarning, match="experimental"),
+        pickle.loads(payload) as restored,
+    ):
+        assert restored.action_space == env.action_space
+
+
+def test_stick_order_and_release(make_env, monkeypatch):
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 2)
+    held = {}
+    frames = []
+    set_stick = retro.RetroEmulator.set_analog_stick
+    step = retro.RetroEmulator.step
+
+    def capture_stick(em, x, y, stick, player):
+        set_stick(em, x, y, stick, player)
+        held[player, stick] = (x, y)
+
+    def capture_step(em):
+        frames.append([held[key] for key in sorted(held)])
+        step(em)
+
+    monkeypatch.setattr(retro.RetroEmulator, "set_analog_stick", capture_stick)
+    monkeypatch.setattr(retro.RetroEmulator, "step", capture_step)
+    with (
+        pytest.warns(UserWarning, match="experimental"),
+        make_env(
+            analog=True,
+            players=2,
+        ) as env,
+    ):
+        env.reset()
+        frames.clear()
+        action = env.action_space.sample()
+        sticks = [(1, 0), (0, -1), (0.5, 0.25), (-1, 1)]
+        action["sticks"][:] = sticks
+        env.step(action)
+        env.advance_frames(2, action)
+        env.advance_frames()
+        env.step(action)
+        env.reset()
+        neutral = [(0, 0)] * 4
+        assert frames == [sticks, sticks, sticks, neutral, sticks, neutral]
+        for invalid in (
+            np.zeros((2, 2), np.float32),
+            np.full((4, 2), np.nan, np.float32),
+            np.full((4, 2), np.inf, np.float32),
+            np.full((4, 2), -1.1, np.float32),
+        ):
+            with pytest.raises(ValueError, match="analog action"):
+                env.step(dict(action, sticks=invalid))
+        with pytest.raises(ValueError, match="analog action"):
+            env.advance_frames(action=action["buttons"])
+        assert len(frames) == 6
+
+
+def test_analog_rejects_incomplete_recordings(make_env, monkeypatch, tmp_path):
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 1)
+    with pytest.warns(UserWarning), pytest.raises(ValueError, match="BK2"):
+        make_env(analog=True, record=True)
+    with pytest.warns(UserWarning), make_env(analog=True) as env:
+        with pytest.raises(ValueError, match="BK2"):
+            env.record_movie(str(tmp_path / "invalid.bk2"))
+        with pytest.raises(ValueError, match="BK2"):
+            env.auto_record(str(tmp_path))
+    assert not list(tmp_path.iterdir())
+
+
+def test_flat_analog_actions(make_env, monkeypatch):
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 1)
+    with pytest.warns(UserWarning), make_env(analog=True, players=2) as env:
+        wrapped = FlatAnalogActions(env)
+        wrapped.reset()
+        action = np.zeros(2 * env.num_buttons + 4, np.float32)
+        action[:3] = [0, -0.25, 0.25]
+        action[-4:] = [0.25, 0.5, -0.75, 1]
+        assert action in wrapped.action_space
+        decoded = wrapped.action(action)
+        assert decoded in env.action_space
+        assert np.flatnonzero(decoded["buttons"]).tolist() == [2]
+        np.testing.assert_array_equal(decoded["sticks"], [[0.25, 0.5], [-0.75, 1]])
+        assert wrapped.step(action)[0] in wrapped.observation_space
+        assert wrapped.advance_frames(2, action) in wrapped.observation_space
+        with pytest.raises(ValueError):
+            wrapped.step(action[:-1])
 
 
 def test_controller_devices_and_bounds(emulator):

@@ -542,6 +542,11 @@ PYBIND11_MODULE(_retro, m) {
 		})
 		.def("step", &PyRetroEmulator::step)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
+		.def("set_analog_stick", [](PyRetroEmulator& em, double x, double y, unsigned stick, unsigned player) {
+			em.m_re.setAnalogStick(player, stick, x, y);
+		}, py::arg("x"), py::arg("y"), py::arg("stick") = 0, py::arg("player") = 0,
+			"Experimental. Hold normalized X/Y in [-1, 1] for the left (0) or right (1) stick. "
+			"Positive X is right and positive Y is down. BK2 movies omit stick input.")
 		.def("get_state", &PyRetroEmulator::getState)
 		.def("set_state", &PyRetroEmulator::setState)
 		.def("get_screen", &PyRetroEmulator::getScreen)

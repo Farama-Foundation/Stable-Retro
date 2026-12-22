@@ -66,10 +66,102 @@ scalar by default, including in multiplayer environments. Setting
 `env.multi_rewards = True` returns a reward per player, using the integration's
 configured rewards.
 
-Native input callbacks support individual joypad buttons and packed joypad
-bitmasks. Unsupported device types, indices, channels, and buttons return
-neutral input. Python button masks must be contiguous one-dimensional vectors
-with at most 16 buttons; omitted buttons are released.
+Native input callbacks support individual joypad buttons, packed joypad
+bitmasks and experimental stick axes. Unsupported device types, indices,
+channels and buttons return neutral input. Python button masks must be
+contiguous one-dimensional vectors with at most 16 buttons. Omitted buttons
+are released.
+
+(experimental-analog)=
+## Experimental analog sticks
+
+```{warning}
+Analog input is **experimental** and off by default. The API and mappings may
+change. A valid action can have no effect if a game ignores the stick or uses
+a different controller layout. Verify your game, starting state and core
+before training or collecting data. Stable Retro raises an error if you
+request BK2 recording because its recorder would drop the stick inputs.
+```
+
+Pass `analog=True` to `stable_retro.make` to enable sticks. This emits a warning
+at construction. Leave the option out to keep the original action space.
+Only the following cores currently declare stick support.
+
+| Core | Stick rows per player | What the core does |
+| --- | --- | --- |
+| Parallel N64 | 2 | Row 0 controls the stick. In the default mapping, row 1 triggers digital C-buttons beyond half travel. Game-specific mappings can differ. |
+| Flycast (Dreamcast) | 1 | Row 0 controls the standard Dreamcast stick. Analog triggers are outside this API. |
+
+The action space is a Gymnasium `Dict`. The `buttons` entry keeps the space
+selected by `use_restricted_actions`. Filtering applies only to buttons.
+The `sticks` entry is a `float32` array of shape
+`(players * env.num_sticks, 2)`. Each row holds an `(x, y)` pair in
+`[-1, 1]`. Zero centers the stick, positive X moves right and positive Y moves
+down. All of player 0's rows come first, then player 1's, and so on.
+PettingZoo accepts one player's rows per agent.
+
+### Check your controls before training
+
+Start from a state where the game accepts movement. Compare a neutral input
+with half and full travel on each axis. Check the screen or a known RAM
+variable for direction, magnitude and release. Then try a button at the same
+time. Cores can apply dead zones, and some games only respond to the D-pad.
+The example demonstrates the API. Stick response depends on the game.
+Check digital buttons too. For example, the existing Dreamcast button list
+labels index 1 as B, while Flycast's standard controller maps it to X.
+
+```python
+import time
+
+import numpy as np
+import stable_retro as retro
+
+# Experimental. Replace the game with the integration you plan to train on.
+with retro.make("MortalKombatTrilogy-N64-v0", analog=True) as env:
+    env.reset()
+    buttons = np.zeros(env.num_buttons, dtype=np.int8)
+    sticks = np.zeros((env.num_sticks, 2), dtype=np.float32)
+    action = {"buttons": buttons, "sticks": sticks}
+    for axis in (0, 1):
+        for value in (0.0, 0.5, 1.0, 0.0, -0.5, -1.0, 0.0):
+            sticks[0, axis] = value
+            print("Left stick", sticks[0])
+            env.advance_frames(10, action)
+            time.sleep(0.5)
+```
+
+`step(action)` applies both entries together. `advance_frames(count, action)`
+holds them for the entire advance. `reset()` and `advance_frames(count)`
+release buttons and center the sticks. `action_to_array()` and
+`get_action_meaning()` report only the digital inputs.
+
+### Experimental flat actions for Stable-Baselines3
+
+Stable-Baselines3 PPO accepts a flat `Box` action space. Wrap an environment
+using `Actions.FILTERED` (the default) or `Actions.ALL` before creating the
+model.
+
+```python
+import stable_retro as retro
+from stable_retro.wrappers import FlatAnalogActions
+
+with FlatAnalogActions(retro.make("MortalKombatTrilogy-N64-v0", analog=True)) as env:
+    env.reset()
+    print(env.action_space)
+    env.step(env.action_space.sample())
+```
+
+The flat `float32` vector contains all players' button values followed by
+all stick pairs in row order. Every value is in `[-1, 1]`. Values above zero
+press a button. Stick axes remain continuous. This threshold changes how a
+policy explores button combinations. Record the wrapper and button mode
+alongside your model.
+
+At the low level, the experimental method
+`env.em.set_analog_stick(x, y, stick=0, player=0)` holds a normalized pair
+until the next update. Stick 0 is left and stick 1 is right. Low-level calls
+do not check whether a game reads that stick. Use the action space for
+environment steps.
 
 ## Movies and replay
 
@@ -85,13 +177,15 @@ adapter. See {doc}`python` for recording and playback examples.
 
 ## Regression tests
 
-Controller tests use the bundled Genesis homebrew ROM; no commercial ROM is
-required:
+Controller tests use homebrew programs and run without commercial ROMs.
 
 ```shell
-python -m pytest tests/test_python/test_controllers.py
+python -m pytest tests/test_python/test_controllers.py tests/test_python/test_n64_runtime.py
 ```
 
 They cover device metadata and validation, input bounds, four-player movies,
 and environment contracts. Native callback coverage is included in
-`EmulatorTest.ControllerInputBoundsAndBitmasks`.
+`EmulatorTest.ControllerInputBoundsAndBitmasks` and `EmulatorTest.AnalogSticks`.
+When Parallel N64 is installed, a small homebrew program also checks the
+controller reply in emulated RAM. These tests cannot establish that a specific
+game responds to the stick.
