@@ -42,6 +42,22 @@ jobs:
         with:
           platforms: arm64
 
+      # Dependabot merges use GITHUB_TOKEN and can skip the push workflow on main.
+      - name: Limit regular PR wheels to the oldest and newest supported Python
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        shell: python3 {0}
+        run: |
+          import os
+          import tomllib
+
+          with open("pyproject.toml", "rb") as project:
+              classifiers = tomllib.load(project)["project"]["classifiers"]
+          prefix = "Programming Language :: Python :: 3."
+          minors = sorted(int(c.removeprefix(prefix)) for c in classifiers if c.startswith(prefix))
+          skip = " ".join(f"cp3{minor}-*" for minor in minors[1:-1])
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print(f"CIBW_SKIP={skip}", file=env)
+
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.4.0
         env:

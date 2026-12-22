@@ -1,6 +1,11 @@
-name: Test C++ Stable-Retro code
+name: Test CPP Stable-Retro code
 
-on: [pull_request, push]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
 
 permissions:
   contents: read # to fetch code (actions/checkout)

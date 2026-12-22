@@ -155,14 +155,14 @@ string GameData::dataPath(const string& hint) {
 
 void GameData::reset() {
 	restart();
-	m_lastMem.reset();
-	m_cloneMem.reset();
 	m_vars.clear();
 	m_searches.clear();
 	m_searchOldMem.clear();
 }
 
 void GameData::restart() {
+	m_lastMem.reset();
+	m_cloneMem.reset();
 	m_customVars.clear();
 }
 
@@ -229,17 +229,10 @@ int64_t GameData::lookupValue(const TypedSearchResult& result) const {
 
 int64_t GameData::lookupDelta(const string& name) const {
 	const auto& v = m_vars.find(name);
-	if (v == m_vars.end()) {
+	if (v == m_vars.end() || !m_lastMem.ok()) {
 		return 0;
 	}
-	int64_t newVal = m_cloneMem[v->second];
-
-	if (!m_lastMem.ok()) {
-		return 0;
-	}
-	int64_t oldVal = m_lastMem[v->second];
-
-	return newVal - oldVal;
+	return m_cloneMem[v->second] - m_lastMem[v->second];
 }
 
 unordered_map<string, Datum> GameData::lookupAll() {
