@@ -171,82 +171,50 @@ To integrate a game you need to define a done condition and a reward function.  
 
 To define these, you find variables from the game's memory, such as the player's current score and lives remaining, and use those to create the done condition and reward function.  An example done condition is when the `lives` variable is equal to `0`, an example reward function is the change in the `score` variable.
 
-Note: if the game requires that you hit the `Start` button to play, for instance after dying, then you need to modify the scenario file to allow this as `Start` is disallowed by default.  See the `actions` key in [KidChameleon-Genesis-v0](https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json) for an example of this.
-
 (filtered-actions)=
 
 ### Filtered Actions (`actions` in `scenario.json`)
 
-Stable Retro supports action filtering to prevent invalid or unwanted button combinations.
+Stable Retro uses the system's default action groups unless you supply a nonempty `actions` list in `scenario.json`.
+**The list replaces all default groups.** Include every button the agent needs, using the names in `env.buttons`.
 
-By default, each emulator core provides a built-in filter (for example, preventing `UP` + `DOWN` and `LEFT` + `RIGHT` at the same time). For some systems, this default also excludes menu buttons such as `START` and `SELECT`.
+#### Allowing menu buttons on the NES
 
-You can override those defaults in your game's `scenario.json` by defining an `actions` field.
-
-#### Format
-
-The shape is:
-
-- Outer list: independent action groups.
-- Middle list: allowed choices within one group.
-- Inner list: buttons pressed together for a single choice.
-
-In other words:
-
-```json
-"actions": [
-        [choice_1, choice_2, ...],
-        [choice_1, choice_2, ...],
-        ...
-]
-```
-
-Each `choice` is a list of button names, for example `[]`, `["LEFT"]`, or `["A", "B"]`.
-
-#### How choices are combined
-
-At runtime, the environment picks at most one choice from each group, and combines groups together.
-
-- Use `[]` as one choice in a group to represent "press none of this group".
-- Buttons must match names from `env.buttons` for that system (for example `UP`, `DOWN`, `LEFT`, `RIGHT`, `A`, `B`, `START`, `SELECT`).
-
-#### Practical example
-
-If you want to enforce:
-
-- no `UP` + `DOWN`
-- no `LEFT` + `RIGHT`
-- no `START` + `SELECT`
-
-you can define:
+The [NES defaults](https://github.com/Farama-Foundation/Stable-Retro/blob/main/cores/nes.json) exclude `START` and `SELECT`, but some games require `START` to continue after losing a life.
+The example below keeps the original three groups for the directional pad, `A`, and `B`. It adds a fourth group that allows `START` or `SELECT` but prevents pressing both together.
 
 ```json
 {
-        "actions": [
-                [[], ["UP"], ["DOWN"]],
-                [[], ["LEFT"], ["RIGHT"]],
-                [[], ["START"], ["SELECT"]]
-        ]
+  "actions": [
+    [[], ["UP"], ["DOWN"]],
+    [[], ["LEFT"], ["RIGHT"]],
+    [[], ["A"], ["B"], ["A", "B"]],
+    [[], ["START"], ["SELECT"]]
+  ]
 }
 ```
 
-This still allows valid combinations across groups (for example `UP` + `LEFT`).
+Each row in `actions` is a group of choices. Each choice lists the buttons to press together.
+For example, the third group allows neither button (`[]`), `A` alone, `B` alone, or both (`["A", "B"]`).
+Choices from different groups combine, so the agent can press `UP` + `LEFT` + `A` at the same time.
 
-If you do not want the agent to ever press `START` or `SELECT`, omit them from all groups entirely.
+If the agent only needs `START`, use `[[], ["START"]]` for the last group.
+For an example on Genesis, see [KidChameleon-Genesis-v0](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json).
 
-#### Interaction with `use_restricted_actions`
+#### How `use_restricted_actions` applies the groups
 
-- `Actions.FILTERED` (default): action space is multi-binary, then invalid combinations are filtered to the closest allowed combination.
-- `Actions.DISCRETE` / `Actions.MULTI_DISCRETE`: the action space is built directly from these allowed choices.
-- `Actions.ALL`: no filtering.
+With `Actions.FILTERED` (the default), the agent submits a `MultiBinary` action with one bit per button per player.
+Stable Retro checks each group independently. If the pressed buttons in a group exactly match a listed choice, it keeps them.
+Otherwise, it drops all presses in that group. It also drops any button omitted from every group.
 
-#### Common integration pattern
+For example, `UP` + `DOWN` + `LEFT` becomes `LEFT`. The vertical group has no choice for both directions together, but the horizontal group allows `LEFT`.
 
-For a new game, a good starting point is:
+- `Actions.DISCRETE` uses one integer to select a combination of choices, one per group. For one player, the example above gives 3 × 3 × 4 × 3 = 108 actions.
+- `Actions.MULTI_DISCRETE` uses a separate integer for each group per player.
+- `Actions.ALL` passes the `MultiBinary` action through without filtering, including buttons omitted from `actions`.
 
-1. Keep only physically impossible combinations out (`UP` + `DOWN`, `LEFT` + `RIGHT`).
-2. Decide explicitly whether menu buttons (`START`, `SELECT`, etc.) should be available during training.
-3. Add extra restrictions only if they are truly required for your environment design.
+In both discrete modes, include `[]` in each group the agent can leave idle.
+Groups and choices can appear in a different order from the JSON. Use `env.get_action_meaning(action)` to see which buttons an action presses.
 
 ### Done Condition
 

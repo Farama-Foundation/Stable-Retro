@@ -28,9 +28,9 @@ There are a few possible action spaces included with {class}`stable_retro.RetroE
    :members:
 ```
 
-You can also create your own action spaces derived from these.  For an example, see [discretizer.py](https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/examples/discretizer.py).  This file shows how to use `stable_retro.Actions.Discrete` as well as how to make a custom wrapper that reduces the action space from `126` actions to `7`
+See {ref}`filtered-actions` for an NES example that defines button combinations in `scenario.json` and shows how each `use_restricted_actions` mode handles them.
 
-If you are integrating a new game and need to understand or customize action filtering (including the `scenario.json` `actions` format), see {ref}`filtered-actions`.
+You can also define a custom action space in Python. In [discretizer.py](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/examples/discretizer.py), Sonic has 126 actions with `stable_retro.Actions.DISCRETE`. The example shows how to limit Sonic to seven button combinations with a custom wrapper.
 
 ## Observations
 
