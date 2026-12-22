@@ -175,13 +175,10 @@ To define these, you find variables from the game's memory, such as the player's
 
 ### Filtered Actions (`actions` in `scenario.json`)
 
-Stable Retro uses the system's default action groups unless you supply a nonempty `actions` list in `scenario.json`.
-**The list replaces all default groups.** Include every button the agent needs, using the names in `env.buttons`.
+Some games ask you to press `START` to continue after losing a life. The [NES defaults](https://github.com/Farama-Foundation/Stable-Retro/blob/main/cores/nes.json) leave out both `START` and `SELECT`.
+To allow either button on its own, copy the three default groups into `scenario.json` and add a fourth.
 
-#### Allowing menu buttons on the NES
-
-The [NES defaults](https://github.com/Farama-Foundation/Stable-Retro/blob/main/cores/nes.json) exclude `START` and `SELECT`, but some games require `START` to continue after losing a life.
-The example below keeps the original three groups for the directional pad, `A`, and `B`. It adds a fourth group that allows `START` or `SELECT` but prevents pressing both together.
+A nonempty `actions` list replaces all the default groups, so include every button you need. Use the names in `env.buttons`.
 
 ```json
 {
@@ -194,27 +191,25 @@ The example below keeps the original three groups for the directional pad, `A`, 
 }
 ```
 
-Each row in `actions` is a group of choices. Each choice lists the buttons to press together.
-For example, the third group allows neither button (`[]`), `A` alone, `B` alone, or both (`["A", "B"]`).
-Choices from different groups combine, so the agent can press `UP` + `LEFT` + `A` at the same time.
+Each row lists the choices for one group of buttons. In the third row you can press `A`, `B`, both (`["A", "B"]`), or neither (`[]`).
+You can combine choices across groups, for example `UP` + `LEFT` + `A`.
 
-If the agent only needs `START`, use `[[], ["START"]]` for the last group.
-For an example on Genesis, see [KidChameleon-Genesis-v0](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json).
+If you only need `START`, use `[[], ["START"]]` for the last row.
+You can also put `START` in an existing group. [KidChameleon-Genesis-v0](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json) groups it with the action buttons to rule out combinations like `START` + `A`.
 
 #### How `use_restricted_actions` applies the groups
 
-With `Actions.FILTERED` (the default), the agent submits a `MultiBinary` action with one bit per button per player.
-Stable Retro checks each group independently. If the pressed buttons in a group exactly match a listed choice, it keeps them.
-Otherwise, it drops all presses in that group. It also drops any button omitted from every group.
+With `Actions.FILTERED` (the default), you pass a `MultiBinary` action with one bit per button per player.
+Stable Retro drops all presses in a group unless they exactly match a listed choice. It ignores buttons missing from all groups.
 
-For example, `UP` + `DOWN` + `LEFT` becomes `LEFT`. The vertical group has no choice for both directions together, but the horizontal group allows `LEFT`.
+For example, `UP` + `DOWN` + `LEFT` becomes `LEFT`. The first group doesn't allow `UP` and `DOWN` together, and the second group accepts `LEFT` on its own.
 
-- `Actions.DISCRETE` uses one integer to select a combination of choices, one per group. For one player, the example above gives 3 × 3 × 4 × 3 = 108 actions.
-- `Actions.MULTI_DISCRETE` uses a separate integer for each group per player.
-- `Actions.ALL` passes the `MultiBinary` action through without filtering, including buttons omitted from `actions`.
+- `Actions.DISCRETE` encodes one choice from each group in a single integer. The NES example gives one player 3 × 3 × 4 × 3 = 108 actions.
+- `Actions.MULTI_DISCRETE` uses one integer per group per player.
+- `Actions.ALL` passes the `MultiBinary` action through without filtering.
 
-In both discrete modes, include `[]` in each group the agent can leave idle.
-Groups and choices can appear in a different order from the JSON. Use `env.get_action_meaning(action)` to see which buttons an action presses.
+In either discrete mode, include `[]` to let the agent skip a group.
+Groups and choices can change order when loaded. Use `env.get_action_meaning(action)` to check which buttons an action presses.
 
 ### Done Condition
 
