@@ -26,7 +26,7 @@ jobs:
           - os: ubuntu-latest
             arch: x86_64
             artifact: wheels-linux-x86_64
-          - os: ubuntu-latest
+          - os: ubuntu-26.04-arm
             arch: aarch64
             artifact: wheels-linux-aarch64
           - os: macos-latest
@@ -35,12 +35,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        if: runner.os == 'Linux' && matrix.arch == 'aarch64'
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
 
       # Dependabot merges use GITHUB_TOKEN and can skip the push workflow on main.
       - name: Limit regular PR wheels to the oldest and newest supported Python
