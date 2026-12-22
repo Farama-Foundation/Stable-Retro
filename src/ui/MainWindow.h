@@ -55,6 +55,7 @@ private slots:
 	void startEpisode();
 
 private:
+	void refreshScenario(bool error = false);
 	Ui::MainWindow* m_ui;
 
 	EmulatorController* m_controller = nullptr;

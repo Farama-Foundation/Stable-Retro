@@ -1,13 +1,49 @@
 [build-system]
-requires = ["cmake>=3.2.0", "setuptools", "wheel", "build"]
+requires = ["cmake>=3.2.0", "setuptools>=77.0.0", "wheel", "build"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stable-retro"
+description = "A maintained fork of OpenAI's gym-retro for Gymnasium."
+readme = "README.md"
+requires-python = ">=3.11.0,<3.15"
+authors = [{ name = "Farama Foundation", email = "contact@farama.org" }]
+license = "MIT"
+license-files = ["LICENSE", "LICENSES.md"]
+classifiers = [
+	"Programming Language :: Python :: 3",
+	"Programming Language :: Python :: 3.11",
+	"Programming Language :: Python :: 3.12",
+	"Programming Language :: Python :: 3.13",
+	"Programming Language :: Python :: 3.14",
+]
+dependencies = [
+	"gymnasium>=1.0.0",
+	"pyglet>=2.1.2,<3",
+	"farama-notifications>=0.0.1",
+]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["autopep8", "pre-commit", "pytest"]
+pettingzoo = ["pettingzoo>=1.27.0"]
+
+[project.urls]
+Homepage = "https://github.com/Farama-Foundation/stable-retro"
+Repository = "https://github.com/Farama-Foundation/stable-retro"
+Documentation = "https://stable-retro.farama.org/"
+"Bug Report" = "https://github.com/Farama-Foundation/stable-retro/issues"
+
+[tool.setuptools.dynamic]
+version = { file = ["stable_retro/VERSION.txt"] }
 
 [tool.cibuildwheel]
 # We need to build for the following Python versions:
-build = "cp{38,39,310,311,312}-*"
+build = "cp{311,312,313,314}-*"
 
 [tool.cibuildwheel.linux]
 # Only manylinux is supported (no musl)
-build = "cp{38,39,310,311,312}-manylinux*"
+build = "cp{311,312,313,314}-manylinux*"
 
 # For manylinux_2_28 we need to install the following dependencies using yum:
 before-all = "yum install -y cmake git pkgconf-pkg-config zlib-devel libzip-devel bzip2-devel"
@@ -17,5 +53,13 @@ archs = "x86_64 aarch64"
 manylinux-x86_64-image = "manylinux_2_28"
 manylinux-aarch64-image = "manylinux_2_28"
 
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_aarch64"
+# FBNeo ships x86 object files and Parallel N64 uses an x86 dynarec.
+environment = { CMAKE_ARGS = "-DBUILD_FBNEO=OFF -DBUILD_N64=OFF" }
+
 [tool.cibuildwheel.macos]
-before-all = "brew install pkg-config capnp lua@5.4 qt5"
+# Wheel builds use bundled LuaJIT, the vendored libzip fallback, and keep the
+# optional Qt integration UI disabled. Avoid Homebrew bootstrap here because
+# GitHub's macOS runners now enforce tap trust and `qt@5` is deprecated.
+before-all = "true"

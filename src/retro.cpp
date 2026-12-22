@@ -10,6 +10,7 @@ static inline T _hypot(T x, T y) {
 #endif
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
+#include <pybind11/stl.h>
 
 #include "coreinfo.h"
 #include "data.h"
@@ -21,7 +22,9 @@ static inline T _hypot(T x, T y) {
 #include "movie.h"
 #include "movie-bk2.h"
 
+#include <cstring>
 #include <map>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -51,7 +54,12 @@ struct PyRetroEmulator {
 	py::bytes getState() {
 		size_t size = m_re.serializeSize();
 		py::bytes bytes(NULL, size);
-		m_re.serialize(PyBytes_AsString(bytes.ptr()), size);
+		char* data = PyBytes_AsString(bytes.ptr());
+		// Some cores leave unused bytes in their fixed-size state buffers.
+		std::memset(data, 0, size);
+		if (!m_re.serialize(data, size)) {
+			throw std::runtime_error("Could not serialize emulator state");
+		}
 		return bytes;
 	}
 
@@ -67,6 +75,10 @@ struct PyRetroEmulator {
 		Image out(Image::Format::RGB888, data, w, h, w);
 		const void* img = m_re.getImageData();
 		if (!img) {
+			const int flags = m_re.audioVideoEnable();
+			if (flags >= 0 && !(flags & 1)) {
+				throw std::runtime_error("No frame is available while video is disabled. Enable video and step first.");
+			}
 			// Some cores (notably N64) can take a number of frames before the first CPU framebuffer is produced.
 			for (int i = 0; i < 180 && !img; ++i) {
 				m_re.run();
@@ -116,14 +128,17 @@ struct PyRetroEmulator {
 	}
 
 	void setButtonMask(py::array_t<uint8_t> mask, unsigned player) {
+		if (mask.ndim() != 1 || !(mask.flags() & py::array::c_style)) {
+			throw std::invalid_argument("button mask must be a contiguous vector");
+		}
 		if (mask.size() > N_BUTTONS) {
 			throw std::runtime_error("mask.size() > N_BUTTONS");
 		}
 		if (player >= MAX_PLAYERS) {
 			throw std::runtime_error("player >= MAX_PLAYERS");
 		}
-		for (int key = 0; key < mask.size(); ++key) {
-			m_re.setKey(player, key, mask.data()[key]);
+		for (int key = 0; key < N_BUTTONS; ++key) {
+			m_re.setKey(player, key, key < mask.size() && mask.data()[key]);
 		}
 	}
 
@@ -286,9 +301,11 @@ struct PyGameData {
 		return outer;
 	}
 
-	void updateRam() {
+	void updateRam(bool updateScenario) {
 		m_data.updateRam();
-		m_scen.update();
+		if (updateScenario) {
+			m_scen.update();
+		}
 	}
 
 	py::object lookupValue(py::str name) const {
@@ -419,6 +436,9 @@ struct PyMovie {
 	std::unique_ptr<Retro::Movie> m_movie;
 	bool recording = false;
 	PyMovie(py::str name, bool record, unsigned players) {
+		if (players < 1 || players > MAX_PLAYERS) {
+			throw std::invalid_argument("movie players must be in 1..4");
+		}
 		recording = record;
 		if (record) {
 			m_movie = std::make_unique<MovieBK2>(name, true, players);
@@ -441,8 +461,19 @@ struct PyMovie {
 		return m_movie->getGameName();
 	}
 
-	bool step() {
+	bool step(bool frameAdvance) {
+		if (recording) {
+			m_movie->setFrameAdvance(frameAdvance);
+		}
 		return m_movie->step();
+	}
+
+	bool isFrameAdvance() const {
+		return m_movie->isFrameAdvance();
+	}
+
+	bool startsWithReset() const {
+		return m_movie->startsWithReset();
 	}
 
 	void close() {
@@ -467,7 +498,10 @@ struct PyMovie {
 		return py::bytes(reinterpret_cast<const char*>(data.data()), data.size());
 	}
 
-	void setState(py::bytes data) {
+	void setState(py::bytes data, bool startsWithReset) {
+		if (recording) {
+			static_cast<MovieBK2*>(m_movie.get())->setStartsWithReset(startsWithReset);
+		}
 		m_movie->setState(reinterpret_cast<uint8_t*>(PyBytes_AsString(data.ptr())), PyBytes_Size(data.ptr()));
 	}
 };
@@ -485,6 +519,27 @@ PYBIND11_MODULE(_retro, m) {
 
 	py::class_<PyRetroEmulator>(m, "RetroEmulator")
 		.def(py::init<const string&>())
+		.def_property_readonly_static("max_players", [](py::object) { return MAX_PLAYERS; })
+		.def_property_readonly("controller_devices", [](const PyRetroEmulator& em) { return em.m_re.controllerDevices(); })
+		.def("set_controller_port_device", [](PyRetroEmulator& em, unsigned port, unsigned device) {
+			em.m_re.setControllerPortDevice(port, device);
+		}, py::arg("port"), py::arg("device"))
+		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio) {
+			// Bit 2 (fast savestates) is always set: while the request is unanswered, FBNeo assumes all
+			// bits are set, so this keeps its savestates exactly as they are without the switch.
+			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | 4);
+		}, py::arg("video") = true, py::arg("audio") = true,
+			"Answer the libretro GET_AUDIO_VIDEO_ENABLE request. Cores that read it may skip rendering "
+			"(video=False) or skip handing out audio (audio=False); emulation is unchanged.")
+		.def("reset_av_enable", [](PyRetroEmulator& em) { em.m_re.setAudioVideoEnable(-1); },
+			"Leave GET_AUDIO_VIDEO_ENABLE unanswered again (the default).")
+		.def_property_readonly("av_enable", [](const PyRetroEmulator& em) -> py::object {
+			int f = em.m_re.audioVideoEnable();
+			if (f < 0) {
+				return py::none();
+			}
+			return py::int_(f);
+		})
 		.def("step", &PyRetroEmulator::step)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
 		.def("get_state", &PyRetroEmulator::getState)
@@ -522,7 +577,7 @@ PYBIND11_MODULE(_retro, m) {
 		.def("reset", &PyGameData::reset)
 		.def("filter_action", &PyGameData::filterAction)
 		.def("valid_actions", &PyGameData::validActions)
-		.def("update_ram", &PyGameData::updateRam)
+		.def("update_ram", &PyGameData::updateRam, py::arg("update_scenario") = true)
 		.def("lookup_value", &PyGameData::lookupValue)
 		.def("set_value", &PyGameData::setValue)
 		.def("lookup_all", &PyGameData::lookupAll)
@@ -545,13 +600,17 @@ PYBIND11_MODULE(_retro, m) {
 		.def(py::init<py::str, bool, unsigned>(), py::arg("path"), py::arg("record") = false, py::arg("players") = 1)
 		.def("configure", &PyMovie::configure)
 		.def("get_game", &PyMovie::getGameName)
-		.def("step", &PyMovie::step)
+		.def("step", &PyMovie::step, py::arg("frame_advance") = false)
+		.def_property_readonly("starts_with_reset", &PyMovie::startsWithReset,
+			"Whether the first input represents the neutral frame within env.reset().")
+		.def_property_readonly("is_frame_advance", &PyMovie::isFrameAdvance,
+			"Whether the current input frame was recorded with scenario evaluation paused.")
 		.def("close", &PyMovie::close)
 		.def_property_readonly("players", &PyMovie::players)
 		.def("get_key", &PyMovie::getKey)
 		.def("set_key", &PyMovie::setKey)
 		.def("get_state", &PyMovie::getState)
-		.def("set_state", &PyMovie::setState);
+		.def("set_state", &PyMovie::setState, py::arg("data"), py::arg("starts_with_reset") = false);
 
 	m.def("core_path", &::corePath, py::arg("hint") = py::none());
 	m.def("data_path", &::dataPath, py::arg("hint") = py::none());

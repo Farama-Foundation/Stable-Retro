@@ -9,34 +9,53 @@ name: build-publish
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
   release:
     types: [published]
 
 jobs:
   build_wheels:
-    name: Build wheels on ${{ matrix.os }}
+    name: Build wheels on ${{ matrix.os }} (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-14]
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+            artifact: wheels-linux-x86_64
+          - os: ubuntu-26.04-arm
+            arch: aarch64
+            artifact: wheels-linux-aarch64
+          - os: macos-latest
+            arch: auto
+            artifact: wheels-macos
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Set up QEMU
-        if: runner.os == 'Linux'
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
+      # Dependabot merges use GITHUB_TOKEN and can skip the push workflow on main.
+      - name: Limit regular PR wheels to the oldest and newest supported Python
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        shell: python3 {0}
+        run: |
+          import os
+          import tomllib
+
+          with open("pyproject.toml", "rb") as project:
+              classifiers = tomllib.load(project)["project"]["classifiers"]
+          prefix = "Programming Language :: Python :: 3."
+          minors = sorted(int(c.removeprefix(prefix)) for c in classifiers if c.startswith(prefix))
+          skip = " ".join(f"cp3{minor}-*" for minor in minors[1:-1])
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print(f"CIBW_SKIP={skip}", file=env)
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v3.3.1
+        uses: pypa/cibuildwheel@v4.4.0
         env:
-          # Configure cibuildwheel to build native archs, and some emulated ones
-          CIBW_ARCHS_LINUX: x86_64 # aarch64 - disable ARM, as it's not working for a moment
+          CIBW_ARCHS_LINUX: ${{ matrix.arch }}
           #CIBW_ARCHS_MACOS: x86_64 arm64 - macos is disabled for a moment
           CIBW_BUILD_VERBOSITY: 3  # Increase verbosity to see what's going on
           CIBW_REPAIR_WHEEL_COMMAND_LINUX: >  # Print additional info from auditwheel
@@ -47,9 +66,9 @@ jobs:
           ls -l ./wheelhouse/*.whl
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
-          name: wheels-${{ matrix.os }}
+          name: ${{ matrix.artifact }}
           path: ./wheelhouse/*.whl
 
   build_integration_linux:
@@ -150,13 +169,13 @@ jobs:
     name: Build source distribution
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Build sdist
         run: pipx run build --sdist
 
       - name: Upload sdist
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: sdist
           path: dist/*.tar.gz
@@ -169,20 +188,15 @@ jobs:
       id-token: write
     if: github.event_name == 'release' && github.event.action == 'published'
     steps:
-      - name: Download wheels Ubuntu
-        uses: actions/download-artifact@v7
+      - name: Download wheels
+        uses: actions/download-artifact@v8
         with:
-          name: wheels-ubuntu-22.04
-          path: dist
-
-      - name: Download wheels macOS
-        uses: actions/download-artifact@v7
-        with:
-          name: wheels-macos-14
+          pattern: wheels-*
+          merge-multiple: true
           path: dist
 
       - name: Download sdist
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: sdist
           path: dist

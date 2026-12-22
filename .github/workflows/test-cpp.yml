@@ -1,6 +1,11 @@
-name: Test C++ Stable-Retro code
+name: Test CPP Stable-Retro code
 
-on: [pull_request, push]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
 
 permissions:
   contents: read # to fetch code (actions/checkout)
@@ -10,22 +15,18 @@ jobs:
     runs-on: ubuntu-latest  # todo, add more OS systems to see if they work as well
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: 3.9
+          python-version: '3.12'
 
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev software-properties-common libbz2-dev python3-opengl
+          sudo apt-get install -y git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev software-properties-common libbz2-dev libgl-dev python3-opengl
 
-      - name: Install pip package and build tests
-        run: |
-          cmake .
-          make -j2
-          make -j2 -f tests/Makefile
-
-      - name: Run tests
-        run: ctest --progress --verbose
+      - name: Build and run tests
+        run: scripts/test-cpp.sh
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
