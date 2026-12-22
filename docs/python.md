@@ -28,7 +28,9 @@ There are a few possible action spaces included with {class}`stable_retro.RetroE
    :members:
 ```
 
-You can also create your own action spaces derived from these.  For an example, see [discretizer.py](https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/examples/discretizer.py).  This file shows how to use `stable_retro.Actions.Discrete` as well as how to make a custom wrapper that reduces the action space from `126` actions to `7`
+To change which buttons the agent can press, see {ref}`filtered-actions`.
+
+You can also limit the action space in Python. For example, Sonic has 126 actions with `stable_retro.Actions.DISCRETE`. The wrapper in [discretizer.py](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/examples/discretizer.py) gives the agent just seven button combinations.
 
 ## Observations
 
