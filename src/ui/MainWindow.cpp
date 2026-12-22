@@ -6,6 +6,8 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QRegularExpression>
+#include <QSignalBlocker>
+#include <QSpinBox>
 
 #include "coreinfo.h"
 
@@ -296,6 +298,16 @@ MainWindow::MainWindow(QWidget* parent)
 	m_ui->variables->setModel(&m_dataModel);
 	m_ui->search->setModel(&m_searchModel);
 	m_ui->searchResults->setModel(&m_searchResultsModel);
+	m_ui->searchPage->hide();
+	connect(m_ui->searchPage, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), &m_searchResultsModel, &SearchResultsModel::setPage);
+	connect(&m_searchResultsModel, &QAbstractItemModel::modelReset, [this]() {
+		const QSignalBlocker blocked(m_ui->searchPage);
+		const int pages = m_searchResultsModel.pageCount();
+		m_ui->searchPage->setVisible(pages > 1);
+		m_ui->searchPage->setMaximum(pages);
+		m_ui->searchPage->setSuffix(tr(" of %1").arg(pages));
+		m_ui->searchPage->setValue(m_searchResultsModel.page());
+	});
 	m_ui->cheats->setModel(&m_cheatModel);
 	m_searchUpdateTimer.setInterval(100);
 
@@ -333,7 +345,7 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	connect(controller, &EmulatorController::frameAvailable, screen(), &Screen::setImage);
 	connect(controller, &EmulatorController::dataUpdated, &m_dataModel, &GameDataModel::refresh);
 	connect(controller, &EmulatorController::scenarioStep, this, &MainWindow::updateScenario);
-	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refresh);
+	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refreshValues);
 
 	connect(controller, &EmulatorController::pauseChanged, screen(), &Screen::setPaused);
 	connect(screen(), &Screen::pauseChanged, m_ui->actionPause, &QAction::setChecked);
@@ -492,7 +504,7 @@ void MainWindow::performSearch() {
 
 	const Retro::Search* search = m_searchModel.getDataBacking()->getSearch(name);
 	if (search->hasUniqueResult()) {
-		m_searchModel.getDataBacking()->setVariable(name, search->typedResults()[0]);
+		m_searchModel.getDataBacking()->setVariable(name, search->uniqueResult());
 		m_controller->variablesUpdated();
 		if (m_ui->searchName->text() == m_searchResultsModel.getVariable()) {
 			m_searchResultsModel.setVariable(QString());
@@ -530,6 +542,7 @@ void MainWindow::removeSearch() {
 	}
 
 	m_searchModel.removeRows(minRow, maxRow - minRow + 1, QModelIndex());
+	m_searchResultsModel.refresh();
 	m_controller->searchesUpdated();
 }
 
@@ -539,8 +552,7 @@ void MainWindow::migrateSearch() {
 		return;
 	}
 	Retro::GameData* data = m_searchResultsModel.getDataBacking();
-	Retro::Search* search = data->getSearch(m_searchResultsModel.getVariable().toStdString());
-	Retro::TypedSearchResult result = search->typedResults()[indices[0].row()];
+	Retro::TypedSearchResult result = m_searchResultsModel.resultAt(indices[0].row());
 	data->setVariable(m_searchResultsModel.getVariable().toStdString(), result);
 	m_controller->variablesUpdated();
 	m_dataModel.refresh();

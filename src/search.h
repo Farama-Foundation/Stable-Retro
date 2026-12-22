@@ -3,6 +3,10 @@
 #include "memory.h"
 #include "utils.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
 #include <vector>
 
 namespace Retro {
@@ -36,8 +40,11 @@ public:
 	void search(const AddressSpace& mem, int64_t value);
 	void delta(const AddressSpace& mem, const AddressSpace& oldMem, Operation op, int64_t reference);
 
+	// Explicit exports expand the full search. Use resultAt for paged access.
 	std::vector<SearchResult> results() const;
-	const std::vector<TypedSearchResult>& typedResults() const;
+	std::vector<TypedSearchResult> typedResults() const;
+	TypedSearchResult resultAt(size_t row) const;
+	void forEachResult(const std::function<void(const TypedSearchResult&)>& visit) const;
 	std::vector<DataType> validTypes() const;
 
 	void stuff(const std::vector<TypedSearchResult>&);
@@ -51,17 +58,31 @@ public:
 	Search& operator=(const Search&);
 
 private:
-	std::vector<SearchResult> makeResults(std::vector<size_t> addrs, uint64_t mult = 1, uint64_t div = 1, int64_t bias = 0);
-	std::vector<size_t> searchValue(const AddressSpace& mem, int64_t value);
-	std::vector<size_t> searchByte(const AddressSpace& mem, uint8_t value, const std::vector<size_t> addresses = {}, ssize_t offset = 0);
-	std::vector<size_t> overlap(const std::vector<size_t> start, std::vector<size_t> end, size_t width);
-	void reduceOnTypes(const AddressSpace& mem, const std::vector<SearchResult>&, int64_t value);
+	// Adjacent addresses sharing the same conversion and matching types form
+	// one run. endRow is the cumulative number of typed rows through this run.
+	struct Run {
+		size_t address;
+		size_t endRow;
+		uint64_t mask;
+		size_t conversion;
+		size_t firstType;
+	};
 
-	void intersectCurrent(std::vector<TypedSearchResult>&&);
-	void differenceCurrent(const std::vector<TypedSearchResult>&);
+	struct Matches {
+		std::vector<SearchResult> conversions;
+		std::deque<Run> runs;
 
-	std::vector<TypedSearchResult> m_current;
+		size_t count() const;
+		size_t length(size_t index) const;
+		bool seed(size_t& cursor, size_t address, size_t count, const std::vector<SearchResult>& keys, size_t bands, std::vector<uint64_t>& masks) const;
+		void append(size_t address, size_t conversion, size_t firstType, uint64_t mask);
+	};
+
+	void scan(const AddressSpace&, const AddressSpace* previous, Operation op, int64_t value);
+
+	Matches m_current;
 	std::vector<DataType> m_types;
+	std::vector<bool> m_active;
 	bool m_hasStarted = false;
 };
 }

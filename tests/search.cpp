@@ -5,6 +5,7 @@
 
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <unordered_set>
 #include <vector>
 
@@ -19,6 +20,127 @@ std::ostream& operator<<(std::ostream& o, const SearchResult& result) {
 
 std::ostream& operator<<(std::ostream& o, const TypedSearchResult& result) {
 	return o << "(" << static_cast<const SearchResult&>(result) << ", " << result.type.type << ")";
+}
+
+TEST(Search, LargeUnchangedRam) {
+	// Dreamcast RAM and type list. Expanding all these rows would take 26 GiB.
+	const size_t base = 0xC000000;
+	const size_t size = 16 * 1024 * 1024;
+	vector<uint8_t> ram(size);
+	AddressSpace mem;
+	mem.addBlock(base, size, ram.data());
+	AddressSpace before;
+	before.clone(mem);
+	const vector<DataType> types{ "|u1", "<u2", "<u4", "|i1", "<i2", "<i4", "|d1", "<d2", "<d4", "<d6", "<d8", "<n4", "<n6", "<n8" };
+	Search search(types);
+	search.delta(mem, before, Operation::ZERO, 0);
+	size_t count = 0;
+	for (const auto& type : types) {
+		count += size - type.width + 1;
+	}
+	ASSERT_EQ(search.numResults(), count);
+	EXPECT_FALSE(search.hasUniqueResult());
+	EXPECT_EQ(search.resultAt(0).address, base);
+	EXPECT_EQ(search.resultAt(4096 * types.size() + 2).type, types[2]);
+	EXPECT_EQ(search.resultAt(4096 * types.size() + 2).address, base + 4096);
+	EXPECT_EQ(search.resultAt(count - 1).address, base + size - 1);
+	EXPECT_EQ(search.resultAt(count - 1).type, DataType("|d1"));
+	EXPECT_THROW(search.resultAt(count), out_of_range);
+
+	// The change is in the next chunk, but also affects wider values in this one.
+	ram[4096] = 1;
+	search.delta(mem, before, Operation::NONZERO, 0);
+	ASSERT_GT(search.numResults(), 0u);
+	EXPECT_EQ(search.resultAt(0).address, base + 4096 - 7);
+	EXPECT_EQ(search.resultAt(search.numResults() - 1).address, base + 4096);
+	before.clone(mem);
+	search.delta(mem, before, Operation::NONZERO, 0);
+	EXPECT_EQ(search.numResults(), 0u);
+	search.search(mem, 0);
+	EXPECT_EQ(search.numResults(), 0u);
+}
+
+TEST(Search, AbsoluteAcrossChunkAndBlockBoundaries) {
+	vector<uint8_t> ram(4100, 99);
+	ram[4095] = 0x12;
+	ram[4096] = 0x34;
+	ram.back() = 0x12;
+	uint8_t other[] = { 0x34, 0x12, 0x34 };
+	AddressSpace mem;
+	mem.addBlock(7, ram.size(), ram.data());
+	mem.addBlock(10000, sizeof(other), other);
+	Search search(vector<DataType>{ ">u2" });
+	search.search(mem, 0x1234);
+	ASSERT_EQ(search.numResults(), 2u);
+	EXPECT_EQ(search.resultAt(0).address, 7u + 4095);
+	EXPECT_EQ(search.resultAt(1).address, 10001u);
+
+	ram[4096] = 0x35;
+	search.search(mem, 0x1235);
+	ASSERT_TRUE(search.hasUniqueResult());
+	EXPECT_EQ(search.uniqueResult().address, 7u + 4095);
+}
+
+TEST(Search, OverlayAcrossChunks) {
+	vector<uint8_t> ram(4100, 99);
+	AddressSpace mem;
+	mem.setOverlay(MemoryOverlay('=', '>', 2));
+	mem.addBlock(0, ram.size(), ram.data());
+	mem[Variable(">u2", 4095)] = 0x1234;
+	Search search(vector<DataType>{ ">u2" });
+	search.delta(mem, mem, Operation::ZERO, 0);
+	AddressSpace before;
+	before.clone(mem);
+	mem[Variable(">u2", 4095)] = 0x1235;
+	search.delta(mem, before, Operation::EQUAL, 1);
+	ASSERT_EQ(search.numResults(), 1u);
+	EXPECT_EQ(search.resultAt(0).address, 4095u);
+}
+
+TEST(Search, TypeMasksAndConversionOrder) {
+	vector<DataType> types(64, DataType("|i1"));
+	types.emplace_back("|u1");
+	uint8_t ram[] = { 1, 1, 1 };
+	AddressSpace mem;
+	mem.addBlock(0, sizeof(ram), ram);
+	Search search(types);
+	search.search(mem, 1);
+	ASSERT_EQ(search.numResults(), 195u);
+	EXPECT_EQ(search.resultAt(64).type, DataType("|u1"));
+	EXPECT_EQ(search.resultAt(65).address, 1u);
+	search.search(mem, 1);
+	EXPECT_EQ(search.numResults(), 195u);
+
+	Search scaled(vector<DataType>{ "|u1", "|d1" });
+	scaled.search(mem, 10);
+	ASSERT_EQ(scaled.numResults(), 6u);
+	EXPECT_EQ(scaled.resultAt(0).div, 10u);
+	EXPECT_EQ(scaled.resultAt(1).div, 16u);
+	EXPECT_EQ(scaled.resultAt(2).address, 1u);
+	scaled.search(mem, 10);
+	EXPECT_EQ(scaled.numResults(), 6u);
+	scaled.delta(mem, mem, Operation::ZERO, 0);
+	EXPECT_EQ(scaled.numResults(), 0u);
+}
+
+TEST(Search, CopyRemoveAndRestore) {
+	uint8_t ram[12]{};
+	AddressSpace mem;
+	mem.addBlock(0, sizeof(ram), ram);
+	Search search(vector<DataType>{ "|u1", "|d1" });
+	search.search(mem, 0);
+	ASSERT_EQ(search.numResults(), 24u);
+	Search copy;
+	copy = search;
+	copy.remove({ search.resultAt(8), search.resultAt(13) });
+	EXPECT_EQ(search.numResults(), 24u);
+	ASSERT_EQ(copy.numResults(), 22u);
+	EXPECT_EQ(copy.resultAt(8), search.resultAt(9));
+	EXPECT_EQ(copy.resultAt(12), search.resultAt(14));
+	Search restored(copy.validTypes());
+	restored.stuff(copy.typedResults());
+	restored.search(mem, 0);
+	EXPECT_EQ(restored.typedResults(), copy.typedResults());
 }
 
 struct SearchTestParam {

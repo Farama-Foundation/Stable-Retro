@@ -199,6 +199,8 @@ struct PySearch {
 				dtypes.emplace_back(py::str(type));
 			}
 			m_search = new Retro::Search(dtypes);
+		} else {
+			m_search = new Retro::Search();
 		}
 	}
 
@@ -213,7 +215,7 @@ struct PySearch {
 		}
 	}
 
-	int numResults() const {
+	size_t numResults() const {
 		return m_search->numResults();
 	}
 
@@ -229,26 +231,36 @@ struct PySearch {
 		return obj;
 	}
 
+	py::tuple resultAt(size_t index) const {
+		const auto result = m_search->resultAt(index);
+		return py::make_tuple(py::make_tuple(result.address, result.mult, result.div, result.bias), py::str(result.type.type));
+	}
+
 	py::list typedResults() const {
-		std::map<SearchResult, std::unordered_set<DataType>> results;
-		for (const auto& result : m_search->typedResults()) {
-			results[static_cast<const SearchResult&>(result)].emplace(result.type);
-		}
-		py::list flattedResults;
-		for (const auto& result : results) {
-			py::list typeStrings;
-			for (const auto& type : result.second) {
-				typeStrings.append(py::str(type.type));
+		// The native results already arrive in address/conversion order.
+		// Only collect the types for one output tuple at a time.
+		py::list results;
+		SearchResult key{};
+		std::unordered_set<DataType> types;
+		auto flush = [&]() {
+			py::list names;
+			for (const auto& type : types) {
+				names.append(py::str(type.type));
 			}
-			flattedResults.append(py::make_tuple(
-				py::make_tuple(
-					result.first.address,
-					result.first.mult,
-					result.first.div,
-					result.first.bias),
-				typeStrings));
+			results.append(py::make_tuple(py::make_tuple(key.address, key.mult, key.div, key.bias), names));
+			types.clear();
+		};
+		m_search->forEachResult([&](const TypedSearchResult& result) {
+			if (!types.empty() && key != result) {
+				flush();
+			}
+			key = result;
+			types.emplace(result.type);
+		});
+		if (!types.empty()) {
+			flush();
 		}
-		return flattedResults;
+		return results;
 	}
 };
 
@@ -568,6 +580,7 @@ PYBIND11_MODULE(_retro, m) {
 		.def("num_results", &PySearch::numResults)
 		.def("has_unique_result", &PySearch::hasUniqueResult)
 		.def("unique_result", &PySearch::uniqueResult)
+		.def("result_at", &PySearch::resultAt, py::arg("index"), "Return one ((address, mult, div, bias), type) row without expanding the search.")
 		.def("typed_results", &PySearch::typedResults);
 
 	py::class_<PyGameData>(m, "GameDataGlue")

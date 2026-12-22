@@ -340,11 +340,9 @@ void GameData::deltaSearch(const std::string& name, Operation op, int64_t refere
 			m_searches.emplace(name, Search{});
 		}
 	}
-	if (m_searchOldMem.find(name) == m_searchOldMem.cend()) {
-		m_searchOldMem[name].clone(m_mem);
-	}
+	auto previous = m_searchOldMem.find(name);
 	Search* search = &m_searches[name];
-	search->delta(m_mem, m_searchOldMem[name], op, reference);
+	search->delta(m_mem, previous == m_searchOldMem.end() ? m_mem : previous->second, op, reference);
 	m_searchOldMem[name].clone(m_mem);
 }
 
@@ -369,10 +367,8 @@ Search* GameData::getSearch(const string& name) {
 }
 
 void GameData::removeSearch(const string& name) {
-	auto iter = m_searches.find(name);
-	if (iter != m_searches.end()) {
-		m_searches.erase(iter);
-	}
+	m_searches.erase(name);
+	m_searchOldMem.erase(name);
 }
 
 Scenario::Scenario(GameData& data)
