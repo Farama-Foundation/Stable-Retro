@@ -260,7 +260,16 @@ class SearchListHandle:
 
 
 class SearchHandle:
-    """Proxy object used to run and inspect a specific named memory search."""
+    """Run and inspect a named memory search.
+
+    Get a handle with ``search = env.data.searches["health"]``, then call
+    ``search.search(value)`` to find matches. Each matching type has its own
+    row. Use ``search.num_results()`` to count rows and ``search.result_at(index)``
+    to read one zero-based row as ``((address, mult, div, bias), type)``.
+
+    ``search.typed_results()`` builds the full list of matches grouped by address
+    and conversion. This can use substantial memory for broad searches.
+    """
 
     def __init__(self, data, name):
         self._data = data
