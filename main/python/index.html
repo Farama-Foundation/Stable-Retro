@@ -428,7 +428,8 @@ also specify a string that is the name of the <code class="docutils literal notr
 
 </dd></dl>
 
-<p>You can also create your own action spaces derived from these.  For an example, see <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/examples/discretizer.py">discretizer.py</a>.  This file shows how to use <code class="docutils literal notranslate"><span class="pre">stable_retro.Actions.Discrete</span></code> as well as how to make a custom wrapper that reduces the action space from <code class="docutils literal notranslate"><span class="pre">126</span></code> actions to <code class="docutils literal notranslate"><span class="pre">7</span></code></p>
+<p>To change which buttons the agent can press, see <a class="reference internal" href="../integration/#filtered-actions"><span class="std std-ref">Filtered Actions (actions in scenario.json)</span></a>.</p>
+<p>You can also limit the action space in Python. For example, Sonic has 126 actions with <code class="docutils literal notranslate"><span class="pre">stable_retro.Actions.DISCRETE</span></code>. The wrapper in <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/examples/discretizer.py">discretizer.py</a> gives the agent just seven button combinations.</p>
 </section>
 <section id="observations">
 <h2>Observations<a class="headerlink" href="#observations" title="Link to this heading">¶</a></h2>

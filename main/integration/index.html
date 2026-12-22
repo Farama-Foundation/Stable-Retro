@@ -559,7 +559,39 @@
 <h2>Integrating a Game<a class="headerlink" href="#integrating-a-game" title="Link to this heading">¶</a></h2>
 <p>To integrate a game you need to define a done condition and a reward function.  The done condition lets Stable Retro know when to end a game session, while the reward function provides a simple numeric goal for machine learning agents to maximize.</p>
 <p>To define these, you find variables from the game’s memory, such as the player’s current score and lives remaining, and use those to create the done condition and reward function.  An example done condition is when the <code class="docutils literal notranslate"><span class="pre">lives</span></code> variable is equal to <code class="docutils literal notranslate"><span class="pre">0</span></code>, an example reward function is the change in the <code class="docutils literal notranslate"><span class="pre">score</span></code> variable.</p>
-<p>Note: if the game requires that you hit the <code class="docutils literal notranslate"><span class="pre">Start</span></code> button to play, for instance after dying, then you need to modify the scenario file to allow this as <code class="docutils literal notranslate"><span class="pre">Start</span></code> is disallowed by default.  See the <code class="docutils literal notranslate"><span class="pre">actions</span></code> key in <a class="reference external" href="https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json">KidChameleon-Genesis-v0</a> for an example of this.</p>
+<section id="filtered-actions">
+<span id="filtered-actions-actions-in-scenario-json"></span><h3>Filtered Actions (<code class="docutils literal notranslate"><span class="pre">actions</span></code> in <code class="docutils literal notranslate"><span class="pre">scenario.json</span></code>)<a class="headerlink" href="#filtered-actions" title="Link to this heading">¶</a></h3>
+<p>Some games ask you to press <code class="docutils literal notranslate"><span class="pre">START</span></code> to continue after losing a life. The <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/blob/main/cores/nes.json">NES defaults</a> leave out both <code class="docutils literal notranslate"><span class="pre">START</span></code> and <code class="docutils literal notranslate"><span class="pre">SELECT</span></code>.
+To allow either button on its own, copy the three default groups into <code class="docutils literal notranslate"><span class="pre">scenario.json</span></code> and add a fourth.</p>
+<p>A nonempty <code class="docutils literal notranslate"><span class="pre">actions</span></code> list replaces all the default groups, so include every button you need. Use the names in <code class="docutils literal notranslate"><span class="pre">env.buttons</span></code>.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"actions"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">[[],</span><span class="w"> </span><span class="p">[</span><span class="s2">"UP"</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"DOWN"</span><span class="p">]],</span>
+<span class="w">    </span><span class="p">[[],</span><span class="w"> </span><span class="p">[</span><span class="s2">"LEFT"</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"RIGHT"</span><span class="p">]],</span>
+<span class="w">    </span><span class="p">[[],</span><span class="w"> </span><span class="p">[</span><span class="s2">"A"</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"B"</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"A"</span><span class="p">,</span><span class="w"> </span><span class="s2">"B"</span><span class="p">]],</span>
+<span class="w">    </span><span class="p">[[],</span><span class="w"> </span><span class="p">[</span><span class="s2">"START"</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"SELECT"</span><span class="p">]]</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Each row lists the choices for one group of buttons. In the third row you can press <code class="docutils literal notranslate"><span class="pre">A</span></code>, <code class="docutils literal notranslate"><span class="pre">B</span></code>, both (<code class="docutils literal notranslate"><span class="pre">[&quot;A&quot;,</span> <span class="pre">&quot;B&quot;]</span></code>), or neither (<code class="docutils literal notranslate"><span class="pre">[]</span></code>).
+You can combine choices across groups, for example <code class="docutils literal notranslate"><span class="pre">UP</span></code> + <code class="docutils literal notranslate"><span class="pre">LEFT</span></code> + <code class="docutils literal notranslate"><span class="pre">A</span></code>.</p>
+<p>If you only need <code class="docutils literal notranslate"><span class="pre">START</span></code>, use <code class="docutils literal notranslate"><span class="pre">[[],</span> <span class="pre">[&quot;START&quot;]]</span></code> for the last row.
+You can also put <code class="docutils literal notranslate"><span class="pre">START</span></code> in an existing group. <a class="reference external" href="https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json">KidChameleon-Genesis-v0</a> groups it with the action buttons to rule out combinations like <code class="docutils literal notranslate"><span class="pre">START</span></code> + <code class="docutils literal notranslate"><span class="pre">A</span></code>.</p>
+<section id="how-use-restricted-actions-applies-the-groups">
+<h4>How <code class="docutils literal notranslate"><span class="pre">use_restricted_actions</span></code> applies the groups<a class="headerlink" href="#how-use-restricted-actions-applies-the-groups" title="Link to this heading">¶</a></h4>
+<p>With <code class="docutils literal notranslate"><span class="pre">Actions.FILTERED</span></code> (the default), you pass a <code class="docutils literal notranslate"><span class="pre">MultiBinary</span></code> action with one bit per button per player.
+Stable Retro drops all presses in a group unless they exactly match a listed choice. It ignores buttons missing from all groups.</p>
+<p>For example, <code class="docutils literal notranslate"><span class="pre">UP</span></code> + <code class="docutils literal notranslate"><span class="pre">DOWN</span></code> + <code class="docutils literal notranslate"><span class="pre">LEFT</span></code> becomes <code class="docutils literal notranslate"><span class="pre">LEFT</span></code>. The first group doesn’t allow <code class="docutils literal notranslate"><span class="pre">UP</span></code> and <code class="docutils literal notranslate"><span class="pre">DOWN</span></code> together, and the second group accepts <code class="docutils literal notranslate"><span class="pre">LEFT</span></code> on its own.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Actions.DISCRETE</span></code> encodes one choice from each group in a single integer. The NES example gives one player 3 × 3 × 4 × 3 = 108 actions.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Actions.MULTI_DISCRETE</span></code> uses one integer per group per player.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Actions.ALL</span></code> passes the <code class="docutils literal notranslate"><span class="pre">MultiBinary</span></code> action through without filtering.</p></li>
+</ul>
+<p>In either discrete mode, include <code class="docutils literal notranslate"><span class="pre">[]</span></code> to let the agent skip a group.
+Groups and choices can change order when loaded. Use <code class="docutils literal notranslate"><span class="pre">env.get_action_meaning(action)</span></code> to check which buttons an action presses.</p>
+</section>
+</section>
 <section id="done-condition">
 <h3>Done Condition<a class="headerlink" href="#done-condition" title="Link to this heading">¶</a></h3>
 <p>This is usually the easier of the two.  The best done condition to use is the Game Over or Continue screen after you run out of lives.  For some games this is when you have zero lives left, for some <code class="docutils literal notranslate"><span class="pre">-1</span></code> lives, for others, it can be pretty hard.</p>
@@ -845,6 +877,10 @@ Ideally, this should be a power of two, e.g. 1, 2, 4, 8, etc., however non-power
 </li>
 <li><a class="reference internal" href="#supported-roms">Supported ROM Types</a></li>
 <li><a class="reference internal" href="#integrating-a-game">Integrating a Game</a><ul>
+<li><a class="reference internal" href="#filtered-actions">Filtered Actions (<code class="docutils literal notranslate"><span class="pre">actions</span></code> in <code class="docutils literal notranslate"><span class="pre">scenario.json</span></code>)</a><ul>
+<li><a class="reference internal" href="#how-use-restricted-actions-applies-the-groups">How <code class="docutils literal notranslate"><span class="pre">use_restricted_actions</span></code> applies the groups</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#done-condition">Done Condition</a></li>
 <li><a class="reference internal" href="#reward-function">Reward Function</a></li>
 <li><a class="reference internal" href="#finding-variables">Finding Variables</a></li>
