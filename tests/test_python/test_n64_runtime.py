@@ -8,7 +8,8 @@ import pytest
 import stable_retro as retro
 
 
-def test_n64_analog_input(tmp_path, monkeypatch):
+@pytest.fixture
+def make_n64(tmp_path, monkeypatch):
     if "N64" not in retro.data.EMU_CORES:
         pytest.skip("Parallel N64 core is not installed")
 
@@ -47,37 +48,92 @@ def test_n64_analog_input(tmp_path, monkeypatch):
     path = tmp_path / "controller.z64"
     path.write_bytes(rom)
     monkeypatch.setattr(retro.data, "get_romfile_path", lambda *args: str(path))
-    config = tmp_path / "empty.json"
-    config.write_text('{"info": {}}')
+    config = tmp_path / "only-a.json"
+    config.write_text('{"info": {}, "actions": [[[], ["A"]]]}')
 
-    def reply(ram):
-        # Parallel N64 exposes native-endian words. The controller reply is
-        # a 16-bit button mask followed by signed X and Y bytes (positive up).
-        word = ram[0x1004:0x1008].view(np.uint32).item()
-        return struct.unpack(">Hbb", word.to_bytes(4, "big"))
-
-    with (
-        pytest.warns(UserWarning, match="experimental"),
-        retro.make(
+    def make(**kwargs):
+        return retro.make(
             "homebrew",
             state=retro.State.NONE,
             info=str(config),
             scenario=str(config),
             obs_type=retro.Observations.RAM,
             render_mode=None,
-            analog=True,
-        ) as env,
+            **kwargs,
+        )
+
+    return make
+
+
+def reply(ram):
+    # Parallel N64 exposes native-endian words. The controller reply is
+    # a 16-bit button mask followed by signed X and Y bytes (positive up).
+    word = ram[0x1004:0x1008].view(np.uint32).item()
+    return struct.unpack(">Hbb", word.to_bytes(4, "big"))
+
+
+@pytest.mark.parametrize("mode", list(retro.Actions))
+def test_n64_analog_input(make_n64, mode):
+    with (
+        pytest.warns(UserWarning, match="experimental"),
+        make_n64(analog=True, use_restricted_actions=mode) as env,
     ):
         assert reply(env.reset()[0]) == (0, 0, 0)
-        buttons = np.zeros(env.num_buttons, dtype=np.int8)
-        buttons[env.buttons.index("A")] = 1
-        sticks = np.array([[0.5, -0.25], [0, -1]], dtype=np.float32)
+        if mode == retro.Actions.DISCRETE:
+            buttons, released = 1, 0
+        elif mode == retro.Actions.MULTI_DISCRETE:
+            buttons, released = np.array([1]), np.array([0])
+        else:
+            released = np.zeros(env.num_buttons, dtype=np.int8)
+            buttons = released.copy()
+            buttons[env.buttons.index("A")] = 1
+        sticks = np.array([[0.5, -0.25], [1, -1]], dtype=np.float32)
         action = {"buttons": buttons, "sticks": sticks}
+        if mode != retro.Actions.ALL:
+            # The scenario permits only A. A second stick would inject C-buttons.
+            assert env.action_space["sticks"].shape == (1, 2)
+            with pytest.raises(ValueError, match="analog action"):
+                env.step(action)
+            with pytest.raises(IndexError, match="action space"):
+                env.em.set_analog_stick(1, -1, stick=1)
+            action["sticks"] = sticks[:1]
+            assert env.get_action_meaning(action) == ["A"]
+            expected = 0x8000
+        else:
+            assert env.action_space["sticks"].shape == (2, 2)
+            expected = 0x8009  # A, C-Up and C-Right
         # This program has no framebuffer. Angrylion can yield twice per
         # video interrupt, so hold each input for two runs to see a fresh poll.
         env.step(action)
-        assert reply(env.step(action)[0]) == (0x8008, 40, 20)  # A and C-Up
-        buttons.fill(0)
+        assert reply(env.step(action)[0]) == (expected, 40, 20)
+        action["buttons"] = released
         sticks[:] = [[-1, 1], [0, 0]]
         assert reply(env.advance_frames(2, action)) == (0, -80, -80)
         assert reply(env.advance_frames(2)) == (0, 0, 0)
+
+
+def test_n64_digital_recording_cannot_hide_stick_input(make_n64, tmp_path):
+    with make_n64() as env:
+        env.reset()
+        env.record_movie(str(tmp_path / "digital.bk2"))
+        with pytest.raises(ValueError, match="analog=True"):
+            env.em.set_analog_stick(1, 0)
+        buttons = np.zeros(env.num_buttons, dtype=np.int8)
+        env.step(buttons)
+        assert reply(env.step(buttons)[0]) == (0, 0, 0)
+        assert reply(env.advance_frames(2)) == (0, 0, 0)
+        env.stop_record()
+
+
+def test_n64_analog_requires_joypad(make_n64):
+    with pytest.warns(UserWarning), pytest.raises(ValueError, match="standard joypad"):
+        make_n64(analog=True, controller_devices={0: 2})  # Mouse
+    with (
+        pytest.warns(UserWarning),
+        make_n64(analog=True, controller_devices={0: 1}) as env,
+    ):
+        with pytest.raises(ValueError, match="standard joypad"):
+            env.em.set_controller_port_device(0, 2)
+        with pytest.raises(IndexError, match="action space"):
+            env.em.set_analog_stick(1, 0, player=1)
+        env.em.set_controller_port_device(1, 2)  # Outside the action space

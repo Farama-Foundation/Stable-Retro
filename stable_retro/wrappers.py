@@ -3,13 +3,16 @@
 import gymnasium as gym
 import numpy as np
 
+from stable_retro.retro_env import _AnalogBox
+
 
 class FlatAnalogActions(gym.ActionWrapper):
     """Experimental flat Box for policies that cannot output Dict actions.
 
     Wrap a RetroEnv created with analog=True and Actions.FILTERED or Actions.ALL.
     Positive button values press a button. All stick axes remain continuous.
-    Verify the mapping in your game before training.
+    FILTERED can discard entire button groups when multiple values are positive.
+    Check the resulting button frequencies in your game before training.
     """
 
     def __init__(self, env):
@@ -25,7 +28,7 @@ class FlatAnalogActions(gym.ActionWrapper):
         self._buttons = space["buttons"].n
         self._stick_shape = space["sticks"].shape
         size = self._buttons + 2 * self._stick_shape[0]
-        self.action_space = gym.spaces.Box(-1, 1, (size,), np.float32)
+        self.action_space = _AnalogBox(-1, 1, (size,), np.float32)
 
     def action(self, action):
         """Decode all players' buttons followed by all players' stick pairs."""

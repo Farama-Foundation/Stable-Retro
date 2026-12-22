@@ -14,6 +14,24 @@ import stable_retro.data
 __all__ = ["RetroEnv"]
 
 
+class _AnalogBox(gym.spaces.Box):
+    """Check list inputs before Gymnasium rounds them to float32."""
+
+    def contains(self, x):
+        try:
+            values = np.asarray(x)
+        except (ValueError, TypeError, OverflowError):
+            return False
+        if isinstance(x, np.ndarray):
+            return super().contains(values)
+        return bool(
+            values.dtype.kind in "iuf"
+            and values.shape == self.shape
+            and np.all(values >= self.low)
+            and np.all(values <= self.high),
+        )
+
+
 class RetroEnv(gym.Env, EzPickle):
     """
     Gym Retro environment class
@@ -21,7 +39,9 @@ class RetroEnv(gym.Env, EzPickle):
     Provides a Gym interface to classic video games.
 
     The experimental ``analog=True`` option adds normalized stick axes on
-    N64 and Dreamcast. Verify the controls in your game before training.
+    N64 and Dreamcast using the standard joypad. Only Actions.ALL exposes
+    N64's right stick, which can trigger C-buttons. Verify the controls in
+    your game before training, especially the Dreamcast button labels.
     BK2 recording is unavailable with analog input.
     """
 
@@ -138,13 +158,21 @@ class RetroEnv(gym.Env, EzPickle):
         core = retro.get_system_info(self.system)
         self.num_sticks = core.get("analog_sticks", 0) if analog else 0
         if analog:
+            # Parallel N64 maps the right stick to C-buttons after action filtering.
+            if use_restricted_actions != retro.Actions.ALL:
+                self.num_sticks = core.get("restricted_analog_sticks", self.num_sticks)
             if not self.num_sticks:
                 raise ValueError(f"Analog sticks are unavailable for {self.system}")
-            warnings.warn(
+            message = (
                 "Analog stick support is experimental. Verify the controls in your "
-                "game before training. BK2 recording is unavailable.",
-                stacklevel=2,
+                "game before training. BK2 recording is unavailable."
             )
+            if self.system == "Dreamcast":
+                message += (
+                    " Dreamcast button labels differ from Flycast's standard "
+                    "controller mapping. See the controller guide for the index table."
+                )
+            warnings.warn(message, stacklevel=2)
 
         self.movie_path = None
         if record is True:
@@ -155,7 +183,11 @@ class RetroEnv(gym.Env, EzPickle):
         # We can't have more than one emulator per process. Before creating an
         # emulator, ensure that unused ones are garbage-collected
         gc.collect()
-        self.em = retro.RetroEmulator(rom_path)
+        self.em = retro.RetroEmulator(
+            rom_path,
+            players=players,
+            analog_sticks=self.num_sticks,
+        )
         try:
             for port, device in (controller_devices or {}).items():
                 self.em.set_controller_port_device(port, device)
@@ -217,7 +249,7 @@ class RetroEnv(gym.Env, EzPickle):
             return buttons
         return gym.spaces.Dict(
             buttons=buttons,
-            sticks=gym.spaces.Box(-1, 1, (players * self.num_sticks, 2), np.float32),
+            sticks=_AnalogBox(-1, 1, (players * self.num_sticks, 2), np.float32),
         )
 
     def _update_obs(self):
@@ -290,7 +322,9 @@ class RetroEnv(gym.Env, EzPickle):
     def _prepare_action(self, action):
         buttons = self.action_to_array(action)
         if self.num_sticks:
-            self._set_sticks(action["sticks"])
+            # Convert every row before updating any player. Use the same
+            # precision for lists, arrays and PettingZoo joint actions.
+            self._set_sticks(np.asarray(action["sticks"], dtype=np.float32))
         return buttons
 
     def _start_movie(self, *, reset):

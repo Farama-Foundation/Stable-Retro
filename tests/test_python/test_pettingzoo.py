@@ -138,6 +138,9 @@ def test_analog_actions_follow_controller_order(make_env, monkeypatch, mode):
         assert joint in env._env.action_space
         np.testing.assert_array_equal(joint["sticks"], [[0.5, -1], [0, 0.25]])
         env.step(actions)
+        actions[p1]["sticks"] = [[0, 1.00000001]]
+        with pytest.raises(ValueError, match="Invalid action for player_1"):
+            env.step(actions)
 
 
 def test_image_observations_use_each_players_crop(make_env):

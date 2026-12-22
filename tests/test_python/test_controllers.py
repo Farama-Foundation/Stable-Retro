@@ -65,6 +65,22 @@ def test_analog_requires_opt_in_and_supported_core(make_env, monkeypatch):
         assert env.action_space.shape == (env.num_buttons,)
         with pytest.raises(ValueError, match="analog=True"):
             FlatAnalogActions(env)
+        with pytest.raises(ValueError, match="analog=True"):
+            env.em.set_analog_stick(1, 0)
+
+
+def test_dreamcast_warns_about_button_labels(make_env, monkeypatch):
+    if "Dreamcast" not in retro.data.EMU_CORES:
+        pytest.skip("Flycast core is not installed")
+    # Exercise Dreamcast's frontend warning with the homebrew ROM.
+    monkeypatch.setattr(retro, "get_romfile_system", lambda path: "Dreamcast")
+    with (
+        pytest.warns(UserWarning, match="experimental.*Dreamcast button labels"),
+        make_env(analog=True) as env,
+    ):
+        assert env.action_space["sticks"].shape == (1, 2)
+        with pytest.raises(IndexError, match="action space"):
+            env.em.set_analog_stick(1, 0, stick=1)
 
 
 @pytest.mark.parametrize("mode", list(retro.Actions))
@@ -126,17 +142,28 @@ def test_stick_order_and_release(make_env, monkeypatch):
         env.reset()
         neutral = [(0, 0)] * 4
         assert frames == [sticks, sticks, sticks, neutral, sticks, neutral]
+        held.clear()
         for invalid in (
             np.zeros((2, 2), np.float32),
             np.full((4, 2), np.nan, np.float32),
             np.full((4, 2), np.inf, np.float32),
             np.full((4, 2), -1.1, np.float32),
+            [*sticks[:3], (1.00000001, 0)],  # Rounds to 1 in float32
+            [*sticks[:3], ("0.1", 0)],
+            np.ma.masked_greater(np.full((4, 2), 2, np.float32), 1),
         ):
+            bad_action = dict(action, sticks=invalid)
+            assert bad_action not in env.action_space
             with pytest.raises(ValueError, match="analog action"):
-                env.step(dict(action, sticks=invalid))
+                env.step(bad_action)
+            with pytest.raises(ValueError, match="analog action"):
+                env.advance_frames(action=bad_action)
+            assert not held  # A bad later row must not change an earlier stick.
         with pytest.raises(ValueError, match="analog action"):
             env.advance_frames(action=action["buttons"])
         assert len(frames) == 6
+        env.step(dict(action, sticks=[(0.1, -0.2)] * 4))
+        assert held[0, 0] == (float(np.float32(0.1)), float(np.float32(-0.2)))
 
 
 def test_analog_rejects_incomplete_recordings(make_env, monkeypatch, tmp_path):
@@ -168,6 +195,8 @@ def test_flat_analog_actions(make_env, monkeypatch):
         assert wrapped.advance_frames(2, action) in wrapped.observation_space
         with pytest.raises(ValueError):
             wrapped.step(action[:-1])
+        with pytest.raises(ValueError):
+            wrapped.step([*action[:-1], 1.00000001])
 
 
 def test_controller_devices_and_bounds(emulator):
