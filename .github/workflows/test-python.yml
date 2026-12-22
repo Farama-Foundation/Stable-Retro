@@ -53,7 +53,7 @@ jobs:
         include:
           - os: macos-15
             python-version: '3.11'
-          - os: macos-26
+          - os: macos-latest
             python-version: '3.14'
 
     steps:
