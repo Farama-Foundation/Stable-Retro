@@ -26,7 +26,7 @@ jobs:
           - os: ubuntu-latest
             arch: x86_64
             artifact: wheels-linux-x86_64
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-26.04-arm
             arch: aarch64
             artifact: wheels-linux-aarch64
           - os: macos-latest
