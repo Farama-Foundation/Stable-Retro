@@ -1,11 +1,13 @@
 ---
 name: add-emulator-platform
-description: "Add or review a new emulator platform, game system, libretro core, ROM extension mapping, or core build target in Stable Retro. Use for platform ports and core integrations, not ordinary game integrations."
+description: "Add or review a CPU/libretro emulator platform, ROM extension mapping, or core build target in Stable Retro. Use for ordinary core integration, not GPU-batched adaptations or game-only integrations."
 ---
 
 # Add an Emulator Platform
 
 Use this workflow for a new emulated system or libretro core. A game integration only adds data under `stable_retro/data/` and should follow `docs/integration.md` instead.
+
+For an alternate GPU-batched backend, use [port-gpu-emulator](../port-gpu-emulator/SKILL.md) instead. Do not apply this workflow's CPU library/manifest changes merely to add GPU execution for an existing system.
 
 ## Gather requirements
 
