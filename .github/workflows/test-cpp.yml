@@ -1,4 +1,4 @@
-name: Test C++ Stable-Retro code
+name: Test CPP Stable-Retro code
 
 on:
   workflow_dispatch:

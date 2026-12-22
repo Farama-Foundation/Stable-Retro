@@ -5,7 +5,7 @@ on:
     # Keep this list in sync with the names of CI workflows triggered by pushes.
     workflows:
       - "Test Stable-Retro"
-      - "Test C++ Stable-Retro code"
+      - "Test CPP Stable-Retro code"
       - "build-publish"
       - "pre-commit"
       - "Build main branch documentation website"
@@ -32,7 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CONTACTS: MatPoliquin mwydmuch Trenza1ore
-          WATCHED: '["Test Stable-Retro","Test C++ Stable-Retro code","build-publish","pre-commit","Build main branch documentation website"]'
+          WATCHED: '["Test Stable-Retro","Test CPP Stable-Retro code","build-publish","pre-commit","Build main branch documentation website"]'
         run: |
           import json
           import os
