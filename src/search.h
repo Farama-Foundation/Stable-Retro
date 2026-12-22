@@ -58,25 +58,45 @@ public:
 	Search& operator=(const Search&);
 
 private:
-	// Adjacent addresses sharing the same conversion and matching types form
-	// one run. endRow is the cumulative number of typed rows through this run.
+	FRIEND_TEST(Search, RepeatedConversions);
+	FRIEND_TEST(Search, RestoreRepeatedTypes);
+
+	struct Column {
+		size_t conversion;
+		size_t firstType;
+		uint64_t mask;
+
+		bool operator==(const Column&) const;
+		bool operator<(const Column&) const;
+	};
+
+	// A pattern describes all rows at one address, in conversion and type order.
+	struct Pattern {
+		std::vector<Column> columns;
+		size_t width;
+	};
+
+	// Adjacent addresses with the same pattern share a run. endRow is the
+	// cumulative number of typed rows through this run.
 	struct Run {
 		size_t address;
 		size_t endRow;
-		uint64_t mask;
-		size_t conversion;
-		size_t firstType;
+		size_t pattern;
 	};
 
 	struct Matches {
 		std::vector<SearchResult> conversions;
+		std::vector<Pattern> patterns;
 		std::deque<Run> runs;
 
 		size_t count() const;
 		size_t length(size_t index) const;
+		template<typename F>
+		void forEachAddress(F visit) const;
 		bool seed(size_t& cursor, size_t address, size_t count, const std::vector<SearchResult>& keys, size_t bands, std::vector<uint64_t>& masks) const;
-		void append(size_t address, size_t conversion, size_t firstType, uint64_t mask);
 	};
+
+	struct Builder;
 
 	void scan(const AddressSpace&, const AddressSpace* previous, Operation op, int64_t value);
 

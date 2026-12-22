@@ -10,6 +10,7 @@
 #include <cstring>
 #include <map>
 #include <stdexcept>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
 
@@ -226,23 +227,72 @@ size_t Search::Matches::count() const {
 
 size_t Search::Matches::length(size_t index) const {
 	const auto& run = runs[index];
-	return (run.endRow - (index ? runs[index - 1].endRow : 0)) / bitCount(run.mask);
+	return (run.endRow - (index ? runs[index - 1].endRow : 0)) / patterns[run.pattern].width;
 }
 
-void Search::Matches::append(size_t address, size_t conversion, size_t firstType, uint64_t mask) {
-	if (!mask) {
-		return;
+bool Search::Column::operator==(const Column& other) const {
+	return conversion == other.conversion && firstType == other.firstType && mask == other.mask;
+}
+
+bool Search::Column::operator<(const Column& other) const {
+	return tie(conversion, firstType, mask) < tie(other.conversion, other.firstType, other.mask);
+}
+
+// Collect a complete address before deciding whether to extend the last run.
+// Only the builder needs the lookup table for patterns shared by disjoint runs.
+struct Search::Builder {
+	Matches& output;
+	vector<Column> columns;
+	map<vector<Column>, size_t> indices;
+
+	explicit Builder(Matches& output)
+		: output(output) {
 	}
-	size_t endRow = count() + bitCount(mask);
-	if (!runs.empty()) {
-		auto& last = runs.back();
-		if (last.mask == mask && last.conversion == conversion && last.firstType == firstType && address - last.address == length(runs.size() - 1)) {
-			last.endRow = endRow;
+
+	void addType(size_t conversion, size_t index) {
+		const size_t firstType = index / maskBits * maskBits;
+		const uint64_t bit = uint64_t(1) << (index % maskBits);
+		if (!columns.empty()) {
+			auto& last = columns.back();
+			// Masks expand from low to high bits. Start a new column if
+			// combining these rows would change the saved order.
+			if (last.conversion == conversion && last.firstType == firstType && last.mask < bit) {
+				last.mask |= bit;
+				return;
+			}
+		}
+		columns.push_back({ conversion, firstType, bit });
+	}
+
+	void append(size_t address) {
+		if (columns.empty()) {
 			return;
 		}
+		auto& runs = output.runs;
+		auto& patterns = output.patterns;
+		if (!runs.empty()) {
+			auto& last = runs.back();
+			const auto& pattern = patterns[last.pattern];
+			if (columns == pattern.columns && address - last.address == output.length(runs.size() - 1)) {
+				last.endRow += pattern.width;
+				columns.clear();
+				return;
+			}
+		}
+		auto it = indices.lower_bound(columns);
+		if (it == indices.end() || it->first != columns) {
+			size_t width = 0;
+			for (const auto& column : columns) {
+				width += bitCount(column.mask);
+			}
+			it = indices.emplace_hint(it, columns, patterns.size());
+			patterns.push_back({ columns, width });
+		}
+		const size_t index = it->second;
+		runs.push_back({ address, output.count() + patterns[index].width, index });
+		columns.clear();
 	}
-	runs.push_back({ address, endRow, mask, conversion, firstType });
-}
+};
 
 void Search::search(const AddressSpace& mem, int64_t value) {
 	scan(mem, nullptr, Operation::EQUAL, value);
@@ -266,13 +316,19 @@ bool Search::Matches::seed(size_t& cursor, size_t address, size_t count, const v
 			break;
 		}
 		size_t stop = run.address + length(cursor);
-		const auto& key = conversions[run.conversion];
-		auto found = lower_bound(keys.begin(), keys.end(), key);
-		if (stop > address && found != keys.end() && *found == key) {
-			size_t column = (found - keys.begin()) * bands + run.firstType / maskBits;
-			auto out = masks.begin() + column * chunkSize;
+		if (stop <= address) {
+			continue;
+		}
+		for (const auto& column : patterns[run.pattern].columns) {
+			const auto& key = conversions[column.conversion];
+			auto found = lower_bound(keys.begin(), keys.end(), key);
+			if (found == keys.end() || *found != key) {
+				continue;
+			}
+			size_t index = (found - keys.begin()) * bands + column.firstType / maskBits;
+			auto out = masks.begin() + index * chunkSize;
 			for (size_t i = max(run.address, address); i < min(stop, address + count); ++i) {
-				out[i - address] |= run.mask;
+				out[i - address] |= column.mask;
 			}
 			any = true;
 		}
@@ -372,6 +428,7 @@ void Search::scan(const AddressSpace& mem, const AddressSpace* previous, Operati
 	}
 
 	Matches next;
+	Builder builder(next);
 	for (const auto& entry : values) {
 		next.conversions.push_back(entry.first);
 	}
@@ -420,9 +477,10 @@ void Search::scan(const AddressSpace& mem, const AddressSpace* previous, Operati
 					const auto mask = masks[c * chunkSize + i];
 					if (mask) {
 						active[c % bands] |= mask;
-						next.append(address + i, c / bands, (c % bands) * maskBits, mask);
+						builder.columns.push_back({ c / bands, (c % bands) * maskBits, mask });
 					}
 				}
+				builder.append(address + i);
 			}
 		}
 	}
@@ -450,43 +508,60 @@ TypedSearchResult Search::resultAt(size_t row) const {
 	if (it != runs.begin()) {
 		row -= (it - 1)->endRow;
 	}
-	auto key = m_current.conversions[it->conversion];
-	size_t width = bitCount(it->mask);
-	key.address = it->address + row / width;
-	uint64_t bits = it->mask;
-	for (size_t i = row % width; i; --i) {
-		bits &= bits - 1;
+	const auto& pattern = m_current.patterns[it->pattern];
+	const size_t address = it->address + row / pattern.width;
+	row %= pattern.width;
+	for (const auto& column : pattern.columns) {
+		const size_t width = bitCount(column.mask);
+		if (row >= width) {
+			row -= width;
+			continue;
+		}
+		auto key = m_current.conversions[column.conversion];
+		key.address = address;
+		uint64_t bits = column.mask;
+		for (; row; --row) {
+			bits &= bits - 1;
+		}
+		return TypedSearchResult(key, m_types[column.firstType + firstBit(bits)]);
 	}
-	return TypedSearchResult(key, m_types[it->firstType + firstBit(bits)]);
+	throw logic_error("Invalid search pattern width");
+}
+
+template<typename F>
+void Search::Matches::forEachAddress(F visit) const {
+	for (size_t i = 0; i < runs.size(); ++i) {
+		const Run& run = runs[i];
+		const size_t count = length(i);
+		for (size_t j = 0; j < count; ++j) {
+			visit(run.address + j, patterns[run.pattern]);
+		}
+	}
 }
 
 void Search::forEachResult(const function<void(const TypedSearchResult&)>& visit) const {
-	for (size_t i = 0; i < m_current.runs.size(); ++i) {
-		const Run& run = m_current.runs[i];
-		auto key = m_current.conversions[run.conversion];
-		const size_t length = m_current.length(i);
-		for (size_t j = 0; j < length; ++j) {
-			key.address = run.address + j;
-			for (uint64_t bits = run.mask; bits; bits &= bits - 1) {
-				visit(TypedSearchResult(key, m_types[run.firstType + firstBit(bits)]));
+	m_current.forEachAddress([&](size_t address, const Pattern& pattern) {
+		for (const auto& column : pattern.columns) {
+			auto key = m_current.conversions[column.conversion];
+			key.address = address;
+			for (uint64_t bits = column.mask; bits; bits &= bits - 1) {
+				visit(TypedSearchResult(key, m_types[column.firstType + firstBit(bits)]));
 			}
 		}
-	}
+	});
 }
 
 vector<SearchResult> Search::results() const {
 	vector<SearchResult> results;
-	for (size_t i = 0; i < m_current.runs.size(); ++i) {
-		const Run& run = m_current.runs[i];
-		auto key = m_current.conversions[run.conversion];
-		const size_t length = m_current.length(i);
-		for (size_t j = 0; j < length; ++j) {
-			key.address = run.address + j;
+	m_current.forEachAddress([&](size_t address, const Pattern& pattern) {
+		for (const auto& column : pattern.columns) {
+			auto key = m_current.conversions[column.conversion];
+			key.address = address;
 			if (results.empty() || results.back() != key) {
 				results.push_back(key);
 			}
 		}
-	}
+	});
 	return results;
 }
 
@@ -510,47 +585,72 @@ vector<DataType> Search::validTypes() const {
 }
 
 void Search::stuff(const vector<TypedSearchResult>& results) {
-	m_current = {};
-	for (const auto& result : results) {
-		auto type = find(m_types.begin(), m_types.end(), result.type);
-		size_t index = type - m_types.begin();
-		if (type == m_types.end()) {
-			m_types.push_back(result.type);
-			m_active.push_back(true);
-		}
-		SearchResult key = result;
+	Matches next;
+	Builder builder(next);
+	vector<bool> used;
+	auto row = results.begin();
+	while (row != results.end()) {
+		const SearchResult& group = *row;
+		SearchResult key = group;
 		key.address = 0;
-		auto& keys = m_current.conversions;
+		auto& keys = next.conversions;
 		auto it = find(keys.begin(), keys.end(), key);
 		size_t conversion = it - keys.begin();
 		if (it == keys.end()) {
 			keys.push_back(key);
 		}
-		m_current.append(result.address, conversion, index / maskBits * maskBits, uint64_t(1) << (index % maskBits));
+
+		// The saved rows identify types by value. Each occurrence within an
+		// address and conversion must consume a separate configured slot.
+		used.assign(m_types.size(), false);
+		size_t firstUnused = 0;
+		do {
+			size_t index = firstUnused;
+			while (index < m_types.size() && (used[index] || m_types[index] != row->type)) {
+				++index;
+			}
+			if (index == m_types.size()) {
+				m_types.push_back(row->type);
+				m_active.push_back(true);
+				used.push_back(false);
+			}
+			used[index] = true;
+			if (index == firstUnused) {
+				++firstUnused;
+			}
+
+			builder.addType(conversion, index);
+			++row;
+		} while (row != results.end() && group == *row);
+		if (row == results.end() || row->address != group.address) {
+			builder.append(group.address);
+		}
 	}
+	m_current = move(next);
 	m_hasStarted = true;
 }
 
 void Search::remove(const vector<TypedSearchResult>& removedResults) {
 	unordered_set<TypedSearchResult> removed(removedResults.begin(), removedResults.end());
 	Matches next;
+	Builder builder(next);
 	next.conversions = m_current.conversions;
-	for (size_t i = 0; i < m_current.runs.size(); ++i) {
-		const Run& run = m_current.runs[i];
-		auto key = m_current.conversions[run.conversion];
-		const size_t length = m_current.length(i);
-		for (size_t j = 0; j < length; ++j) {
-			key.address = run.address + j;
-			uint64_t mask = run.mask;
-			for (uint64_t bits = run.mask; bits; bits &= bits - 1) {
+	m_current.forEachAddress([&](size_t address, const Pattern& pattern) {
+		for (auto column : pattern.columns) {
+			auto key = m_current.conversions[column.conversion];
+			key.address = address;
+			for (uint64_t bits = column.mask; bits; bits &= bits - 1) {
 				size_t type = firstBit(bits);
-				if (removed.count(TypedSearchResult(key, m_types[run.firstType + type]))) {
-					mask &= ~(uint64_t(1) << type);
+				if (removed.count(TypedSearchResult(key, m_types[column.firstType + type]))) {
+					column.mask &= ~(uint64_t(1) << type);
 				}
 			}
-			next.append(key.address, run.conversion, run.firstType, mask);
+			if (column.mask) {
+				builder.columns.push_back(column);
+			}
 		}
-	}
+		builder.append(address);
+	});
 	m_current = move(next);
 }
 

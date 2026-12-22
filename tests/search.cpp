@@ -149,6 +149,87 @@ TEST(Search, TypeMasksAndConversionOrder) {
 	EXPECT_EQ(scaled.numResults(), 0u);
 }
 
+TEST(Search, RepeatedConversions) {
+	// Both conversions repeat across chunk boundaries. Keep the rows in
+	// address order even when a removal splits the run at a page boundary.
+	vector<uint8_t> ram(8200, 1);
+	AddressSpace mem;
+	mem.addBlock(7, ram.size(), ram.data());
+	Search search(vector<DataType>{ "|u1", "|d1" });
+	search.search(mem, 10);
+	ASSERT_EQ(search.numResults(), 2 * ram.size());
+	ASSERT_EQ(search.m_current.runs.size(), 1u);
+	EXPECT_EQ(search.m_current.patterns.front().columns.size(), 2u);
+	const auto rows = search.typedResults();
+	const auto keys = search.results();
+	ASSERT_EQ(keys.size(), rows.size());
+	for (size_t i = 0; i < rows.size(); ++i) {
+		EXPECT_EQ(keys[i].address, 7 + i / 2);
+		EXPECT_EQ(keys[i].div, i % 2 ? 16u : 10u);
+		EXPECT_EQ(keys[i], static_cast<const SearchResult&>(rows[i]));
+		EXPECT_EQ(search.resultAt(i), rows[i]);
+	}
+
+	Search restored(search.validTypes());
+	restored.stuff(rows);
+	ASSERT_EQ(restored.m_current.runs.size(), 1u);
+	restored.search(mem, 10);
+	EXPECT_EQ(restored.typedResults(), rows);
+	ASSERT_EQ(restored.m_current.runs.size(), 1u);
+
+	restored.remove({ rows[8192] });
+	ASSERT_EQ(restored.m_current.runs.size(), 3u);
+	EXPECT_EQ(restored.m_current.patterns.size(), 2u);
+	restored.search(mem, 10);
+	ASSERT_EQ(restored.numResults(), rows.size() - 1);
+	EXPECT_EQ(restored.resultAt(8191), rows[8191]);
+	EXPECT_EQ(restored.resultAt(8192), rows[8193]);
+	EXPECT_EQ(restored.resultAt(8193), rows[8194]);
+	EXPECT_EQ(restored.resultAt(restored.numResults() - 1), rows.back());
+}
+
+TEST(Search, RestoreRepeatedTypes) {
+	vector<DataType> types(64, DataType("|i1"));
+	types.emplace_back("|u1");
+	uint8_t ram[] = { 1, 1, 1 };
+	AddressSpace mem;
+	mem.addBlock(0, sizeof(ram), ram);
+	Search original(types);
+	original.search(mem, 1);
+	const auto rows = original.typedResults();
+	ASSERT_EQ(rows.size(), 195u);
+
+	Search restored(original.validTypes());
+	restored.stuff(rows);
+	ASSERT_EQ(restored.m_current.runs.size(), 1u);
+	EXPECT_EQ(restored.m_current.patterns.front().columns.size(), 2u);
+	EXPECT_EQ(restored.typedResults(), rows);
+	EXPECT_EQ(restored.results(), original.results());
+	restored.search(mem, 1);
+	ASSERT_EQ(restored.typedResults(), rows);
+	restored.delta(mem, mem, Operation::ZERO, 0);
+	EXPECT_EQ(restored.typedResults(), rows);
+	EXPECT_EQ(restored.validTypes(), types);
+}
+
+TEST(Search, RestoreTypeOrder) {
+	// A caller can restore rows using a different order of configured types.
+	// Preserve the supplied order until the next scan.
+	Search restored(vector<DataType>{ "|i1", "|u1", "|u1" });
+	const SearchResult key{ 0, 1, 1, 0 };
+	const vector<TypedSearchResult> rows{ { key, "|u1" }, { key, "|i1" }, { key, "|u1" } };
+	restored.stuff(rows);
+	ASSERT_EQ(restored.typedResults(), rows);
+	uint8_t ram[] = { 1 };
+	AddressSpace mem;
+	mem.addBlock(0, sizeof(ram), ram);
+	restored.search(mem, 1);
+	ASSERT_EQ(restored.numResults(), 3u);
+	EXPECT_EQ(restored.resultAt(0), rows[1]);
+	EXPECT_EQ(restored.resultAt(1), rows[0]);
+	EXPECT_EQ(restored.resultAt(2), rows[2]);
+}
+
 TEST(Search, CopyRemoveAndRestore) {
 	uint8_t ram[12]{};
 	AddressSpace mem;
