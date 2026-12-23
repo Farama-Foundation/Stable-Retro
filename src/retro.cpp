@@ -38,6 +38,10 @@ struct PyGameData;
 struct PyRetroEmulator {
 	Retro::Emulator m_re;
 	int m_cheats = 0;
+	// A standalone emulator has no RetroEnv action space to enforce.
+	unsigned m_players = 0;
+	unsigned m_analogSticks = 0;
+
 	PyRetroEmulator(const string& rom_path) {
 		if (Emulator::isLoaded()) {
 			throw std::runtime_error("Cannot create multiple emulator instances per process, make sure to call env.close() on each environment before creating a new one");
@@ -46,6 +50,15 @@ struct PyRetroEmulator {
 			throw std::runtime_error("Could not load ROM");
 		}
 		m_re.run(); // otherwise you get a segfault when you try to get screen for the first time
+	}
+
+	PyRetroEmulator(const string& rom_path, unsigned players, unsigned analogSticks)
+		: PyRetroEmulator(rom_path) {
+		if (!players || players > MAX_PLAYERS || analogSticks > 2) {
+			throw std::invalid_argument("invalid player or stick count");
+		}
+		m_players = players;
+		m_analogSticks = analogSticks;
 	}
 
 	void step() {
@@ -556,9 +569,14 @@ PYBIND11_MODULE(_retro, m) {
 
 	py::class_<PyRetroEmulator>(m, "RetroEmulator")
 		.def(py::init<const string&>())
+		.def(py::init<const string&, unsigned, unsigned>(), py::arg("rom_path"), py::kw_only(),
+			py::arg("players"), py::arg("analog_sticks"))
 		.def_property_readonly_static("max_players", [](py::object) { return MAX_PLAYERS; })
 		.def_property_readonly("controller_devices", [](const PyRetroEmulator& em) { return em.m_re.controllerDevices(); })
 		.def("set_controller_port_device", [](PyRetroEmulator& em, unsigned port, unsigned device) {
+			if (port < em.m_players && em.m_analogSticks && device != RETRO_DEVICE_JOYPAD) {
+				throw std::invalid_argument("Experimental analog input requires the standard joypad (device 1) on each active port");
+			}
 			em.m_re.setControllerPortDevice(port, device);
 		}, py::arg("port"), py::arg("device"))
 		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio) {
@@ -579,6 +597,21 @@ PYBIND11_MODULE(_retro, m) {
 		})
 		.def("step", &PyRetroEmulator::step)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
+		.def("set_analog_stick", [](PyRetroEmulator& em, double x, double y, unsigned stick, unsigned player) {
+			// Hidden inputs would survive neutral actions and be omitted from BK2.
+			if (em.m_players) {
+				if (!em.m_analogSticks) {
+					throw std::invalid_argument("Experimental stick input requires analog=True");
+				}
+				if (player >= em.m_players || stick >= em.m_analogSticks) {
+					throw std::out_of_range("player or stick outside the environment action space");
+				}
+			}
+			em.m_re.setAnalogStick(player, stick, x, y);
+		}, py::arg("x"), py::arg("y"), py::arg("stick") = 0, py::arg("player") = 0,
+			"Experimental. Hold normalized X/Y in [-1, 1] for the left (0) or right (1) stick. "
+			"Positive X is right and positive Y is down. RetroEnv only accepts the players and sticks "
+			"enabled by its experimental analog action space. BK2 movies omit stick input.")
 		.def("get_state", &PyRetroEmulator::getState)
 		.def("set_state", &PyRetroEmulator::setState)
 		.def("get_screen", &PyRetroEmulator::getScreen)

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
@@ -218,6 +219,7 @@ void Emulator::reset() {
 	assert(s_loadedEmulator == this);
 
 	memset(m_buttonMask, 0, sizeof(m_buttonMask));
+	memset(m_sticks, 0, sizeof(m_sticks));
 
 	retro_system_info systemInfo;
 	retro_get_system_info(&systemInfo);
@@ -270,6 +272,7 @@ void Emulator::unloadRom() {
 		return;
 	}
 	retro_unload_game();
+	memset(m_sticks, 0, sizeof(m_sticks));
 	m_romLoaded = false;
 	m_romPath.clear();
 	m_romData.clear();
@@ -672,8 +675,31 @@ void Emulator::setControllerPortDevice(unsigned port, unsigned device) {
 	retro_set_controller_port_device(port, device);
 }
 
+void Emulator::setAnalogStick(unsigned port, unsigned stick, double x, double y) {
+	if (port >= MAX_PLAYERS || stick > RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+		throw std::out_of_range("controller port or stick out of bounds");
+	}
+	if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 1 || std::abs(y) > 1) {
+		throw std::invalid_argument("stick axes must be finite values in [-1, 1]");
+	}
+	// Both cores square and sum the axes in signed 32-bit arithmetic.
+	// A symmetric range avoids overflow at the (-1, -1) corner.
+	m_sticks[port][stick][RETRO_DEVICE_ID_ANALOG_X] = static_cast<int16_t>(std::lround(x * 32767));
+	m_sticks[port][stick][RETRO_DEVICE_ID_ANALOG_Y] = static_cast<int16_t>(std::lround(y * 32767));
+}
+
 int16_t Emulator::inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
-	if (!s_loadedEmulator || port >= MAX_PLAYERS || device != RETRO_DEVICE_JOYPAD || index != 0) {
+	if (!s_loadedEmulator || port >= MAX_PLAYERS) {
+		return 0;
+	}
+	if (device == RETRO_DEVICE_ANALOG) {
+		// Other indices (including pressure-sensitive buttons) stay neutral.
+		if (index > RETRO_DEVICE_INDEX_ANALOG_RIGHT || id > RETRO_DEVICE_ID_ANALOG_Y) {
+			return 0;
+		}
+		return s_loadedEmulator->m_sticks[port][index][id];
+	}
+	if (device != RETRO_DEVICE_JOYPAD || index != 0) {
 		return 0;
 	}
 	if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {

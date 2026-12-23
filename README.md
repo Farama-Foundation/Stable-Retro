@@ -38,6 +38,8 @@ A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic v
 
 ‡ Only available when hardware rendering is enabled (ENABLE_HW_RENDER=ON). Hardware rendering support is currently Linux-only in this project.
 
+**Experimental** [analog stick input for N64 and Dreamcast](docs/controllers.md#experimental-analog-sticks) is opt-in. Verify the controls in your game before training. BK2 recording is unavailable in this mode.
+
 ## Supported Games
 
 Currently over 1000 games are integrated including:

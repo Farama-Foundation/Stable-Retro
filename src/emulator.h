@@ -81,6 +81,8 @@ public:
 		validateKey(port, key);
 		return m_buttonMask[port][key];
 	}
+	// Experimental normalized RetroPad sticks. Positive X is right, positive Y is down.
+	void setAnalogStick(unsigned port, unsigned stick, double x, double y);
 	void setControllerPortDevice(unsigned port, unsigned device);
 	const std::vector<std::map<unsigned, std::string>>& controllerDevices() const { return m_controllerInfo; }
 	static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id);
@@ -121,6 +123,7 @@ private:
 	}
 	std::vector<std::map<unsigned, std::string>> m_controllerInfo;
 	bool m_buttonMask[MAX_PLAYERS][N_BUTTONS]{};
+	int16_t m_sticks[MAX_PLAYERS][2][2]{}; // [port][left/right][X/Y]
 
 	// Video frame info
 	const void* m_imgData = nullptr;

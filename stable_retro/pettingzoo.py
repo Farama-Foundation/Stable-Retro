@@ -1,6 +1,5 @@
 """Optional PettingZoo integration for simultaneous multiplayer games."""
 
-import math
 from functools import partial
 
 import numpy as np
@@ -24,7 +23,10 @@ def _fit_frame(frame, shape):
 
 
 class RetroParallelEnv(ParallelEnv, EzPickle):
-    """Expose each controller of a single RetroEnv as a PettingZoo agent."""
+    """Expose each controller of a single RetroEnv as a PettingZoo agent.
+
+    Experimental ``analog=True`` gives each agent its own buttons and sticks.
+    """
 
     metadata = {**retro.RetroEnv.metadata, "name": "stable-retro/Retro-v0"}
 
@@ -75,7 +77,7 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
         self._restart_from_power_on = False
         try:
             self.action_spaces = {
-                agent: self._player_action_space() for agent in self.possible_agents
+                agent: self._env._make_action_space(1) for agent in self.possible_agents
             }
             self.observation_spaces = {
                 agent: self._player_observation_space(i)
@@ -84,16 +86,6 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
         except Exception:
             self.close()
             raise
-
-    def _player_action_space(self):
-        joint_space = self._env.action_space
-        if isinstance(joint_space, spaces.Discrete):
-            return spaces.Discrete(math.prod(map(len, self._env.button_combos)))
-        if isinstance(joint_space, spaces.MultiDiscrete):
-            return spaces.MultiDiscrete(
-                joint_space.nvec[: len(self._env.button_combos)],
-            )
-        return spaces.MultiBinary(self._env.num_buttons)
 
     def _player_observation_space(self, player):
         shape = self._env.observation_space.shape
@@ -152,25 +144,33 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
             raise ValueError("Provide exactly one action per active agent")
         for agent, action in actions.items():
             space = self.action_space(agent)
-            if not space.contains(action) or (
-                isinstance(space, spaces.MultiDiscrete)
-                and not np.issubdtype(np.asarray(action).dtype, np.integer)
+            if not space.contains(action):
+                raise ValueError(f"Invalid action for {agent}: {action!r}")
+            if isinstance(space, spaces.Dict):
+                space, action = space["buttons"], action["buttons"]
+            if isinstance(space, spaces.MultiDiscrete) and not np.issubdtype(
+                np.asarray(action).dtype,
+                np.integer,
             ):
                 raise ValueError(f"Invalid action for {agent}: {action!r}")
 
-        joint_space = self._env.action_space
-        if isinstance(joint_space, spaces.Discrete):
-            base = int(self.action_space(self.agents[0]).n)
+        ordered = [actions[agent] for agent in self.agents]
+        return self._combine_actions(self.action_space(self.agents[0]), ordered)
+
+    @staticmethod
+    def _combine_actions(space, actions):
+        if isinstance(space, spaces.Dict):
+            return {
+                key: RetroParallelEnv._combine_actions(
+                    subspace,
+                    [a[key] for a in actions],
+                )
+                for key, subspace in space.items()
+            }
+        if isinstance(space, spaces.Discrete):
             # RetroEnv decodes player 0 from the least significant digit.
-            return sum(
-                int(actions[agent]) * base**i for i, agent in enumerate(self.agents)
-            )
-        return np.concatenate(
-            [
-                np.asarray(actions[agent], dtype=joint_space.dtype)
-                for agent in self.agents
-            ],
-        )
+            return sum(int(a) * int(space.n) ** i for i, a in enumerate(actions))
+        return np.concatenate([np.asarray(a, dtype=space.dtype) for a in actions])
 
     def step(self, actions):
         if not self.agents:

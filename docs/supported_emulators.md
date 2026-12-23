@@ -25,3 +25,6 @@ Legend: ✓ supported, — not supported.
 † Built by default when `BUILD_N64=ON` and OpenGL headers are available. If headers are missing, the build skips the N64 core.
 
 ‡ Only available when hardware rendering is enabled (`ENABLE_HW_RENDER=ON`). Hardware rendering support is currently Linux-only in this project.
+
+Analog stick support on N64 and Dreamcast is **experimental** and disabled by
+default. See {ref}`experimental-analog` for limitations and a pre-training check.
