@@ -8,11 +8,20 @@ The Python API consists primarily of [`stable_retro.make()`](#stable_retro.make)
 
 Create and return a `RetroEnv` for the requested game and options.
 
-### *class* stable_retro.RetroEnv(game, state=retro.State.DEFAULT, scenario=None, info=None, use_restricted_actions=retro.Actions.FILTERED, record=False, players=1, inttype=retro.data.Integrations.STABLE, obs_type=retro.Observations.IMAGE, render_mode='human', controller_devices=None)
+The `analog=True` option for N64 and Dreamcast is experimental. Verify
+controls before training. BK2 recording is unavailable with this option.
+
+### *class* stable_retro.RetroEnv(game, state=retro.State.DEFAULT, scenario=None, info=None, use_restricted_actions=retro.Actions.FILTERED, record=False, players=1, inttype=retro.data.Integrations.STABLE, obs_type=retro.Observations.IMAGE, render_mode='human', controller_devices=None, , analog=False)
 
 Gym Retro environment class
 
-Provides a Gym interface to classic video games
+Provides a Gym interface to classic video games.
+
+The experimental `analog=True` option adds normalized stick axes on
+N64 and Dreamcast using the standard joypad. Only Actions.ALL exposes
+N64’s right stick, which can trigger C-buttons. Verify the controls in
+your game before training, especially the Dreamcast button labels.
+BK2 recording is unavailable with analog input.
 
 Initialize a Retro environment for a specific game/state configuration.
 
@@ -52,6 +61,13 @@ Discrete action space for filtered actions
 MultiDiscete action space for filtered actions
 
 To change which buttons the agent can press, see [Filtered Actions (actions in scenario.json)](integration.md#filtered-actions).
+
+N64 and Dreamcast have **experimental** stick support. Passing `analog=True`
+changes the action space to a `Dict` and disables BK2 recording. Use the
+standard joypad. N64 exposes the right stick only with `Actions.ALL`.
+Check the controls in your game before training. See [Experimental analog sticks](controllers.md#experimental-analog)
+for the axis layout, Dreamcast button mapping and limitations of the flat
+`Box` wrapper for Stable-Baselines3 PPO.
 
 You can also limit the action space in Python. For example, Sonic has 126 actions with `stable_retro.Actions.DISCRETE`. The wrapper in [discretizer.py](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/examples/discretizer.py) gives the agent just seven button combinations.
 

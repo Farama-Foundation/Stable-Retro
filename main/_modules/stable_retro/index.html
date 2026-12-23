@@ -414,7 +414,11 @@
     <span class="n">inttype</span><span class="o">=</span><span class="n">stable_retro</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Integrations</span><span class="o">.</span><span class="n">DEFAULT</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Create and return a ``RetroEnv`` for the requested game and options."""</span>
+<span class="w">    </span><span class="sd">"""Create and return a ``RetroEnv`` for the requested game and options.</span>
+
+<span class="sd">    The ``analog=True`` option for N64 and Dreamcast is experimental. Verify</span>
+<span class="sd">    controls before training. BK2 recording is unavailable with this option.</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">stable_retro</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get_romfile_path</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">inttype</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>

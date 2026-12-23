@@ -355,6 +355,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">gzip</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -366,13 +367,37 @@
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"RetroEnv"</span><span class="p">]</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_AnalogBox</span><span class="p">(</span><span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">Box</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Check list inputs before Gymnasium rounds them to float32."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span>
+            <span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"iuf"</span>
+            <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span>
+            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">values</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">low</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">high</span><span class="p">),</span>
+        <span class="p">)</span>
+
+
 <div class="viewcode-block" id="RetroEnv">
 <a class="viewcode-back" href="../../../python/#stable_retro.RetroEnv">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RetroEnv</span><span class="p">(</span><span class="n">gym</span><span class="o">.</span><span class="n">Env</span><span class="p">,</span> <span class="n">EzPickle</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Gym Retro environment class</span>
 
-<span class="sd">    Provides a Gym interface to classic video games</span>
+<span class="sd">    Provides a Gym interface to classic video games.</span>
+
+<span class="sd">    The experimental ``analog=True`` option adds normalized stick axes on</span>
+<span class="sd">    N64 and Dreamcast using the standard joypad. Only Actions.ALL exposes</span>
+<span class="sd">    N64's right stick, which can trigger C-buttons. Verify the controls in</span>
+<span class="sd">    your game before training, especially the Dreamcast button labels.</span>
+<span class="sd">    BK2 recording is unavailable with analog input.</span>
 <span class="sd">    """</span>
 
     <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"render_modes"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"human"</span><span class="p">,</span> <span class="s2">"rgb_array"</span><span class="p">],</span> <span class="s2">"video.frames_per_second"</span><span class="p">:</span> <span class="mf">60.0</span><span class="p">}</span>
@@ -390,8 +415,12 @@
         <span class="n">obs_type</span><span class="o">=</span><span class="n">retro</span><span class="o">.</span><span class="n">Observations</span><span class="o">.</span><span class="n">IMAGE</span><span class="p">,</span>
         <span class="n">render_mode</span><span class="o">=</span><span class="s2">"human"</span><span class="p">,</span>
         <span class="n">controller_devices</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">analog</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize a Retro environment for a specific game/state configuration."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">analog</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"analog must be a boolean"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="n">players</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
             <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">players</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
@@ -418,6 +447,7 @@
             <span class="n">obs_type</span><span class="p">,</span>
             <span class="n">render_mode</span><span class="p">,</span>
             <span class="n">controller_devices</span><span class="p">,</span>
+            <span class="n">analog</span><span class="o">=</span><span class="n">analog</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"spec"</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">spec</span> <span class="o">=</span> <span class="kc">None</span>
@@ -480,11 +510,39 @@
             <span class="n">scenario_path</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get_file_path</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">scenario</span> <span class="o">+</span> <span class="s2">".json"</span><span class="p">,</span> <span class="n">inttype</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">system</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">get_romfile_system</span><span class="p">(</span><span class="n">rom_path</span><span class="p">)</span>
+        <span class="n">core</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">get_system_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">system</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"analog_sticks"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">analog</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="n">analog</span><span class="p">:</span>
+            <span class="c1"># Parallel N64 maps the right stick to C-buttons after action filtering.</span>
+            <span class="k">if</span> <span class="n">use_restricted_actions</span> <span class="o">!=</span> <span class="n">retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">ALL</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"restricted_analog_sticks"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Analog sticks are unavailable for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">system</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"Analog stick support is experimental. Verify the controls in your "</span>
+                <span class="s2">"game before training. BK2 recording is unavailable."</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">system</span> <span class="o">==</span> <span class="s2">"Dreamcast"</span><span class="p">:</span>
+                <span class="n">message</span> <span class="o">+=</span> <span class="p">(</span>
+                    <span class="s2">" Dreamcast button labels differ from Flycast's standard "</span>
+                    <span class="s2">"controller mapping. See the controller guide for the index table."</span>
+                <span class="p">)</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">movie_path</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">auto_record</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">auto_record</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
 
         <span class="c1"># We can't have more than one emulator per process. Before creating an</span>
         <span class="c1"># emulator, ensure that unused ones are garbage-collected</span>
         <span class="n">gc</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">em</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">RetroEmulator</span><span class="p">(</span><span class="n">rom_path</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">em</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">RetroEmulator</span><span class="p">(</span>
+            <span class="n">rom_path</span><span class="p">,</span>
+            <span class="n">players</span><span class="o">=</span><span class="n">players</span><span class="p">,</span>
+            <span class="n">analog_sticks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">port</span><span class="p">,</span> <span class="n">device</span> <span class="ow">in</span> <span class="p">(</span><span class="n">controller_devices</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">set_controller_port_device</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
@@ -494,7 +552,6 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">configure_data</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
 
-        <span class="n">core</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">get_system_info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">system</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">buttons</span> <span class="o">=</span> <span class="n">core</span><span class="p">[</span><span class="s2">"buttons"</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">num_buttons</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">buttons</span><span class="p">)</span>
 
@@ -511,17 +568,8 @@
             <span class="k">raise</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">button_combos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">valid_actions</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">use_restricted_actions</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">DISCRETE</span><span class="p">:</span>
-            <span class="n">combos</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">for</span> <span class="n">combo</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">button_combos</span><span class="p">:</span>
-                <span class="n">combos</span> <span class="o">*=</span> <span class="nb">len</span><span class="p">(</span><span class="n">combo</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">Discrete</span><span class="p">(</span><span class="n">combos</span><span class="o">**</span><span class="n">players</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">use_restricted_actions</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">MULTI_DISCRETE</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">MultiDiscrete</span><span class="p">(</span>
-                <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">combos</span><span class="p">)</span> <span class="k">for</span> <span class="n">combos</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">button_combos</span><span class="p">]</span> <span class="o">*</span> <span class="n">players</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">MultiBinary</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_buttons</span> <span class="o">*</span> <span class="n">players</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_restricted_actions</span> <span class="o">=</span> <span class="n">use_restricted_actions</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_action_space</span><span class="p">(</span><span class="n">players</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_obs_type</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Observations</span><span class="o">.</span><span class="n">RAM</span><span class="p">:</span>
             <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_ram</span><span class="p">()</span><span class="o">.</span><span class="n">shape</span>
@@ -535,17 +583,29 @@
             <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span>
         <span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">use_restricted_actions</span> <span class="o">=</span> <span class="n">use_restricted_actions</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">movie</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_movie_pending</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">movie_id</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">movie_path</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">auto_record</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">auto_record</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-
         <span class="bp">self</span><span class="o">.</span><span class="n">render_mode</span> <span class="o">=</span> <span class="n">render_mode</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_make_action_space</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">players</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_restricted_actions</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">DISCRETE</span><span class="p">:</span>
+            <span class="n">combos</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="k">for</span> <span class="n">combo</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">button_combos</span><span class="p">:</span>
+                <span class="n">combos</span> <span class="o">*=</span> <span class="nb">len</span><span class="p">(</span><span class="n">combo</span><span class="p">)</span>
+            <span class="n">buttons</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">Discrete</span><span class="p">(</span><span class="n">combos</span><span class="o">**</span><span class="n">players</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_restricted_actions</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Actions</span><span class="o">.</span><span class="n">MULTI_DISCRETE</span><span class="p">:</span>
+            <span class="n">buttons</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">MultiDiscrete</span><span class="p">(</span>
+                <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">combos</span><span class="p">)</span> <span class="k">for</span> <span class="n">combos</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">button_combos</span><span class="p">]</span> <span class="o">*</span> <span class="n">players</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">buttons</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">MultiBinary</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_buttons</span> <span class="o">*</span> <span class="n">players</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">buttons</span>
+        <span class="k">return</span> <span class="n">gym</span><span class="o">.</span><span class="n">spaces</span><span class="o">.</span><span class="n">Dict</span><span class="p">(</span>
+            <span class="n">buttons</span><span class="o">=</span><span class="n">buttons</span><span class="p">,</span>
+            <span class="n">sticks</span><span class="o">=</span><span class="n">_AnalogBox</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="n">players</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_update_obs</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_obs_type</span> <span class="o">==</span> <span class="n">retro</span><span class="o">.</span><span class="n">Observations</span><span class="o">.</span><span class="n">RAM</span><span class="p">:</span>
@@ -577,7 +637,11 @@
         <span class="k">return</span> <span class="n">image</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">action_to_array</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">a</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Convert an action-space value into per-player button-mask arrays."""</span>
+<span class="w">        </span><span class="sd">"""Return the per-player digital button masks, excluding stick axes."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_space</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Expected an analog action in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">action_space</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="s2">"buttons"</span><span class="p">]</span>
         <span class="n">actions</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">players</span><span class="p">):</span>
             <span class="n">action</span> <span class="o">=</span> <span class="mi">0</span>
@@ -603,6 +667,21 @@
             <span class="n">actions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ap</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">actions</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_sticks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sticks</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="c1"># Like a button mask, each stick holds its value until the next update.</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">players</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">):</span>
+            <span class="n">player</span><span class="p">,</span> <span class="n">stick</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">)</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">sticks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sticks</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">set_analog_stick</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">stick</span><span class="p">,</span> <span class="n">player</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_action</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">):</span>
+        <span class="n">buttons</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_to_array</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">:</span>
+            <span class="c1"># Convert every row before updating any player. Use the same</span>
+            <span class="c1"># precision for lists, arrays and PettingZoo joint actions.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_set_sticks</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">action</span><span class="p">[</span><span class="s2">"sticks"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">buttons</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_start_movie</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">reset</span><span class="p">):</span>
         <span class="c1"># The first input can come from reset() or from an already running game.</span>
         <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">initial_state</span> <span class="k">if</span> <span class="n">reset</span> <span class="k">else</span> <span class="kc">None</span>
@@ -625,8 +704,9 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">advance_frames</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Emulate count frames with a held action and return the final observation.</span>
 
-<span class="sd">        Omit action to release all buttons. Scenario evaluation pauses during</span>
-<span class="sd">        the advance, and the last frame becomes the baseline for RAM deltas.</span>
+<span class="sd">        Omit action to release all buttons and center the sticks. Scenario</span>
+<span class="sd">        evaluation pauses during the advance, and the last frame becomes the</span>
+<span class="sd">        baseline for RAM deltas.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">img</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">ram</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Please call env.reset() before env.advance_frames()"</span><span class="p">)</span>
@@ -639,8 +719,9 @@
 
         <span class="k">if</span> <span class="n">action</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">buttons</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">players</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_buttons</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_set_sticks</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">buttons</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_to_array</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
+            <span class="n">buttons</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_action</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_step_emulator</span><span class="p">(</span><span class="n">buttons</span><span class="p">,</span> <span class="n">frame_advance</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
@@ -655,7 +736,7 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">img</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">ram</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Please call env.reset() before env.step()"</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_step_emulator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">action_to_array</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_step_emulator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prepare_action</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">update_ram</span><span class="p">()</span>
         <span class="n">ob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_update_obs</span><span class="p">()</span>
         <span class="n">rew</span><span class="p">,</span> <span class="n">done</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_step</span><span class="p">()</span>
@@ -684,6 +765,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">movie_id</span> <span class="o">+=</span> <span class="mi">1</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_movie_pending</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_start_movie</span><span class="p">(</span><span class="n">reset</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_sticks</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">players</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">set_button_mask</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">num_buttons</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="n">p</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
@@ -787,6 +869,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">record_movie</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Start recording gameplay input to a BK2 movie at ``path``."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_recording</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">movie</span> <span class="o">=</span> <span class="n">retro</span><span class="o">.</span><span class="n">Movie</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">players</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">movie</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gamename</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">em</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_movie_pending</span> <span class="o">=</span> <span class="kc">True</span>
@@ -802,9 +885,14 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">auto_record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Enable automatic per-episode movie recording to a directory."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_recording</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="p">:</span>
             <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">movie_path</span> <span class="o">=</span> <span class="n">path</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">movie_path</span> <span class="o">=</span> <span class="n">path</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_recording</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"BK2 recording cannot capture experimental analog inputs"</span><span class="p">)</span></div>
 
 </pre></div>
           </article>

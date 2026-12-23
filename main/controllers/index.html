@@ -421,10 +421,217 @@ not a physical connector. Unused channels should remain neutral.</p>
 scalar by default, including in multiplayer environments. Setting
 <code class="docutils literal notranslate"><span class="pre">env.multi_rewards</span> <span class="pre">=</span> <span class="pre">True</span></code> returns a reward per player, using the integration’s
 configured rewards.</p>
-<p>Native input callbacks support individual joypad buttons and packed joypad
-bitmasks. Unsupported device types, indices, channels, and buttons return
-neutral input. Python button masks must be contiguous one-dimensional vectors
-with at most 16 buttons; omitted buttons are released.</p>
+<p>Native input callbacks support individual joypad buttons, packed joypad
+bitmasks and experimental stick axes. Unsupported device types, indices,
+channels and buttons return neutral input. Python button masks must be
+contiguous one-dimensional vectors with at most 16 buttons. Omitted buttons
+are released.</p>
+</section>
+<section id="experimental-analog">
+<span id="experimental-analog-sticks"></span><h2>Experimental analog sticks<a class="headerlink" href="#experimental-analog" title="Link to this heading">¶</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Analog input is <strong>experimental</strong> and off by default. The API and mappings may
+change. A valid action can have no effect if a game ignores the stick or uses
+a different controller layout. Verify your game, starting state and core
+before training or collecting data. Stable Retro raises an error if you
+request BK2 recording because its recorder would drop the stick inputs.</p>
+</div>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">analog=True</span></code> to <code class="docutils literal notranslate"><span class="pre">stable_retro.make</span></code> to enable sticks. This emits a warning
+at construction. Leave the option out to keep the original action space.
+Use the default controller or select the standard joypad (device <code class="docutils literal notranslate"><span class="pre">1</span></code>).
+Analog mode rejects other devices, including the N64 mouse, on active ports.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Core</p></th>
+<th class="head"><p>Stick rows per player</p></th>
+<th class="head"><p>What the core does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Parallel N64</p></td>
+<td><p>1 by default, 2 with <code class="docutils literal notranslate"><span class="pre">Actions.ALL</span></code></p></td>
+<td><p>Row 0 controls the N64 stick. The default core mapping turns row 1 into digital C-buttons beyond half travel.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Flycast (Dreamcast)</p></td>
+<td><p>1</p></td>
+<td><p>Row 0 controls the standard Dreamcast stick. Analog triggers are outside this API.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The action space is a Gymnasium <code class="docutils literal notranslate"><span class="pre">Dict</span></code>. The <code class="docutils literal notranslate"><span class="pre">buttons</span></code> entry keeps the space
+selected by <code class="docutils literal notranslate"><span class="pre">use_restricted_actions</span></code>. On N64, <code class="docutils literal notranslate"><span class="pre">FILTERED</span></code>, <code class="docutils literal notranslate"><span class="pre">DISCRETE</span></code> and
+<code class="docutils literal notranslate"><span class="pre">MULTI_DISCRETE</span></code> omit the right stick because the core generates C-button
+presses after Stable Retro filters the buttons. Use
+<code class="docutils literal notranslate"><span class="pre">use_restricted_actions=retro.Actions.ALL</span></code> only if you want raw buttons and
+the second stick. Game-specific mappings can differ. In the default N64
+mapping, the digital slots labeled <code class="docutils literal notranslate"><span class="pre">C-UP</span></code> and <code class="docutils literal notranslate"><span class="pre">C-RIGHT</span></code> require <code class="docutils literal notranslate"><span class="pre">C-MODE</span></code>
+to be held, which the default filter excludes.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">sticks</span></code> entry is a <code class="docutils literal notranslate"><span class="pre">float32</span></code> array of shape
+<code class="docutils literal notranslate"><span class="pre">(players</span> <span class="pre">*</span> <span class="pre">env.num_sticks,</span> <span class="pre">2)</span></code>. Each row holds an <code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y)</span></code> pair in
+<code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>. Zero centers the stick, positive X moves right and positive Y moves
+down. All of player 0’s rows come first, then player 1’s, and so on.
+PettingZoo accepts one player’s rows per agent. All rows are checked before
+any stick changes. List inputs are converted to <code class="docutils literal notranslate"><span class="pre">float32</span></code> after validation.</p>
+<section id="check-your-controls-before-training">
+<h3>Check your controls before training<a class="headerlink" href="#check-your-controls-before-training" title="Link to this heading">¶</a></h3>
+<p>Start from a state where the game accepts movement. Compare a neutral input
+with half and full travel on each axis. Check the screen or a known RAM
+variable for direction, magnitude and release. Then try a button at the same
+time. Cores can apply dead zones, and some games only respond to the D-pad.
+Check the digital controls too, especially the Dreamcast mapping below.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">retro</span>
+
+<span class="c1"># Experimental. Replace the game with the integration you plan to train on.</span>
+<span class="k">with</span> <span class="n">retro</span><span class="o">.</span><span class="n">make</span><span class="p">(</span><span class="s2">"MortalKombatTrilogy-N64-v0"</span><span class="p">,</span> <span class="n">analog</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">env</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+    <span class="n">buttons</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">num_buttons</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">)</span>
+    <span class="n">sticks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">env</span><span class="o">.</span><span class="n">num_sticks</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">action</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"buttons"</span><span class="p">:</span> <span class="n">buttons</span><span class="p">,</span> <span class="s2">"sticks"</span><span class="p">:</span> <span class="n">sticks</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">):</span>
+            <span class="n">sticks</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">axis</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"Left stick"</span><span class="p">,</span> <span class="n">sticks</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">env</span><span class="o">.</span><span class="n">advance_frames</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">action</span><span class="p">)</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">step(action)</span></code> applies both entries together. <code class="docutils literal notranslate"><span class="pre">advance_frames(count,</span> <span class="pre">action)</span></code>
+holds them for the entire advance. <code class="docutils literal notranslate"><span class="pre">reset()</span></code> and <code class="docutils literal notranslate"><span class="pre">advance_frames(count)</span></code>
+release buttons and center the sticks. <code class="docutils literal notranslate"><span class="pre">action_to_array()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">get_action_meaning()</span></code> report only the digital inputs. They cannot show
+C-buttons generated by the N64 core from stick movement.</p>
+</section>
+<section id="dreamcast-button-labels">
+<h3>Dreamcast button labels<a class="headerlink" href="#dreamcast-button-labels" title="Link to this heading">¶</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The existing Dreamcast button labels differ from the standard Flycast
+controller mapping. The button order is preserved for compatibility with
+existing policies. Check the actual inputs before assigning actions or
+interpreting <code class="docutils literal notranslate"><span class="pre">get_action_meaning()</span></code>.</p>
+</div>
+<p>The table shows the effect of each zero-based index when sent to the bundled
+Flycast core with the standard controller. Filtering uses the labels in
+<code class="docutils literal notranslate"><span class="pre">env.buttons</span></code>. The unlabeled trigger slots require <code class="docutils literal notranslate"><span class="pre">Actions.ALL</span></code> and produce
+full presses only.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Index</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">env.buttons</span></code> label</p></th>
+<th class="head"><p>Standard Flycast input</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>A</p></td>
+<td><p>A</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>B</p></td>
+<td><p>X</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>X</p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>Y</p></td>
+<td><p>Start</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>START</p></td>
+<td><p>D-pad Up</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p>DPAD_UP</p></td>
+<td><p>D-pad Down</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p>DPAD_DOWN</p></td>
+<td><p>D-pad Left</p></td>
+</tr>
+<tr class="row-odd"><td><p>7</p></td>
+<td><p>DPAD_LEFT</p></td>
+<td><p>D-pad Right</p></td>
+</tr>
+<tr class="row-even"><td><p>8</p></td>
+<td><p>DPAD_RIGHT</p></td>
+<td><p>B</p></td>
+</tr>
+<tr class="row-odd"><td><p>9</p></td>
+<td><p>L</p></td>
+<td><p>Y</p></td>
+</tr>
+<tr class="row-even"><td><p>10</p></td>
+<td><p>R</p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p>11</p></td>
+<td><p>Unlabeled</p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-even"><td><p>12</p></td>
+<td><p>Unlabeled</p></td>
+<td><p>Left trigger</p></td>
+</tr>
+<tr class="row-odd"><td><p>13</p></td>
+<td><p>Unlabeled</p></td>
+<td><p>Right trigger</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="experimental-flat-actions-for-stable-baselines3">
+<h3>Experimental flat actions for Stable-Baselines3<a class="headerlink" href="#experimental-flat-actions-for-stable-baselines3" title="Link to this heading">¶</a></h3>
+<p>Stable-Baselines3 PPO accepts a flat <code class="docutils literal notranslate"><span class="pre">Box</span></code> action space. Wrap an environment
+using <code class="docutils literal notranslate"><span class="pre">Actions.FILTERED</span></code> (the default) or <code class="docutils literal notranslate"><span class="pre">Actions.ALL</span></code> before creating the
+model.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">retro</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">stable_retro.wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="n">FlatAnalogActions</span>
+
+<span class="k">with</span> <span class="n">FlatAnalogActions</span><span class="p">(</span><span class="n">retro</span><span class="o">.</span><span class="n">make</span><span class="p">(</span><span class="s2">"MortalKombatTrilogy-N64-v0"</span><span class="p">,</span> <span class="n">analog</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span> <span class="k">as</span> <span class="n">env</span><span class="p">:</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="p">)</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">action_space</span><span class="o">.</span><span class="n">sample</span><span class="p">())</span>
+</pre></div>
+</div>
+<p>The flat <code class="docutils literal notranslate"><span class="pre">float32</span></code> vector contains all players’ button values followed by
+all stick pairs in row order. Every value is in <code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>. Values above zero
+request a button press. Stick axes remain continuous.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><code class="docutils literal notranslate"><span class="pre">Actions.FILTERED</span></code> drops an entire button group when the requested combination
+is invalid. For example, the default N64 group allows at most one of A, B,
+Z, L, R, C-Up, C-Right and Start. With independent, equally likely positive
+and negative values, only 8 of the 256 sign patterns request exactly one
+button. The other 248 yield <strong>no press in that group</strong>. This example assumes
+uniform signs. A trained policy or a custom scenario can behave differently.</p>
+</div>
+<p>Before a long PPO run, compare <code class="docutils literal notranslate"><span class="pre">env.action(action)[&quot;buttons&quot;]</span></code> with
+<code class="docutils literal notranslate"><span class="pre">env.unwrapped.get_action_meaning(env.action(action))</span></code> over a short rollout.
+If very few presses survive, consider fewer mutually exclusive buttons per
+group in the scenario, or a policy that selects one option per group using the
+original <code class="docutils literal notranslate"><span class="pre">Dict</span></code> space with <code class="docutils literal notranslate"><span class="pre">Actions.MULTI_DISCRETE</span></code>. Record the wrapper,
+scenario and button mode alongside your model.</p>
+</section>
+<section id="low-level-stick-input">
+<h3>Low-level stick input<a class="headerlink" href="#low-level-stick-input" title="Link to this heading">¶</a></h3>
+<p>At the low level, the experimental method
+<code class="docutils literal notranslate"><span class="pre">env.em.set_analog_stick(x,</span> <span class="pre">y,</span> <span class="pre">stick=0,</span> <span class="pre">player=0)</span></code> holds a normalized pair
+until the next update. Stick 0 is left and stick 1 is right. The binding
+rejects calls in digital environments and rejects players and sticks outside
+the environment’s action space. Environment steps replace the held values.
+A standalone <code class="docutils literal notranslate"><span class="pre">retro.RetroEmulator</span></code> has no environment restrictions. It cannot
+check whether a game reads a given input or record sticks in a BK2 movie.</p>
+</section>
 </section>
 <section id="movies-and-replay">
 <h2>Movies and replay<a class="headerlink" href="#movies-and-replay" title="Link to this heading">¶</a></h2>
@@ -439,14 +646,16 @@ adapter. See <a class="reference internal" href="../python/"><span class="doc">P
 </section>
 <section id="regression-tests">
 <h2>Regression tests<a class="headerlink" href="#regression-tests" title="Link to this heading">¶</a></h2>
-<p>Controller tests use the bundled Genesis homebrew ROM; no commercial ROM is
-required:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/test_python/test_controllers.py
+<p>Controller tests use homebrew programs and run without commercial ROMs.</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/test_python/test_controllers.py<span class="w"> </span>tests/test_python/test_n64_runtime.py
 </pre></div>
 </div>
 <p>They cover device metadata and validation, input bounds, four-player movies,
 and environment contracts. Native callback coverage is included in
-<code class="docutils literal notranslate"><span class="pre">EmulatorTest.ControllerInputBoundsAndBitmasks</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">EmulatorTest.ControllerInputBoundsAndBitmasks</span></code> and <code class="docutils literal notranslate"><span class="pre">EmulatorTest.AnalogSticks</span></code>.
+When Parallel N64 is installed, a small homebrew program also checks the
+controller reply in emulated RAM. These tests cannot establish that a specific
+game responds to the stick.</p>
 </section>
 </section>
 
@@ -523,6 +732,13 @@ and environment contracts. Native callback coverage is included in
 <li><a class="reference internal" href="#">Controllers</a><ul>
 <li><a class="reference internal" href="#selecting-controller-devices">Selecting controller devices</a></li>
 <li><a class="reference internal" href="#player-inputs-and-rewards">Player inputs and rewards</a></li>
+<li><a class="reference internal" href="#experimental-analog">Experimental analog sticks</a><ul>
+<li><a class="reference internal" href="#check-your-controls-before-training">Check your controls before training</a></li>
+<li><a class="reference internal" href="#dreamcast-button-labels">Dreamcast button labels</a></li>
+<li><a class="reference internal" href="#experimental-flat-actions-for-stable-baselines3">Experimental flat actions for Stable-Baselines3</a></li>
+<li><a class="reference internal" href="#low-level-stick-input">Low-level stick input</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#movies-and-replay">Movies and replay</a></li>
 <li><a class="reference internal" href="#regression-tests">Regression tests</a></li>
 </ul>
