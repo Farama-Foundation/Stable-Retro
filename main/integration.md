@@ -295,6 +295,8 @@ For instance if you have a variable called “score” and you want to see if it
 
 You can also check to see if the data type is correct by watching how it increments and decrements in the search window as you play the game. For example, if the value of the variable jumps from `0` to `255`, it’s likely that this is a signed value (represented by `i`) – unsigned values (represented by `u`) are either positive or zero.
 
+The search window shows up to 4,096 results per page. For larger searches, use the page selector to jump to any page. The **Found** column shows the total across all pages. Each new search under the same name filters the entire set.
+
 When you search for a variable, different formats at the same location will appear next to each other in the search window. For example, at address `16769105`, you might see `>u2`, `>i2`, as well as `>d2` return as search results. Play the game for a little bit, and you might notice that one of the search results increments/decrements in uneven or unusual ways in relation to the other search results at the same address.
 
 eg: `|u1` at `7e094d` goes from `144` -> `137`, `|d1` at `7e094d` (same address) decrements from `90` -> `89`, it’s probably `|d1`
