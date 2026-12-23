@@ -330,7 +330,7 @@
     <number>2</number>
    </attribute>
    <widget class="QWidget" name="dockWidgetContents_3">
-    <layout class="QGridLayout" name="gridLayout" rowstretch="2,3,0,0">
+    <layout class="QGridLayout" name="gridLayout" rowstretch="2,3,0,0,0">
      <item row="2" column="2">
       <widget class="QToolButton" name="searchSubmit">
        <property name="text">
@@ -367,6 +367,19 @@
       <widget class="QLineEdit" name="searchName">
        <property name="placeholderText">
         <string>Search name</string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="0" colspan="4">
+      <widget class="QSpinBox" name="searchPage">
+       <property name="prefix">
+        <string>Page </string>
+       </property>
+       <property name="minimum">
+        <number>1</number>
+       </property>
+       <property name="keyboardTracking">
+        <bool>false</bool>
        </property>
       </widget>
      </item>

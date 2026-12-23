@@ -35,6 +35,18 @@ TEST(GameData, Empty) {
 	EXPECT_THAT(data.listVariables(), IsEmpty());
 }
 
+TEST(GameData, RemovedSearchDropsSnapshot) {
+	GameData data;
+	uint8_t ram[] = { 1, 2 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setTypes({ "|u1" });
+	data.search("health", 1);
+	data.removeSearch("health");
+	ram[0] = 3;
+	data.deltaSearch("health", Operation::NONZERO, 0);
+	EXPECT_EQ(data.getSearch("health")->numResults(), 0u);
+}
+
 TEST(GameData, Manual1) {
 	GameData data;
 	uint8_t ram[] = { 1 };

@@ -24,6 +24,7 @@ static inline T _hypot(T x, T y) {
 
 #include <cstring>
 #include <map>
+#include <memory>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -203,71 +204,83 @@ struct PyMemoryView {
 };
 
 struct PySearch {
-	Retro::Search* m_search;
-	bool m_managed = true;
 	PySearch(py::handle types) {
 		if (!types.is_none()) {
 			std::vector<Retro::DataType> dtypes;
 			for (const auto& type : types) {
 				dtypes.emplace_back(py::str(type));
 			}
-			m_search = new Retro::Search(dtypes);
+			m_owned = std::make_unique<Retro::Search>(dtypes);
+		} else {
+			m_owned = std::make_unique<Retro::Search>();
 		}
 	}
 
-	PySearch(Retro::Search* search) {
-		m_search = search;
-		m_managed = false;
+	PySearch(const std::shared_ptr<PyGameData>& owner, const string& name)
+		: m_owner(owner)
+		, m_name(name) {
 	}
 
-	~PySearch() {
-		if (m_managed) {
-			delete m_search;
-		}
-	}
-
-	int numResults() const {
-		return m_search->numResults();
+	size_t numResults() const {
+		return search().numResults();
 	}
 
 	bool hasUniqueResult() const {
-		return m_search->hasUniqueResult();
+		return search().hasUniqueResult();
 	}
 
 	py::dict uniqueResult() const {
-		TypedSearchResult result = m_search->uniqueResult();
+		TypedSearchResult result = search().uniqueResult();
 		py::dict obj;
 		obj["address"] = result.address;
 		obj["type"] = result.type.type;
 		return obj;
 	}
 
-	py::list typedResults() const {
-		std::map<SearchResult, std::unordered_set<DataType>> results;
-		for (const auto& result : m_search->typedResults()) {
-			results[static_cast<const SearchResult&>(result)].emplace(result.type);
-		}
-		py::list flattedResults;
-		for (const auto& result : results) {
-			py::list typeStrings;
-			for (const auto& type : result.second) {
-				typeStrings.append(py::str(type.type));
-			}
-			flattedResults.append(py::make_tuple(
-				py::make_tuple(
-					result.first.address,
-					result.first.mult,
-					result.first.div,
-					result.first.bias),
-				typeStrings));
-		}
-		return flattedResults;
+	py::tuple resultAt(size_t index) const {
+		const auto result = search().resultAt(index);
+		return py::make_tuple(py::make_tuple(result.address, result.mult, result.div, result.bias), py::str(result.type.type));
 	}
+
+	py::list typedResults() const {
+		// The native results already arrive in address/conversion order.
+		// Only collect the types for one output tuple at a time.
+		py::list results;
+		SearchResult key{};
+		std::unordered_set<DataType> types;
+		auto flush = [&]() {
+			py::list names;
+			for (const auto& type : types) {
+				names.append(py::str(type.type));
+			}
+			results.append(py::make_tuple(py::make_tuple(key.address, key.mult, key.div, key.bias), names));
+			types.clear();
+		};
+		search().forEachResult([&](const TypedSearchResult& result) {
+			if (!types.empty() && key != result) {
+				flush();
+			}
+			key = result;
+			types.emplace(result.type);
+		});
+		if (!types.empty()) {
+			flush();
+		}
+		return results;
+	}
+
+private:
+	const Retro::Search& search() const;
+
+	std::unique_ptr<Retro::Search> m_owned;
+	std::shared_ptr<PyGameData> m_owner;
+	string m_name;
 };
 
-struct PyGameData {
+struct PyGameData : std::enable_shared_from_this<PyGameData> {
 	Retro::GameData m_data;
 	Retro::Scenario m_scen{ m_data };
+	py::weakref m_emulator;
 
 	bool load(py::handle data = py::none(), py::handle scen = py::none()) {
 		ScriptContext::reset();
@@ -415,16 +428,34 @@ struct PyGameData {
 		return PyMemoryView(m_data.addressSpace());
 	}
 
+	void checkSearchMemory() const {
+		// Results belong to GameData, but a new scan needs live emulator RAM.
+		if (m_emulator && m_emulator().is_none()) {
+			throw std::runtime_error("Cannot search RAM after the emulator has closed");
+		}
+	}
+
 	void search(py::str name, int64_t value) {
+		checkSearchMemory();
 		m_data.search(name, value);
 	}
 
 	void deltaSearch(py::str name, py::str op, int64_t ref) {
+		checkSearchMemory();
 		m_data.deltaSearch(name, Retro::Scenario::op(op), ref);
 	}
 
-	PySearch getSearch(py::str name) {
-		return m_data.getSearch(name);
+	const Retro::Search& requireSearch(const string& name) {
+		auto* search = m_data.getSearch(name);
+		if (!search) {
+			throw py::key_error(name);
+		}
+		return *search;
+	}
+
+	PySearch getSearch(const string& name) {
+		requireSearch(name);
+		return PySearch(shared_from_this(), name);
 	}
 
 	void removeSearch(py::str name) {
@@ -435,14 +466,20 @@ struct PyGameData {
 		const auto& names = m_data.listSearches();
 		py::dict searches;
 		for (const auto& name : names) {
-			searches[py::str(name)] = PySearch(m_data.getSearch(name));
+			searches[py::str(name)] = PySearch(shared_from_this(), name);
 		}
 		return searches;
 	}
 };
 
+const Retro::Search& PySearch::search() const {
+	// A named search can be removed and recreated while Python holds this handle.
+	return m_owned ? *m_owned : m_owner->requireSearch(m_name);
+}
+
 void PyRetroEmulator::configureData(PyGameData& data) {
 	m_re.configureData(&data.m_data);
+	data.m_emulator = py::weakref(py::cast(this, py::return_value_policy::reference));
 }
 
 struct PyMovie {
@@ -601,9 +638,10 @@ PYBIND11_MODULE(_retro, m) {
 		.def("num_results", &PySearch::numResults)
 		.def("has_unique_result", &PySearch::hasUniqueResult)
 		.def("unique_result", &PySearch::uniqueResult)
+		.def("result_at", &PySearch::resultAt, py::arg("index"), "Return one ((address, mult, div, bias), type) row without expanding the search.")
 		.def("typed_results", &PySearch::typedResults);
 
-	py::class_<PyGameData>(m, "GameDataGlue")
+	py::class_<PyGameData, std::shared_ptr<PyGameData>>(m, "GameDataGlue")
 		.def(py::init<>())
 		.def("load", &PyGameData::load, py::arg("data") = py::none(), py::arg("scen") = py::none())
 		.def("save", &PyGameData::save, py::arg("data") = py::none(), py::arg("scen") = py::none())
