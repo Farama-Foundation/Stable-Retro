@@ -2,10 +2,33 @@
 
 #include <QFontDatabase>
 
+#include <algorithm>
+
 using namespace Retro;
 
+// Qt 5 allocates vertical header sections even when the header is hidden.
+static constexpr size_t pageSize = 4096;
+
 int SearchResultsModel::rowCount(const QModelIndex&) const {
-	return m_results ? m_results->size() : 0;
+	const size_t count = m_search ? m_search->numResults() : 0;
+	const size_t start = (m_page - 1) * pageSize;
+	return count > start ? std::min(pageSize, count - start) : 0;
+}
+
+int SearchResultsModel::pageCount() const {
+	return m_search && m_search->numResults() ? 1 + (m_search->numResults() - 1) / pageSize : 1;
+}
+
+void SearchResultsModel::setPage(int page) {
+	if (page != m_page && page > 0 && page <= pageCount()) {
+		beginResetModel();
+		m_page = page;
+		endResetModel();
+	}
+}
+
+TypedSearchResult SearchResultsModel::resultAt(int row) const {
+	return m_search->resultAt((m_page - 1) * pageSize + row);
 }
 
 int SearchResultsModel::columnCount(const QModelIndex&) const {
@@ -53,11 +76,11 @@ QVariant SearchResultsModel::data(const QModelIndex& index, int role) const {
 
 	switch (index.column()) {
 	case 0:
-		return static_cast<qint64>(m_data->lookupValue((*m_results)[index.row()]));
+		return static_cast<qint64>(m_data->lookupValue(resultAt(index.row())));
 	case 1:
-		return QString::number((*m_results)[index.row()].address, 16);
+		return QString::number(resultAt(index.row()).address, 16);
 	case 2:
-		return (*m_results)[index.row()].type.type;
+		return QString::fromLatin1(resultAt(index.row()).type.type);
 	}
 	return QVariant();
 }
@@ -69,7 +92,7 @@ bool SearchResultsModel::setData(const QModelIndex& index, const QVariant& value
 
 	switch (index.column()) {
 	case 0:
-		m_data->lookupValue((*m_results)[index.row()]) = value.toLongLong();
+		m_data->lookupValue(resultAt(index.row())) = value.toLongLong();
 		return true;
 	}
 	return false;
@@ -92,7 +115,7 @@ void SearchResultsModel::setDataBacking(Retro::GameData* data) {
 
 void SearchResultsModel::setVariable(const QString& name) {
 	beginResetModel();
-	m_search = m_data->getSearch(name.toStdString());
+	m_page = 1;
 	m_variable = name;
 	refreshImpl();
 	endResetModel();
@@ -104,9 +127,16 @@ void SearchResultsModel::refresh() {
 	endResetModel();
 }
 
-void SearchResultsModel::refreshImpl() {
-	m_results = nullptr;
-	if (m_data && m_search) {
-		m_results = &m_search->typedResults();
+void SearchResultsModel::refreshValues() {
+	// Keep the selection and any in-progress page edits during playback.
+	if (m_data && m_search != m_data->getSearch(m_variable.toStdString())) {
+		refresh();
+	} else if (rowCount()) {
+		emit dataChanged(index(0, 0), index(rowCount() - 1, 0));
 	}
+}
+
+void SearchResultsModel::refreshImpl() {
+	m_search = m_data ? m_data->getSearch(m_variable.toStdString()) : nullptr;
+	m_page = std::min(m_page, pageCount());
 }

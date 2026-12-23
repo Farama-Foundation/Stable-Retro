@@ -1,0 +1,31 @@
+# Stable-Retro
+
+> Stable-Retro turns classic video games into Gymnasium environments for reinforcement learning research, using libretro emulator cores for consoles such as the Atari 2600, NES, SNES, Game Boy, GBA, Genesis, Saturn and arcade machines. It is the maintained fork of OpenAI's gym-retro.
+
+Key points for using Stable-Retro:
+
+- Install with `pip install stable-retro` and import it as `stable_retro` (the old `import retro` name still works, with a deprecation warning).
+- Create an environment with `env = stable_retro.make(game="Airstriker-Genesis-v0")`; games are named `<Game>-<Platform>-v0`, and states can be selected with `state=`. List the integrated games with `stable_retro.data.list_games()`.
+- Only a few non-commercial ROMs (such as Airstriker-Genesis) are included. Other ROMs must be obtained separately and imported with `python3 -m stable_retro.import /path/to/ROMs/`; they must match an existing game integration.
+- The action space is selected with `use_restricted_actions=stable_retro.Actions.<ALL|DISCRETE|MULTI_DISCRETE|FILTERED>`. New games are added with integration files (`data.json`, `scenario.json` and save states) created with the Integration UI.
+
+Every page is also available as markdown by replacing the trailing `/` of its URL with `.md` (e.g., https://stable-retro.farama.org/getting_started.md), as linked below. These URLs are for the latest release; the docs for the main branch and older releases are at `https://stable-retro.farama.org/main/` and `https://stable-retro.farama.org/v<version>/`.
+
+## Introduction
+
+- [Getting Started](https://stable-retro.farama.org/getting_started.md): Installation, creating an environment, example usage, integrations and importing ROMs
+- [Linux Installation](https://stable-retro.farama.org/linux_installation.md): Installing on Linux and Windows WSL2, and building from source
+- [macOS Installation](https://stable-retro.farama.org/macos_installation.md): Installing on macOS, building from source and the Integration UI
+- [Included ROMs](https://stable-retro.farama.org/included_roms.md): The non-commercial ROMs shipped with Stable-Retro
+- [Platforms that need a BIOS](https://stable-retro.farama.org/core_bios.md): BIOS files required by some emulator cores
+- [Supported Emulators](https://stable-retro.farama.org/supported_emulators.md): The emulator cores and the operating systems they support
+- [Supported Games](https://stable-retro.farama.org/supported_games.md): The integrated games, by emulator
+- [Development](https://stable-retro.farama.org/developing.md): Installing Stable-Retro and the Integration UI from source
+- [Game Integration](https://stable-retro.farama.org/integration.md): Integrating a new game: integration files, the Integration UI, supported ROM types and using a custom integration from Python
+- [Controllers](https://stable-retro.farama.org/controllers.md): Controller devices, multiplayer inputs and rewards, movies and replays, and regression tests
+- [Python API](https://stable-retro.farama.org/python.md): `RetroEnv`, the action spaces, observations, multiplayer environments and replay files
+
+## Optional
+
+- [Release notes](https://stable-retro.farama.org/release_notes.md)
+- [Source code](https://github.com/Farama-Foundation/stable-retro)

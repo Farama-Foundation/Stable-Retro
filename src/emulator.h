@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <string>
+#include <map>
+#include <stdexcept>
 #include <vector>
 #include <cstring>
 #include <stdarg.h>
@@ -14,6 +16,16 @@
 
 #ifdef ENABLE_HW_RENDER
 #include "hwrender.h"
+#endif
+
+#ifndef RETRO_ENVIRONMENT_GET_INPUT_BITMASKS
+#define RETRO_ENVIRONMENT_GET_INPUT_BITMASKS (51 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
+#ifndef RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE
+#define RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (47 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
+#ifndef RETRO_DEVICE_ID_JOYPAD_MASK
+#define RETRO_DEVICE_ID_JOYPAD_MASK 256
 #endif
 
 // Backfill serialization quirk definitions if building against an older libretro.h
@@ -27,7 +39,7 @@
 namespace Retro {
 
 const int N_BUTTONS = 16;
-const int MAX_PLAYERS = 2;
+const int MAX_PLAYERS = 4;
 
 class GameData;
 class Emulator {
@@ -61,8 +73,25 @@ public:
 	bool unserialize(const void* data, size_t size);
 	size_t serializeSize();
 
-	void setKey(int port, int key, bool active) { m_buttonMask[port][key] = active; }
-	bool getKey(int port, int key) { return m_buttonMask[port][key]; }
+	void setKey(int port, int key, bool active) {
+		validateKey(port, key);
+		m_buttonMask[port][key] = active;
+	}
+	bool getKey(int port, int key) {
+		validateKey(port, key);
+		return m_buttonMask[port][key];
+	}
+	// Experimental normalized RetroPad sticks. Positive X is right, positive Y is down.
+	void setAnalogStick(unsigned port, unsigned stick, double x, double y);
+	void setControllerPortDevice(unsigned port, unsigned device);
+	const std::vector<std::map<unsigned, std::string>>& controllerDevices() const { return m_controllerInfo; }
+	static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id);
+
+	// Answer to RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (bit 0 video, bit 1 audio, bit 2 fast
+	// savestates, bit 3 hard-disable audio). Negative: the request is left unanswered (default),
+	// so cores behave exactly as before.
+	void setAudioVideoEnable(int flags) { m_avEnable = flags; }
+	int audioVideoEnable() const { return m_avEnable; }
 
 	void clearCheats();
 	void setCheat(unsigned index, bool enabled, const char* code);
@@ -87,10 +116,18 @@ private:
 	static void cbInputPoll();
 	static int16_t cbInputState(unsigned port, unsigned device, unsigned index, unsigned id);
 
+	static void validateKey(int port, int key) {
+		if (port < 0 || port >= MAX_PLAYERS || key < 0 || key >= N_BUTTONS) {
+			throw std::out_of_range("controller port or button out of bounds");
+		}
+	}
+	std::vector<std::map<unsigned, std::string>> m_controllerInfo;
 	bool m_buttonMask[MAX_PLAYERS][N_BUTTONS]{};
+	int16_t m_sticks[MAX_PLAYERS][2][2]{}; // [port][left/right][X/Y]
 
 	// Video frame info
 	const void* m_imgData = nullptr;
+	std::vector<uint16_t> m_paddedFrame;
 	size_t m_imgPitch = 0;
 	int m_imgDepth = 0;
 
@@ -118,6 +155,7 @@ private:
 	uint64_t m_serializationQuirks = 0;
 	bool m_needsInitFrame = false;
 	bool m_updateGeometryFromVideoRefresh = false;
+	int m_avEnable = -1;
 
 #ifdef ENABLE_HW_RENDER
 	HWRenderContext m_hwRender;

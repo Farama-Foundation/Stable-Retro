@@ -155,14 +155,14 @@ string GameData::dataPath(const string& hint) {
 
 void GameData::reset() {
 	restart();
-	m_lastMem.reset();
-	m_cloneMem.reset();
 	m_vars.clear();
 	m_searches.clear();
 	m_searchOldMem.clear();
 }
 
 void GameData::restart() {
+	m_lastMem.reset();
+	m_cloneMem.reset();
 	m_customVars.clear();
 }
 
@@ -229,17 +229,10 @@ int64_t GameData::lookupValue(const TypedSearchResult& result) const {
 
 int64_t GameData::lookupDelta(const string& name) const {
 	const auto& v = m_vars.find(name);
-	if (v == m_vars.end()) {
+	if (v == m_vars.end() || !m_lastMem.ok()) {
 		return 0;
 	}
-	int64_t newVal = m_cloneMem[v->second];
-
-	if (!m_lastMem.ok()) {
-		return 0;
-	}
-	int64_t oldVal = m_lastMem[v->second];
-
-	return newVal - oldVal;
+	return m_cloneMem[v->second] - m_lastMem[v->second];
 }
 
 unordered_map<string, Datum> GameData::lookupAll() {
@@ -347,11 +340,9 @@ void GameData::deltaSearch(const std::string& name, Operation op, int64_t refere
 			m_searches.emplace(name, Search{});
 		}
 	}
-	if (m_searchOldMem.find(name) == m_searchOldMem.cend()) {
-		m_searchOldMem[name].clone(m_mem);
-	}
+	auto previous = m_searchOldMem.find(name);
 	Search* search = &m_searches[name];
-	search->delta(m_mem, m_searchOldMem[name], op, reference);
+	search->delta(m_mem, previous == m_searchOldMem.end() ? m_mem : previous->second, op, reference);
 	m_searchOldMem[name].clone(m_mem);
 }
 
@@ -376,10 +367,8 @@ Search* GameData::getSearch(const string& name) {
 }
 
 void GameData::removeSearch(const string& name) {
-	auto iter = m_searches.find(name);
-	if (iter != m_searches.end()) {
-		m_searches.erase(iter);
-	}
+	m_searches.erase(name);
+	m_searchOldMem.erase(name);
 }
 
 Scenario::Scenario(GameData& data)
@@ -555,8 +544,8 @@ bool Scenario::load(istream* file, const std::string& path) {
 	if (crops != manifest.cend()) {
 		for (unsigned i = 0; i < MAX_PLAYERS; ++i) {
 			if (i < crops->size()) {
-				CropInfo cropInfo{ crops[i][0], crop[i][1], crop[i][2], crop[i][3] };
-				m_crops[i] = cropInfo;
+				const auto& rect = crops->at(i);
+				m_crops[i] = { rect.at(0), rect.at(1), rect.at(2), rect.at(3) };
 			} else {
 				m_crops[i] = {};
 			}

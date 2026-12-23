@@ -12,7 +12,7 @@ If you are going to integrate a new game, you'll need a ROM for the correct syst
 
 ## Example Integration
 
-This is a list of the integration files for the game [Airstriker-Genesis-v0](https://github.com/farama-foundation/stable-retro/blob/master/retro/data/stable/Airstriker-Genesis-v0).
+This is a list of the integration files for the game [Airstriker-Genesis-v0](https://github.com/farama-foundation/stable-retro/blob/main/stable_retro/data/stable/Airstriker-Genesis-v0).
 
 ### `Level1.state`
 
@@ -22,21 +22,21 @@ This is a savestate from the beginning of the game, restarting the environment w
 
 This file defines the list of game-related variables that python can see based on their memory addresses in the games
 
-```{literalinclude} ../retro/data/stable/Airstriker-Genesis-v0/data.json
+```{literalinclude} ../stable_retro/data/stable/Airstriker-Genesis-v0/data.json
 ```
 
 ### `scenario.json`
 
 This file defines the reward function and done condition using the variables defined in `data.json`
 
-```{literalinclude} ../retro/data/stable/Airstriker-Genesis-v0/scenario.json
+```{literalinclude} ../stable_retro/data/stable/Airstriker-Genesis-v0/scenario.json
 ```
 
 ### `metadata.json`
 
 This file defines the default starting state if no state is specified by the user as well as some miscellaneous debugging information.
 
-```{literalinclude} ../retro/data/stable/Airstriker-Genesis-v0/metadata.json
+```{literalinclude} ../stable_retro/data/stable/Airstriker-Genesis-v0/metadata.json
 ```
 
 ### `rom.md`
@@ -47,7 +47,7 @@ This is the ROM file used for this game, with a few exceptions, ROM files are no
 
 This is the SHA1 hash of the `rom.md` file, used for importing ROMs.
 
-```{literalinclude} ../retro/data/stable/Airstriker-Genesis-v0/rom.sha
+```{literalinclude} ../stable_retro/data/stable/Airstriker-Genesis-v0/rom.sha
 ```
 
 These are all the files used in an integration.  The next section will describe the files in more detail.
@@ -171,7 +171,45 @@ To integrate a game you need to define a done condition and a reward function.  
 
 To define these, you find variables from the game's memory, such as the player's current score and lives remaining, and use those to create the done condition and reward function.  An example done condition is when the `lives` variable is equal to `0`, an example reward function is the change in the `score` variable.
 
-Note: if the game requires that you hit the `Start` button to play, for instance after dying, then you need to modify the scenario file to allow this as `Start` is disallowed by default.  See the `actions` key in [KidChameleon-Genesis-v0](https://github.com/farama-foundation/stable-retro/blob/master/retro/data/stable/KidChameleon-Genesis-v0/scenario.json) for an example of this.
+(filtered-actions)=
+
+### Filtered Actions (`actions` in `scenario.json`)
+
+Some games ask you to press `START` to continue after losing a life. The [NES defaults](https://github.com/Farama-Foundation/Stable-Retro/blob/main/cores/nes.json) leave out both `START` and `SELECT`.
+To allow either button on its own, copy the three default groups into `scenario.json` and add a fourth.
+
+A nonempty `actions` list replaces all the default groups, so include every button you need. Use the names in `env.buttons`.
+
+```json
+{
+  "actions": [
+    [[], ["UP"], ["DOWN"]],
+    [[], ["LEFT"], ["RIGHT"]],
+    [[], ["A"], ["B"], ["A", "B"]],
+    [[], ["START"], ["SELECT"]]
+  ]
+}
+```
+
+Each row lists the choices for one group of buttons. In the third row you can press `A`, `B`, both (`["A", "B"]`), or neither (`[]`).
+You can combine choices across groups, for example `UP` + `LEFT` + `A`.
+
+If you only need `START`, use `[[], ["START"]]` for the last row.
+You can also put `START` in an existing group. [KidChameleon-Genesis-v0](https://github.com/Farama-Foundation/Stable-Retro/blob/main/stable_retro/data/stable/KidChameleon-Genesis-v0/scenario.json) groups it with the action buttons to rule out combinations like `START` + `A`.
+
+#### How `use_restricted_actions` applies the groups
+
+With `Actions.FILTERED` (the default), you pass a `MultiBinary` action with one bit per button per player.
+Stable Retro drops all presses in a group unless they exactly match a listed choice. It ignores buttons missing from all groups.
+
+For example, `UP` + `DOWN` + `LEFT` becomes `LEFT`. The first group doesn't allow `UP` and `DOWN` together, and the second group accepts `LEFT` on its own.
+
+- `Actions.DISCRETE` encodes one choice from each group in a single integer. The NES example gives one player 3 × 3 × 4 × 3 = 108 actions.
+- `Actions.MULTI_DISCRETE` uses one integer per group per player.
+- `Actions.ALL` passes the `MultiBinary` action through without filtering.
+
+In either discrete mode, include `[]` to let the agent skip a group.
+Groups and choices can change order when loaded. Use `env.get_action_meaning(action)` to check which buttons an action presses.
 
 ### Done Condition
 
@@ -210,6 +248,8 @@ Once you've found a variable, making sure the address and type are correct is im
 For instance if you have a variable called "score" and you want to see if it is `>d2` or `>d4`, set the type to `>d4` and set the value to the maximum for `>d2`, 9999, and then increase the score by playing the game.  If the score increases by 1, and the value in the memory viewer is 10000 and the value in the game is 10000, then `>d4` is correct.  If the value in the memory viewer or game is 0 or 9999, then it's likely that `>d2` is the correct type or that the address is wrong. You may also want to check if >d3 is the correct type by changing the score to 999999 and playing for a bit.
 
 You can also check to see if the data type is correct by watching how it increments and decrements in the search window as you play the game. For example, if the value of the variable jumps from `0` to `255`, it's likely that this is a signed value (represented by `i`) -- unsigned values (represented by `u`) are either positive or zero.
+
+The search window shows up to 4,096 results per page. For larger searches, use the page selector to jump to any page. The **Found** column shows the total across all pages. Each new search under the same name filters the entire set.
 
 When you search for a variable, different formats at the same location will appear next to each other in the search window. For example, at address `16769105`, you might see `>u2`, `>i2`, as well as `>d2` return as search results. Play the game for a little bit, and you might notice that one of the search results increments/decrements in uneven or unusual ways in relation to the other search results at the same address.
 

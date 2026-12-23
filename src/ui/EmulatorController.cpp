@@ -230,7 +230,13 @@ void EmulatorController::clearState() {
 }
 
 bool EmulatorController::loadMovie(const QString& path) {
-	std::unique_ptr<Retro::Movie> movie = Retro::Movie::load(path.toStdString());
+	std::unique_ptr<Retro::Movie> movie;
+	try {
+		movie = Retro::Movie::load(path.toStdString());
+	} catch (const std::exception& e) {
+		emit movieError(QString::fromUtf8(e.what()));
+		return false;
+	}
 	if (!movie) {
 		return false;
 	}
@@ -242,7 +248,7 @@ bool EmulatorController::loadMovie(const QString& path) {
 	}
 	QString gameName = QString::fromStdString(movie->getGameName());
 	if (m_running && (gameName.isEmpty() || gameName == "?")) {
-		start();
+		startFromState(movie->startsWithReset());
 	} else {
 		QStringList paths{ "stable", "experimental", "contrib" };
 		bool found = false;
@@ -258,7 +264,7 @@ bool EmulatorController::loadMovie(const QString& path) {
 			QByteArray state = m_initialState;
 			if (loadGame(path.filePath(roms[0]))) {
 				m_initialState = state;
-				start();
+				startFromState(movie->startsWithReset());
 				found = true;
 				emit gameChanged(path.absolutePath());
 				break;
@@ -274,7 +280,13 @@ bool EmulatorController::loadMovie(const QString& path) {
 }
 
 bool EmulatorController::recordMovie(const QString& path, const QString& gamename) {
-	std::unique_ptr<Retro::MovieBK2> movie = std::make_unique<Retro::MovieBK2>(path.toStdString(), true);
+	std::unique_ptr<Retro::MovieBK2> movie;
+	try {
+		movie = std::make_unique<Retro::MovieBK2>(path.toStdString(), true);
+	} catch (const std::runtime_error& e) {
+		emit movieError(QString::fromUtf8(e.what()));
+		return false;
+	}
 	movie->loadKeymap(m_re.core());
 	if (!gamename.isNull()) {
 		movie->setGameName(gamename.toStdString());
@@ -360,15 +372,22 @@ QList<Cheat> EmulatorController::cheats() const {
 }
 
 void EmulatorController::start() {
+	startFromState(false);
+}
+
+void EmulatorController::startFromState(bool resetFrame) {
 	m_re.reset();
 	m_screen = QImage();
 	stopMovie();
 	if (!m_initialState.isEmpty()) {
 		m_re.unserialize(static_cast<void*>(m_initialState.data()), m_initialState.size());
 	}
-	m_data->updateRam();
-	m_data->updateRam();
 	m_scen->restart();
+	m_resetFramePending = resetFrame;
+	if (!resetFrame) {
+		m_scen->reloadScripts();
+		m_data->updateRam();
+	}
 	m_running = true;
 	schedule();
 	emit started();
@@ -489,9 +508,7 @@ void EmulatorController::runOnce() {
 		return;
 	}
 	runOneStep();
-	if (m_fastForward && !m_paused) {
-		runOneStep();
-		runOneStep();
+	for (int i = 1; i < 4 && m_fastForward && !m_paused; ++i) {
 		runOneStep();
 	}
 	size_t x;
@@ -553,7 +570,16 @@ void EmulatorController::runOneStep() {
 				m_movie->setKey(i, m_re.getKey(0, i));
 			}
 		}
-		if (m_movie->step()) {
+		bool stepped;
+		try {
+			stepped = m_movie->step();
+		} catch (const std::runtime_error& e) {
+			setPaused(true);
+			stopMovie();
+			emit movieError(QString::fromUtf8(e.what()));
+			return;
+		}
+		if (stepped) {
 			if (!m_recording) {
 				for (unsigned p = 0; p < m_movie->players(); ++p) {
 					for (int i = 0; i < 16; ++i) {
@@ -566,11 +592,21 @@ void EmulatorController::runOneStep() {
 				setPaused(true);
 			}
 			stopMovie();
+			return;
 		}
 	}
 	m_re.run();
+	if (m_resetFramePending) {
+		// Match RetroEnv.reset(): initialize scripts and the first RAM
+		// baseline after the recorded neutral frame, before evaluating it.
+		m_scen->reloadScripts();
+		m_resetFramePending = false;
+	}
 	m_data->updateRam();
 	emit dataUpdated();
+	if (!m_movie || !m_movie->isFrameAdvance()) {
+		emit scenarioStep();
+	}
 }
 
 void EmulatorController::reloadCheats() {

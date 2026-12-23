@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://stable-retro.farama.org/sitemap.xml

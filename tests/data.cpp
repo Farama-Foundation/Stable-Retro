@@ -35,6 +35,18 @@ TEST(GameData, Empty) {
 	EXPECT_THAT(data.listVariables(), IsEmpty());
 }
 
+TEST(GameData, RemovedSearchDropsSnapshot) {
+	GameData data;
+	uint8_t ram[] = { 1, 2 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setTypes({ "|u1" });
+	data.search("health", 1);
+	data.removeSearch("health");
+	ram[0] = 3;
+	data.deltaSearch("health", Operation::NONZERO, 0);
+	EXPECT_EQ(data.getSearch("health")->numResults(), 0u);
+}
+
 TEST(GameData, Manual1) {
 	GameData data;
 	uint8_t ram[] = { 1 };
@@ -121,6 +133,26 @@ TEST(GameData, Delta) {
 	data.updateRam();
 	EXPECT_EQI(data.lookupValue("foo"), 2);
 	EXPECT_EQI(data.lookupDelta("foo"), 1);
+}
+
+TEST(GameData, RestartClearsDeltas) {
+	GameData data;
+	uint8_t ram[] = { 10 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setVariable("score", {"|u1", 0});
+	data.updateRam();
+	ram[0] = 17;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 7);
+
+	data.restart();
+	EXPECT_EQ(data.lookupDelta("score"), 0);
+	ram[0] = 10;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 0);
+	ram[0] = 12;
+	data.updateRam();
+	EXPECT_EQ(data.lookupDelta("score"), 2);
 }
 
 TEST(Scenario, Measurement) {

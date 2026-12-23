@@ -710,6 +710,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | Baltron-Nes-v0 | stable |
 | BananaPrince-Nes-v0 | stable |
 | Barbie-Nes-v0 | stable |
+| Batman-Nes-v0 | stable |
 | BatmanReturns-Nes-v0 | stable |
 | BattleCity-Nes-v0 | stable |
 | Battletoads-Nes-v0 | stable |
@@ -845,6 +846,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | MegaMan2-Nes-v0 | stable |
 | MendelPalace-Nes-v0 | stable |
 | MetalStorm-Nes-v0 | stable |
+| Metroid-Nes-v0 | stable |
 | MickeyMousecapade-Nes-v0 | stable |
 | MightyBombJack-Nes-v0 | stable |
 | MightyFinalFight-Nes-v0 | stable |
@@ -923,6 +925,7 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | SuperArabian-Nes-v0 | stable |
 | SuperC-Nes-v0 | stable |
 | SuperMarioBros-Nes-v0 | stable |
+| SuperMarioBros2-Nes-v0 | stable |
 | SuperMarioBros2Japan-Nes-v0 | stable |
 | SuperMarioBros3-Nes-v0 | stable |
 | SuperPitfall-Nes-v0 | stable |
@@ -979,13 +982,16 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | BadDudes-Nes | experimental |
 | BugsBunnyBirthdayBlowout-Nes | experimental |
 | Contra-Nes | experimental |
+| Contra-Nes-v0 | experimental |
 | ElevatorAction-Nes | experimental |
 | KirbysAdventure-Nes | experimental |
 | LegendOfKage-Nes | experimental |
 | LegendOfPrinceValiant-Nes | experimental |
 | MCKids-Nes | experimental |
+| MegaMan3-Nes-v0 | experimental |
 | NinjaGaiden-Nes | experimental |
 | SeikimaIIAkumaNoGyakushuu-Nes | experimental |
+| SuperMarioBrosDuckHunt-Nes-v0 | experimental |
 | TeenageMutantNinjaTurtlesIIITheManhattanProject-Nes | experimental |
 | ViceProjectDoom-Nes | experimental |
 
@@ -1095,6 +1101,9 @@ Each table groups games by the emulator core that Stable-Retro uses for that sys
 | AfterBurst-GameBoy | experimental |
 | AsterixAndObelix-GameBoy | experimental |
 | BarbieGameGirl-GameBoy | experimental |
+| CastlevaniaTheAdventure-GameBoy-v0 | experimental |
+| KirbysDreamLand-GameBoy-v0 | experimental |
+| PokemonBlue-GameBoy-v0 | experimental |
 
 ## mGBA (GBA)
 
@@ -1127,6 +1136,7 @@ No bundled games found in `stable_retro/data` for this emulator core.
 | Game (folder name) | Dataset |
 | --- | --- |
 | MortalKombat2-Arcade-v0 | stable |
+| KingOfFighters94-Arcade-v0 | experimental |
 
 ## Parallel N64 (Nintendo 64)
 

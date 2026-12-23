@@ -1,6 +1,7 @@
 {
     "Dreamcast": {
         "lib": "flycast",
+        "analog_sticks": 1,
         "ext": ["chd2", "cdi"],
         "rambase": 201326592,
         "keybinds": ["X", "Z", "TAB", "ENTER", "UP", "DOWN", "LEFT", "RIGHT", "C", "A", "S", "D", "W", "Q"],

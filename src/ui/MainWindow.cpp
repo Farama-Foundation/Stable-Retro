@@ -6,6 +6,8 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QRegularExpression>
+#include <QSignalBlocker>
+#include <QSpinBox>
 
 #include "coreinfo.h"
 
@@ -247,7 +249,6 @@ MainWindow::MainWindow(QWidget* parent)
 		}
 		if (m_controller->loadMovie(movie)) {
 			m_ui->movie->setText(tr("Playing"));
-			resetScenario();
 		}
 	});
 
@@ -258,7 +259,6 @@ MainWindow::MainWindow(QWidget* parent)
 		}
 		if (m_controller->recordMovie(movie, m_gameName)) {
 			m_ui->movie->setText(tr("Recording"));
-			resetScenario();
 		}
 	});
 
@@ -298,6 +298,16 @@ MainWindow::MainWindow(QWidget* parent)
 	m_ui->variables->setModel(&m_dataModel);
 	m_ui->search->setModel(&m_searchModel);
 	m_ui->searchResults->setModel(&m_searchResultsModel);
+	m_ui->searchPage->hide();
+	connect(m_ui->searchPage, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), &m_searchResultsModel, &SearchResultsModel::setPage);
+	connect(&m_searchResultsModel, &QAbstractItemModel::modelReset, [this]() {
+		const QSignalBlocker blocked(m_ui->searchPage);
+		const int pages = m_searchResultsModel.pageCount();
+		m_ui->searchPage->setVisible(pages > 1);
+		m_ui->searchPage->setMaximum(pages);
+		m_ui->searchPage->setSuffix(tr(" of %1").arg(pages));
+		m_ui->searchPage->setValue(m_searchResultsModel.page());
+	});
 	m_ui->cheats->setModel(&m_cheatModel);
 	m_searchUpdateTimer.setInterval(100);
 
@@ -334,8 +344,8 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	m_controller = controller;
 	connect(controller, &EmulatorController::frameAvailable, screen(), &Screen::setImage);
 	connect(controller, &EmulatorController::dataUpdated, &m_dataModel, &GameDataModel::refresh);
-	connect(controller, &EmulatorController::dataUpdated, this, &MainWindow::updateScenario);
-	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refresh);
+	connect(controller, &EmulatorController::scenarioStep, this, &MainWindow::updateScenario);
+	connect(&m_searchUpdateTimer, &QTimer::timeout, &m_searchResultsModel, &SearchResultsModel::refreshValues);
 
 	connect(controller, &EmulatorController::pauseChanged, screen(), &Screen::setPaused);
 	connect(screen(), &Screen::pauseChanged, m_ui->actionPause, &QAction::setChecked);
@@ -366,7 +376,8 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 		setData(m_controller->data());
 		m_ui->actionControls->setEnabled(true);
 		m_searchUpdateTimer.start();
-		resetScenario();
+		m_didEnd = false;
+		refreshScenario();
 		screen()->setFocus();
 	});
 
@@ -378,6 +389,11 @@ void MainWindow::setEmulator(EmulatorController* controller) {
 	connect(m_ui->actionStopMovie, &QAction::triggered, m_controller, &EmulatorController::stopMovie);
 	connect(controller, &EmulatorController::movieStopped, [this]() {
 		m_ui->movie->setText(tr("None"));
+	});
+	connect(controller, &EmulatorController::movieError, this, [this](const QString& error) {
+		auto* warning = new QMessageBox(QMessageBox::Warning, tr("Movie error"), error, QMessageBox::Ok, this);
+		warning->setAttribute(Qt::WA_DeleteOnClose);
+		warning->show();
 	});
 	connect(controller, &EmulatorController::gameChanged, [this](const QString& path) {
 		changeGame(path);
@@ -414,10 +430,11 @@ void MainWindow::openAny(const QString& file) {
 	}
 	if (m_controller->loadMovie(file)) {
 		m_ui->movie->setText(tr("Playing"));
-		resetScenario();
 		return;
 	}
-	loadState(file);
+	if (!file.endsWith(".bk2", Qt::CaseInsensitive) && !file.endsWith(".fm2", Qt::CaseInsensitive)) {
+		loadState(file);
+	}
 }
 
 void MainWindow::loadState(const QString& path) {
@@ -437,45 +454,39 @@ void MainWindow::resetScenario() {
 		return;
 	}
 	m_didEnd = false;
+	m_controller->scenario()->restart();
 	m_controller->scenario()->reloadScripts();
-	updateScenario();
+	m_controller->data()->updateRam();
+	refreshScenario();
 }
 
 void MainWindow::updateScenario() {
-	if (!m_controller) {
-		return;
-	}
 	Retro::Scenario* scen = m_controller->scenario();
 	if (!scen) {
 		return;
 	}
-	float reward = 0;
-	float totalReward = 0;
-	bool done = false;
-	bool rewardError = false;
-	bool doneError = false;
+	bool error = false;
 	try {
 		scen->update();
-	} catch (std::runtime_error e) {
+	} catch (const std::runtime_error& e) {
 		std::cerr << e.what() << std::endl;
-		rewardError = true;
-		doneError = true;
+		error = true;
 	}
-	reward = scen->currentReward();
-	totalReward = scen->totalReward();
-	done = scen->isDone();
-	if (done) {
-		m_didEnd = true;
+	m_didEnd = m_didEnd || scen->isDone();
+	refreshScenario(error);
+	if (m_recordingMode && scen->isDone()) {
+		startEpisode();
 	}
-	m_ui->reward->setText(rewardError ? tr("Error") : QString::number(reward));
-	m_ui->cumReward->setText(QString::number(totalReward));
-	m_ui->done->setText(doneError ? tr("Error") : done ? tr("Yes") : tr("No"));
+}
+
+void MainWindow::refreshScenario(bool error) {
+	const auto* scen = m_controller->scenario();
+	m_ui->reward->setText(error ? tr("Error") : QString::number(scen->currentReward()));
+	m_ui->cumReward->setText(QString::number(scen->totalReward()));
+	m_ui->done->setText(error ? tr("Error") : scen->isDone() ? tr("Yes") : tr("No"));
 	m_ui->didEnd->setText(m_didEnd ? tr("Yes") : tr("No"));
 	m_ui->frame->setText(QString::number(scen->frame()));
 	m_ui->ts->setText(QString::number(scen->timestep()));
-	if (m_recordingMode && done) {
-		startEpisode();
-	}
 }
 
 void MainWindow::performSearch() {
@@ -493,7 +504,7 @@ void MainWindow::performSearch() {
 
 	const Retro::Search* search = m_searchModel.getDataBacking()->getSearch(name);
 	if (search->hasUniqueResult()) {
-		m_searchModel.getDataBacking()->setVariable(name, search->typedResults()[0]);
+		m_searchModel.getDataBacking()->setVariable(name, search->uniqueResult());
 		m_controller->variablesUpdated();
 		if (m_ui->searchName->text() == m_searchResultsModel.getVariable()) {
 			m_searchResultsModel.setVariable(QString());
@@ -531,6 +542,7 @@ void MainWindow::removeSearch() {
 	}
 
 	m_searchModel.removeRows(minRow, maxRow - minRow + 1, QModelIndex());
+	m_searchResultsModel.refresh();
 	m_controller->searchesUpdated();
 }
 
@@ -540,8 +552,7 @@ void MainWindow::migrateSearch() {
 		return;
 	}
 	Retro::GameData* data = m_searchResultsModel.getDataBacking();
-	Retro::Search* search = data->getSearch(m_searchResultsModel.getVariable().toStdString());
-	Retro::TypedSearchResult result = search->typedResults()[indices[0].row()];
+	Retro::TypedSearchResult result = m_searchResultsModel.resultAt(indices[0].row());
 	data->setVariable(m_searchResultsModel.getVariable().toStdString(), result);
 	m_controller->variablesUpdated();
 	m_dataModel.refresh();
@@ -664,6 +675,7 @@ void MainWindow::startEpisode() {
 	QStringList entryList(recordDir.entryList());
 	int i = entryList.size();
 	episodeName = QString("%1%2").arg(episodeName).arg(i, 4, 10, QLatin1Char('0'));
-	m_controller->recordMovie(episodeName + ".bk2", m_gameName);
-	m_ui->movie->setText(tr("Recording"));
+	if (m_controller->recordMovie(episodeName + ".bk2", m_gameName)) {
+		m_ui->movie->setText(tr("Recording"));
+	}
 }

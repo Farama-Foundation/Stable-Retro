@@ -1,6 +1,8 @@
 {
     "N64": {
         "lib": "parallel_n64",
+        "analog_sticks": 2,
+        "restricted_analog_sticks": 1,
         "ext": ["n64", "v64", "z64", "bin", "u1", "ndd"],
         "rambase": 0,
         "keybinds": ["X", "Z", null, "ENTER", "UP", "DOWN", "LEFT", "RIGHT", "J", "I", "Q", "W", "E", "O", null, null],

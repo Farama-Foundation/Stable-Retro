@@ -59,7 +59,11 @@ def make(
     inttype=stable_retro.data.Integrations.DEFAULT,
     **kwargs,
 ):
-    """Create and return a ``RetroEnv`` for the requested game and options."""
+    """Create and return a ``RetroEnv`` for the requested game and options.
+
+    The ``analog=True`` option for N64 and Dreamcast is experimental. Verify
+    controls before training. BK2 recording is unavailable with this option.
+    """
     try:
         stable_retro.data.get_romfile_path(game, inttype)
     except FileNotFoundError:
