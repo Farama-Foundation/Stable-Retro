@@ -64,8 +64,6 @@ Currently over 1000 games are integrated including:
 
 ## Installation
 
-Stable Retro supports Python 3.11 through 3.14.
-
 ```
 pip3 install stable-retro
 ```
