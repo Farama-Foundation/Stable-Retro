@@ -1,6 +1,6 @@
 # Getting Started
 
-Stable Retro requires Python 3.11 through 3.14. Please make sure to install the appropriate distribution for your OS beforehand. Please note that due to compatibility issues with some of the cores, 32-bit operating systems are not supported.
+Install Python for your operating system before installing Stable Retro. Some cores are incompatible with 32-bit operating systems, so Stable Retro requires a 64-bit OS.
 
 ```shell
 pip3 install stable-retro
