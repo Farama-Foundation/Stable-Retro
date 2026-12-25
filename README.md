@@ -114,11 +114,11 @@ See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/main/LI
 
 Each game integration has files listing memory locations for in-game variables, reward functions based on those variables, episode end conditions, savestates at the beginning of levels and a file containing hashes of ROMs that work with these files.
 
-Please note that ROMs are not included and you must obtain them yourself.  Most ROM hashes are sourced from their respective No-Intro SHA-1 sums.
+Stable Retro includes some non-commercial ROMs for testing, including Airstriker. You must supply other ROMs yourself.  Most ROM hashes are sourced from their respective No-Intro SHA-1 sums.
 
-Run this script in the roms folder you want to import. If the checksum matches it will import them in the related game folder in stable-retro.
+Run this command in the folder containing your ROMs. The importer matches each ROM’s checksum to a game integration and copies matching ROMs into the corresponding game folders.
 ```bash
-python3 -m retro.import .
+python3 -m stable_retro.import .
 ```
 
 Some platforms like Sega Saturn and Dreamcast also need to be provided a BIOS.
