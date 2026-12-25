@@ -10,7 +10,7 @@ lastpage:
 ```
 
 ```{project-heading}
-Retro games for Reinforcement Learning
+Turn classic video games into Gymnasium environments for reinforcement learning.
 ```
 
 ```{figure} _static/img/retro_games.png
@@ -18,9 +18,7 @@ Retro games for Reinforcement Learning
    :width: 500
 ```
 
-**Stable-Retro is a maintained fork of OpenAI’s Retro library.**
-
-stable-retro lets you turn classic video games into Gymnasium environments for reinforcement learning. Supported plateforms includes Sega Master System/Genesis/CD/32X/Saturn/Dreamcast, NES, SNES, Nintendo 64/DS, Atari 2600, Arcade Machines and more
+Supported platforms include the Sega Master System, Genesis, Sega CD, 32X, Saturn, Dreamcast, NES, SNES, Nintendo 64, Nintendo DS, Atari 2600, and arcade machines.
 
 - {doc}`Supported emulators <supported_emulators>`
 - {doc}`Supported games <supported_games>`

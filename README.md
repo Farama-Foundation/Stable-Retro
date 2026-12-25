@@ -9,7 +9,9 @@
     </picture>
 </a></p>
 
-A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic video games into Gymnasium environments for reinforcement learning') with additional games, emulators and supported platforms. Since gym-retro is in maintenance now, you can instead submit PRs with new games or features here in stable-retro.
+Turn classic video games into Gymnasium environments for reinforcement learning.
+
+We welcome pull requests for new games and features.
 
 - [Supported emulators](docs/supported_emulators.md)
 - [Supported games/envs](docs/supported_games.md)

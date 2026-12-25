@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stable-retro"
-description = "A maintained fork of OpenAI's gym-retro for Gymnasium."
+description = "Turn classic video games into Gymnasium environments for reinforcement learning."
 readme = "README.md"
 requires-python = ">=3.11.0,<3.15"
 authors = [{ name = "Farama Foundation", email = "contact@farama.org" }]
