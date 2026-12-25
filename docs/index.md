@@ -58,7 +58,8 @@ mentions.md
 :caption: Development
 
 release_notes.md
-Github <https://github.com/Farama-Foundation/stable-retro>
-Contribute to the Docs <https://github.com/Farama-Foundation/stable-retro/blob/main/docs/README.md>
+GitHub <https://github.com/Farama-Foundation/Stable-Retro>
+Contribute to the Docs <https://github.com/Farama-Foundation/Stable-Retro/blob/main/docs/README.md>
+Farama Discord <https://discord.gg/PfR7a79FpQ>
 ```
 [//]: # (release_notes/index)
