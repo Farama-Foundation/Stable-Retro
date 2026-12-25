@@ -1,6 +1,8 @@
 # Stable-Retro
 
-> Stable-Retro turns classic video games into Gymnasium environments for reinforcement learning research, using libretro emulator cores for consoles such as the Atari 2600, NES, SNES, Game Boy, GBA, Genesis, Saturn and arcade machines. It is the maintained fork of OpenAI's gym-retro.
+> Turn classic video games into Gymnasium environments for reinforcement learning.
+
+Stable-Retro uses libretro emulator cores for consoles such as the Atari 2600, NES, SNES, Game Boy, GBA, Genesis, Saturn and arcade machines.
 
 Key points for using Stable-Retro:
 
