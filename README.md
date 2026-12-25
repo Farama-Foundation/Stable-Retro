@@ -1,15 +1,18 @@
 [![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/) [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 <p align="center">
-    <a href="https://gymnasium.farama.org/" target = "_blank">
+  <a href="https://stable-retro.farama.org/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/stable-retro-text-transparent-white.png">
       <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/stable-retro-text-transparent.png">
       <img alt="Stable-Retro" src="https://raw.githubusercontent.com/Farama-Foundation/Stable-Retro/main/docs/_static/img/stable-retro-text-transparent.png" width="500px">
     </picture>
-</a></p>
+  </a>
+</p>
 
 Turn classic video games into Gymnasium environments for reinforcement learning.
+
+[Documentation](https://stable-retro.farama.org/) · [PyPI](https://pypi.org/project/stable-retro/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Farama-Foundation/Stable-Retro/issues) · [Farama Discord](https://discord.gg/PfR7a79FpQ)
 
 We welcome pull requests for new games and features.
 
@@ -59,7 +62,6 @@ Currently over 1000 games are integrated including:
 
 > **Note:** If the game you want is not included but is supported by one of the systems in the list above, an integration tool is provided to help add new games.
 
-
 ## Installation
 
 Stable Retro supports Python 3.11 through 3.14.
@@ -100,7 +102,7 @@ After training, the example saves the model as a timestamped ZIP file in the cur
 
 ## Documentation & Tutorials
 
-Documentation is available at [https://stable-retro.farama.org/](https://stable-retro.farama.org/) (work in progress)
+See the [getting started guide](https://stable-retro.farama.org/getting_started/) for installation, game imports, and your first environment.
 
 See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/main/LICENSES.md) for information on the licenses of the individual cores.
 
@@ -133,7 +135,7 @@ The following non-commercial Sega Genesis ROM is included with Stable Retro for 
 
 [See CONTRIBUTING.md](https://github.com/Farama-Foundation/stable-retro/blob/main/CONTRIBUTING.md)
 
-For any issues, suggestions, or discussions related to Stable-Retro, please use [GitHub Issues](https://github.com/Farama-Foundation/stable-retro/issues) or the Farama Foundation's [Discord](https://discord.gg/aPjhD5cf).
+For any issues, suggestions, or discussions related to Stable-Retro, please use [GitHub Issues](https://github.com/Farama-Foundation/stable-retro/issues) or the Farama Foundation's [Discord](https://discord.gg/PfR7a79FpQ).
 
 ## Supported specs:
 
