@@ -1,4 +1,8 @@
-[![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/) [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/)
+[![PyPI version](https://img.shields.io/pypi/v/stable-retro.svg)](https://pypi.org/project/stable-retro/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Farama-Foundation/Stable-Retro/test-python.yml?branch=main&label=tests)](https://github.com/Farama-Foundation/Stable-Retro/actions/workflows/test-python.yml)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 <p align="center">
   <a href="https://stable-retro.farama.org/">
