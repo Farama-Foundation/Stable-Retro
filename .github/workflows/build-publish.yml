@@ -109,8 +109,6 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          password: ${{ secrets.PYPI_API_TOKEN }}
         # To test:
         # with:
         #   repository_url: https://test.pypi.org/legacy/
