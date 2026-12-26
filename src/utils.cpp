@@ -35,7 +35,8 @@ int64_t calculate(Operation op, int64_t reference, int64_t value) {
 	case Operation::NEGATIVE:
 		return value < 0;
 	case Operation::SIGN:
-		return value < 0 ? -1 : value > 0 ? 1 : 0;
+		return value < 0 ? -1 : value > 0 ? 1
+										  : 0;
 	}
 	return 0;
 }
@@ -55,7 +56,9 @@ string drillUp(const vector<string>& targets, const string& fail, const string& 
 	while (!path.empty() && path != "/") {
 		for (const auto& target : targets) {
 			struct stat statbuf;
-			string testPath = path + "/" + target;
+			string testPath = path;
+			testPath += '/';
+			testPath += target;
 			if (stat(testPath.c_str(), &statbuf) == 0 && S_ISDIR(statbuf.st_mode)) {
 				return testPath;
 			}

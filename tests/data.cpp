@@ -8,16 +8,6 @@
 using namespace std;
 using namespace ::testing;
 
-MATCHER_P(ValuesAreMatcher, b, "") {
-	int matches = 0;
-	for (auto iter = b.cbegin(); iter != b.cend(); ++iter) {
-		matches += arg.find(iter->first) != arg.cend() && arg.at(iter->first) == iter->second;
-	}
-	return matches == arg.size() && matches == b.size();
-}
-
-// Sugar so that we don't have to cast always
-#define ValuesAre(VALUES) ValuesAreMatcher(vector<pair<string, int64_t>> VALUES)
 #define EXPECT_EQI(A, B) EXPECT_EQ(static_cast<int64_t>(A), B)
 
 namespace Retro {
@@ -33,6 +23,18 @@ TEST(GameData, Empty) {
 	EXPECT_EQ(data.lookupDelta("foo"), 0);
 	EXPECT_THAT(data.lookupAll(), IsEmpty());
 	EXPECT_THAT(data.listVariables(), IsEmpty());
+}
+
+TEST(GameData, LookupAllSkipsUnmappedVariables) {
+	GameData data;
+	uint8_t ram[] = { 7 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setVariable("mapped", { "|u1", 0 });
+	data.setVariable("unmapped", { "|u1", 1 });
+
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("mapped", Eq(7))));
+	const GameData& snapshot = data;
+	EXPECT_THAT(snapshot.lookupAll(), UnorderedElementsAre(Pair("mapped", Eq(7))));
 }
 
 TEST(GameData, RemovedSearchDropsSnapshot) {
@@ -52,11 +54,11 @@ TEST(GameData, Manual1) {
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 	EXPECT_EQ(data.getVariable("foo"), Variable("|u1", 0));
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("foo"), 1);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 1)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(1))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable("|u1", 0))));
 }
 
@@ -65,15 +67,15 @@ TEST(GameData, Manual2) {
 	uint8_t ram[] = { 1, 2 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {">n2", 0});
-	data.setVariable("bar", {">n1", 1});
+	data.setVariable("foo", { ">n2", 0 });
+	data.setVariable("bar", { ">n1", 1 });
 	EXPECT_EQ(data.getVariable("foo"), Variable(">n2", 0));
 	EXPECT_EQI(data.lookupValue("foo"), 12);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("foo"), 12);
 	EXPECT_EQ(data.getVariable("bar"), Variable(">n1", 1));
 	EXPECT_EQI(data.lookupValue("bar"), 2);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("bar"), 2);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 12), make_pair("bar", 2)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(12)), Pair("bar", Eq(2))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable(">n2", 0)), make_pair("bar", Variable(">n1", 1))));
 }
 
@@ -94,7 +96,7 @@ TEST(GameData, Load) {
 	EXPECT_EQ(data.getVariable("foo"), Variable("|u1", 0));
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("foo"), 1);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 1)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(1))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable("|u1", 0))));
 }
 
@@ -112,7 +114,7 @@ TEST(GameData, Update) {
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 	ram[0] = 2;
 	EXPECT_EQI(data.lookupValue("foo"), 2);
@@ -126,7 +128,7 @@ TEST(GameData, Delta) {
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 
 	ram[0] = 2;
@@ -139,7 +141,7 @@ TEST(GameData, RestartClearsDeltas) {
 	GameData data;
 	uint8_t ram[] = { 10 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("score", {"|u1", 0});
+	data.setVariable("score", { "|u1", 0 });
 	data.updateRam();
 	ram[0] = 17;
 	data.updateRam();
@@ -349,7 +351,7 @@ TEST(Scenario, ManualReward) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	scen.setRewardVariable("foo", { M::ABSOLUTE, O::NOOP, 0, 1, 0 });
 
@@ -369,7 +371,7 @@ TEST(Scenario, ManualDeltaReward) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	scen.setRewardVariable("foo", { M::DELTA, O::NOOP, 0, 1, 0 });
 
@@ -389,7 +391,7 @@ TEST(Scenario, ManualDone) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	scen.setDoneVariable("foo", { M::ABSOLUTE, O::ZERO, 0 });
 
@@ -409,8 +411,8 @@ TEST(Scenario, MultipleReward) {
 
 	uint8_t ram[] = { 1, 2 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|u1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|u1", 1 });
 
 	scen.setRewardVariable("foo", { M::ABSOLUTE, O::NOOP, 0, 2, 0 });
 	scen.setRewardVariable("bar", { M::ABSOLUTE, O::NOOP, 0, 1, 0 });
@@ -443,7 +445,7 @@ TEST(Scenario, LoadReward) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	data.updateRam();
 	scen.update();
@@ -472,7 +474,7 @@ TEST(Scenario, LoadPenalty) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|i1", 0});
+	data.setVariable("foo", { "|i1", 0 });
 
 	data.updateRam();
 	scen.update();
@@ -504,8 +506,8 @@ TEST(Scenario, LoadRewardMultiple) {
 
 	uint8_t ram[] = { 0, 0 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|i1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|i1", 1 });
 
 	data.updateRam();
 	scen.update();
@@ -542,7 +544,7 @@ TEST(Scenario, LoadRewardAbsolute) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	data.updateRam();
 	scen.update();
@@ -574,7 +576,7 @@ TEST(Scenario, LoadRewardOp) {
 
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	data.updateRam();
 	scen.update();
@@ -629,7 +631,7 @@ TEST(Scenario, LoadDone) {
 
 	uint8_t ram[] = { 0 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	data.updateRam();
 	scen.update();
@@ -662,8 +664,8 @@ TEST(Scenario, LoadDoneAny) {
 
 	uint8_t ram[] = { 0, 0 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|u1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|u1", 1 });
 
 	data.updateRam();
 	scen.update();
@@ -706,8 +708,8 @@ TEST(Scenario, LoadDoneAll) {
 
 	uint8_t ram[] = { 0, 0 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|u1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|u1", 1 });
 
 	data.updateRam();
 	scen.update();
@@ -788,8 +790,8 @@ TEST(Scenario, ManualReward2P) {
 
 	uint8_t ram[] = { 1, 2 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|u1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|u1", 1 });
 
 	scen.setRewardVariable("foo", { M::ABSOLUTE, O::NOOP, 0, 1, 0 }, 0);
 	scen.setRewardVariable("bar", { M::ABSOLUTE, O::NOOP, 0, 1, 0 }, 1);
@@ -833,8 +835,8 @@ TEST(Scenario, LoadReward2P) {
 
 	uint8_t ram[] = { 1, 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
-	data.setVariable("foo", {"|u1", 0});
-	data.setVariable("bar", {"|u1", 1});
+	data.setVariable("foo", { "|u1", 0 });
+	data.setVariable("bar", { "|u1", 1 });
 
 	data.updateRam();
 	scen.update();

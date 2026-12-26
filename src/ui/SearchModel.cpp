@@ -22,8 +22,9 @@ QVariant SearchModel::headerData(int section, Qt::Orientation orientation, int r
 		return tr("Name");
 	case 1:
 		return tr("Found");
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 QVariant SearchModel::data(const QModelIndex& index, int role) const {
@@ -38,8 +39,9 @@ QVariant SearchModel::data(const QModelIndex& index, int role) const {
 		return key;
 	case 1:
 		return static_cast<qlonglong>(m_data->getSearch(key.toStdString())->numResults());
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 bool SearchModel::removeRows(int row, int count, const QModelIndex&) {

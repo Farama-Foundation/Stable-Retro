@@ -29,7 +29,7 @@ const static __m128i maskR32 = _mm_set_epi8(0x80, 0x80, 0x80, 0x0E, 0x80, 0x80, 
 const static __m128i maskG32 = _mm_set_epi8(0x80, 0x80, 0x80, 0x0D, 0x80, 0x80, 0x80, 0x09, 0x80, 0x80, 0x80, 0x05, 0x80, 0x80, 0x80, 0x01);
 const static __m128i maskB32 = _mm_set_epi8(0x80, 0x80, 0x80, 0x0C, 0x80, 0x80, 0x80, 0x08, 0x80, 0x80, 0x80, 0x04, 0x80, 0x80, 0x80, 0x00);
 
-static inline __m128i _convert565ToGray(__m128i pix) {
+static inline __m128i convert565ToGray(__m128i pix) {
 	/* Mask out channels */
 	__m128i r = _mm_and_si128(pix, maskR16);
 	__m128i g = _mm_and_si128(pix, maskG16);
@@ -45,7 +45,7 @@ static inline __m128i _convert565ToGray(__m128i pix) {
 }
 #endif
 
-static inline uint8_t _convert565ToGray(uint16_t a, uint16_t b) {
+static inline uint8_t convert565ToGray(uint16_t a, uint16_t b) {
 	uint32_t ab = a | (b << 16);
 	uint32_t r0 = ab & 0xF800F800;
 	uint32_t g0 = ab & 0x07E007E0;
@@ -59,7 +59,7 @@ static inline uint8_t _convert565ToGray(uint16_t a, uint16_t b) {
 }
 
 #ifdef __SSSE3__
-static inline __m128i _convertX888ToGray(__m128i pix) {
+static inline __m128i convertX888ToGray(__m128i pix) {
 	/* Mask out channels */
 	__m128i r = _mm_shuffle_epi8(pix, maskR32);
 	__m128i g = _mm_shuffle_epi8(pix, maskG32);
@@ -72,7 +72,7 @@ static inline __m128i _convertX888ToGray(__m128i pix) {
 }
 #endif
 
-static inline uint8_t _convertX888ToGray(uint32_t a, uint32_t b) {
+static inline uint8_t convertX888ToGray(uint32_t a, uint32_t b) {
 	uint32_t r0 = a & 0x00FF0000;
 	uint32_t g0 = a & 0x0000FF00;
 	uint32_t b0 = a & 0x000000FF;
@@ -89,50 +89,50 @@ static inline uint8_t _convertX888ToGray(uint32_t a, uint32_t b) {
 }
 
 #ifdef __SSSE3__
-static inline __m128i _halveW16(__m128i a, __m128i b) {
+static inline __m128i halveW16(__m128i a, __m128i b) {
 	/* Swizzle ABCDEFGH IJKLMNOP to ACEGIKMO BDFHJLNP */
 	__m128i tmp0;
-	tmp0 = _mm_shufflelo_epi16(a, 0xD8); /* ABCDEFGH -> ACBDEFGH */
+	tmp0 = _mm_shufflelo_epi16(a, 0xD8);    /* ABCDEFGH -> ACBDEFGH */
 	tmp0 = _mm_shufflehi_epi16(tmp0, 0xD8); /* ACBDEFGH -> ACBDEGFH */
-	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8); /* ACBDEGFH -> ACEGBDFH */
+	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8);   /* ACBDEGFH -> ACEGBDFH */
 	__m128i tmp1;
-	tmp1 = _mm_shufflelo_epi16(b, 0xD8); /* IJKLMNOP -> IKJLMNOP */
-	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8); /* IKJLMNOP -> IKJLMONP */
-	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8); /* IKJLMONP -> IKMOJLNP */
+	tmp1 = _mm_shufflelo_epi16(b, 0xD8);           /* IJKLMNOP -> IKJLMNOP */
+	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8);        /* IKJLMNOP -> IKJLMONP */
+	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8);          /* IKJLMONP -> IKMOJLNP */
 	__m128i tmp2 = _mm_unpacklo_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
 	__m128i tmp3 = _mm_unpackhi_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> BDFHJLNP */
 	/* Halve width */
 	return _mm_avg_epu16(tmp2, tmp3);
 }
 
-static inline __m128i _halveWNeighbor16(__m128i a, __m128i b) {
+static inline __m128i halveWNeighbor16(__m128i a, __m128i b) {
 	/* Swizzle ABCDEFGH IJKLMNOP to ACEGIKMO */
 	__m128i tmp0;
-	tmp0 = _mm_shufflelo_epi16(a, 0xD8); /* ABCDEFGH -> ACBDEFGH */
+	tmp0 = _mm_shufflelo_epi16(a, 0xD8);    /* ABCDEFGH -> ACBDEFGH */
 	tmp0 = _mm_shufflehi_epi16(tmp0, 0xD8); /* ACBDEFGH -> ACBDEGFH */
-	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8); /* ACBDEGFH -> ACEGBDFH */
+	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8);   /* ACBDEGFH -> ACEGBDFH */
 	__m128i tmp1;
-	tmp1 = _mm_shufflelo_epi16(b, 0xD8); /* IJKLMNOP -> IKJLMNOP */
+	tmp1 = _mm_shufflelo_epi16(b, 0xD8);    /* IJKLMNOP -> IKJLMNOP */
 	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8); /* IKJLMNOP -> IKJLMONP */
-	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8); /* IKJLMONP -> IKMOJLNP */
-	return _mm_unpacklo_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
+	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8);   /* IKJLMONP -> IKMOJLNP */
+	return _mm_unpacklo_epi64(tmp0, tmp1);  /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
 }
 
-static inline __m128i _halveW32(__m128i a, __m128i b) {
+static inline __m128i halveW32(__m128i a, __m128i b) {
 	/* Swizzle ABCD EFGH to ACEG EFGH */
-	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8); /* ABCD -> ACBD */
-	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8); /* EFGH -> EGFH */
+	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8);     /* ABCD -> ACBD */
+	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8);     /* EFGH -> EGFH */
 	__m128i tmp2 = _mm_unpacklo_epi64(tmp0, tmp1); /* ACBD EGFH -> ACEG */
 	__m128i tmp3 = _mm_unpackhi_epi64(tmp0, tmp1); /* ACBD EFGH -> BDFH */
 	/* Halve width */
 	return _mm_avg_epu16(tmp2, tmp3);
 }
 
-static inline __m128i _halveWNeighbor32(__m128i a, __m128i b) {
+static inline __m128i halveWNeighbor32(__m128i a, __m128i b) {
 	/* Swizzle ABCD EFGH to ACEG */
 	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8); /* ABCD -> ACBD */
 	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8); /* EFGH -> EGFH */
-	return _mm_unpacklo_epi64(tmp0, tmp1); /* ACBD EGFH -> ACEG */
+	return _mm_unpacklo_epi64(tmp0, tmp1);     /* ACBD EGFH -> ACEG */
 }
 #endif
 
@@ -144,13 +144,13 @@ void imageHalve565ToGray(const uint16_t* in, uint8_t* out, size_t w, size_t h, s
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
-			gray1 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
-			__m128i out0 = _halveW16(gray0, gray1);
+			gray0 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
+			gray1 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
+			__m128i out0 = halveW16(gray0, gray1);
 
-			gray0 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
-			gray1 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])));
-			__m128i out1 = _halveW16(gray0, gray1);
+			gray0 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
+			gray1 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])));
+			__m128i out1 = halveW16(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -160,8 +160,8 @@ void imageHalve565ToGray(const uint16_t* in, uint8_t* out, size_t w, size_t h, s
 		}
 #endif
 		for (; x < w; x += 2) {
-			unsigned gray0 = _convert565ToGray(in[x], in[x + 1]);
-			unsigned gray1 = _convert565ToGray(in[x + stride / 2], in[x + stride / 2 + 1]);
+			unsigned gray0 = convert565ToGray(in[x], in[x + 1]);
+			unsigned gray1 = convert565ToGray(in[x + stride / 2], in[x + stride / 2 + 1]);
 			*out = (gray0 + gray1) / 2;
 			++out;
 		}
@@ -177,13 +177,13 @@ void imageHalve565ToGrayInterlace(const uint16_t* in, const uint16_t* oldin, uin
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
-			gray1 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
-			__m128i out0 = _halveW16(gray0, gray1);
+			gray0 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
+			gray1 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
+			__m128i out0 = halveW16(gray0, gray1);
 
-			gray0 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
-			gray1 = _convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])));
-			__m128i out1 = _halveW16(gray0, gray1);
+			gray0 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
+			gray1 = convert565ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])));
+			__m128i out1 = halveW16(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -198,8 +198,8 @@ void imageHalve565ToGrayInterlace(const uint16_t* in, const uint16_t* oldin, uin
 		}
 #endif
 		for (; x < w; x += 2) {
-			unsigned gray0 = _convert565ToGray(in[x], in[x + 1]);
-			unsigned gray1 = _convert565ToGray(in[x + stride / 2], in[x + stride / 2 + 1]);
+			unsigned gray0 = convert565ToGray(in[x], in[x + 1]);
+			unsigned gray1 = convert565ToGray(in[x + stride / 2], in[x + stride / 2 + 1]);
 			gray0 = (gray0 + gray1) / 2;
 			gray0 |= *oldin << 8;
 			*out = gray0;
@@ -218,17 +218,17 @@ void imageQuarter565ToGray(const uint16_t* in, uint8_t* out, size_t w, size_t h,
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
-			gray1 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24])));
-			gray0 = _convert565ToGray(gray0);
-			gray1 = _convert565ToGray(gray1);
-			__m128i out0 = _halveW16(gray0, gray1);
+			gray0 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
+			gray1 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24])));
+			gray0 = convert565ToGray(gray0);
+			gray1 = convert565ToGray(gray1);
+			__m128i out0 = halveW16(gray0, gray1);
 
-			gray0 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride])));
-			gray1 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16 + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24 + stride])));
-			gray0 = _convert565ToGray(gray0);
-			gray1 = _convert565ToGray(gray1);
-			__m128i out1 = _halveW16(gray0, gray1);
+			gray0 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride])));
+			gray1 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16 + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24 + stride])));
+			gray0 = convert565ToGray(gray0);
+			gray1 = convert565ToGray(gray1);
+			__m128i out1 = halveW16(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -238,8 +238,8 @@ void imageQuarter565ToGray(const uint16_t* in, uint8_t* out, size_t w, size_t h,
 		}
 #endif
 		for (; x + 3 < w; x += 4) {
-			unsigned gray0 = _convert565ToGray(in[x], in[x + 2]);
-			unsigned gray1 = _convert565ToGray(in[x + stride], in[x + stride + 2]);
+			unsigned gray0 = convert565ToGray(in[x], in[x + 2]);
+			unsigned gray1 = convert565ToGray(in[x + stride], in[x + stride + 2]);
 			*out = (gray0 + gray1) / 2;
 			++out;
 		}
@@ -255,17 +255,17 @@ void imageQuarter565ToGrayInterlace(const uint16_t* in, const uint16_t* oldin, u
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
-			gray1 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24])));
-			gray0 = _convert565ToGray(gray0);
-			gray1 = _convert565ToGray(gray1);
-			__m128i out0 = _halveW16(gray0, gray1);
+			gray0 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])));
+			gray1 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24])));
+			gray0 = convert565ToGray(gray0);
+			gray1 = convert565ToGray(gray1);
+			__m128i out0 = halveW16(gray0, gray1);
 
-			gray0 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride])));
-			gray1 = _halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16 + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24 + stride])));
-			gray0 = _convert565ToGray(gray0);
-			gray1 = _convert565ToGray(gray1);
-			__m128i out1 = _halveW16(gray0, gray1);
+			gray0 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride])));
+			gray1 = halveWNeighbor16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 16 + stride])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 24 + stride])));
+			gray0 = convert565ToGray(gray0);
+			gray1 = convert565ToGray(gray1);
+			__m128i out1 = halveW16(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -280,8 +280,8 @@ void imageQuarter565ToGrayInterlace(const uint16_t* in, const uint16_t* oldin, u
 		}
 #endif
 		for (; x + 3 < w; x += 4) {
-			unsigned gray0 = _convert565ToGray(in[x], in[x + 2]);
-			unsigned gray1 = _convert565ToGray(in[x + stride], in[x + stride + 2]);
+			unsigned gray0 = convert565ToGray(in[x], in[x + 2]);
+			unsigned gray1 = convert565ToGray(in[x + stride], in[x + stride + 2]);
 			gray0 = (gray0 + gray1) / 2;
 			gray0 |= *oldin << 8;
 			*out = gray0;
@@ -293,7 +293,7 @@ void imageQuarter565ToGrayInterlace(const uint16_t* in, const uint16_t* oldin, u
 }
 
 #ifdef __SSSE3__
-static inline void _convert565To888(const __m128i* in, __m128i* out) {
+static inline void convert565To888(const __m128i* in, __m128i* out) {
 	/* 00 R0 00 R1 00 R2 00 R3 00 R4 00 R5 00 R6 00 R7 -> R0 00 00 R1 00 00 R2 00 00 R3 00 00 R4 00 00 R5 */
 	const static __m128i rblend00 = _mm_set_epi8(0x0A, 0x80, 0x80, 0x08, 0x80, 0x80, 0x06, 0x80, 0x80, 0x04, 0x80, 0x80, 0x02, 0x80, 0x80, 0x00);
 
@@ -375,9 +375,10 @@ void image565To888(const uint16_t* in, uint8_t* out, size_t w, size_t h, size_t 
 	for (size_t y = 0; y < h; ++y) {
 		size_t x = 0;
 #ifdef __SSSE3__
-		for (; x < w; x += 16) {
-			_convert565To888(reinterpret_cast<const __m128i*>(&in[x]), reinterpret_cast<__m128i*>(out));
-			out += 16 * 3;
+		constexpr size_t pixelsPerBlock = 16;
+		for (; x < w; x += pixelsPerBlock) {
+			convert565To888(reinterpret_cast<const __m128i*>(&in[x]), reinterpret_cast<__m128i*>(out));
+			out += pixelsPerBlock * 3;
 		}
 #endif
 		for (; x < w; ++x) {
@@ -399,13 +400,13 @@ void imageHalveX888ToGray(const uint32_t* in, uint8_t* out, size_t w, size_t h, 
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
-			gray1 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
-			__m128i out0 = _halveW32(gray0, gray1);
+			gray0 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
+			gray1 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
+			__m128i out0 = halveW32(gray0, gray1);
 
-			gray0 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
-			gray1 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
-			__m128i out1 = _halveW32(gray0, gray1);
+			gray0 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
+			gray1 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
+			__m128i out1 = halveW32(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -417,7 +418,7 @@ void imageHalveX888ToGray(const uint32_t* in, uint8_t* out, size_t w, size_t h, 
 		}
 #endif
 		for (; x + 1 < w; x += 2) {
-			*out = _convertX888ToGray(in[x], in[x + 1]);
+			*out = convertX888ToGray(in[x], in[x + 1]);
 			++out;
 		}
 		in += stride / 2;
@@ -432,13 +433,13 @@ void imageHalveX888ToGrayInterlace(const uint32_t* in, const uint16_t* oldin, ui
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
-			gray1 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
-			__m128i out0 = _halveW32(gray0, gray1);
+			gray0 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])));
+			gray1 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
+			__m128i out0 = halveW32(gray0, gray1);
 
-			gray0 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
-			gray1 = _convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
-			__m128i out1 = _halveW32(gray0, gray1);
+			gray0 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])));
+			gray1 = convertX888ToGray(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
+			__m128i out1 = halveW32(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -454,7 +455,7 @@ void imageHalveX888ToGrayInterlace(const uint32_t* in, const uint16_t* oldin, ui
 		}
 #endif
 		for (; x + 1 < w; x += 2) {
-			unsigned gray0 = _convertX888ToGray(in[x], in[x + 1]);
+			unsigned gray0 = convertX888ToGray(in[x], in[x + 1]);
 			gray0 |= *oldin << 8;
 			*out = gray0;
 			++oldin;
@@ -472,17 +473,17 @@ void imageQuarterX888ToGray(const uint32_t* in, uint8_t* out, size_t w, size_t h
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
-			gray1 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12])));
-			gray0 = _convertX888ToGray(gray0);
-			gray1 = _convertX888ToGray(gray1);
-			__m128i out0 = _halveW32(gray0, gray1);
+			gray0 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
+			gray1 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12])));
+			gray0 = convertX888ToGray(gray0);
+			gray1 = convertX888ToGray(gray1);
+			__m128i out0 = halveW32(gray0, gray1);
 
-			gray0 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
-			gray1 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12 + stride / 2])));
-			gray0 = _convertX888ToGray(gray0);
-			gray1 = _convertX888ToGray(gray1);
-			__m128i out1 = _halveW32(gray0, gray1);
+			gray0 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
+			gray1 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12 + stride / 2])));
+			gray0 = convertX888ToGray(gray0);
+			gray1 = convertX888ToGray(gray1);
+			__m128i out1 = halveW32(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -494,8 +495,8 @@ void imageQuarterX888ToGray(const uint32_t* in, uint8_t* out, size_t w, size_t h
 		}
 #endif
 		for (; x + 3 < w; x += 4) {
-			unsigned gray0 = _convertX888ToGray(in[x], in[x + 2]);
-			unsigned gray1 = _convertX888ToGray(in[x + stride / 2], in[x + stride / 2 + 2]);
+			unsigned gray0 = convertX888ToGray(in[x], in[x + 2]);
+			unsigned gray1 = convertX888ToGray(in[x + stride / 2], in[x + stride / 2 + 2]);
 			*out = (gray0 + gray1) / 2;
 			++out;
 		}
@@ -511,17 +512,17 @@ void imageQuarterX888ToGrayInterlace(const uint32_t* in, const uint16_t* oldin, 
 			__m128i gray0;
 			__m128i gray1;
 
-			gray0 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
-			gray1 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12])));
-			gray0 = _convertX888ToGray(gray0);
-			gray1 = _convertX888ToGray(gray1);
-			__m128i out0 = _halveW32(gray0, gray1);
+			gray0 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4])));
+			gray1 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12])));
+			gray0 = convertX888ToGray(gray0);
+			gray1 = convertX888ToGray(gray1);
+			__m128i out0 = halveW32(gray0, gray1);
 
-			gray0 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
-			gray1 = _halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12 + stride / 2])));
-			gray0 = _convertX888ToGray(gray0);
-			gray1 = _convertX888ToGray(gray1);
-			__m128i out1 = _halveW32(gray0, gray1);
+			gray0 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 4 + stride / 2])));
+			gray1 = halveWNeighbor32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 8 + stride / 2])), _mm_loadu_si128(reinterpret_cast<const __m128i*>(&in[x + 12 + stride / 2])));
+			gray0 = convertX888ToGray(gray0);
+			gray1 = convertX888ToGray(gray1);
+			__m128i out1 = halveW32(gray0, gray1);
 
 			// Halve height
 			out0 = _mm_avg_epu16(out0, out1);
@@ -537,8 +538,8 @@ void imageQuarterX888ToGrayInterlace(const uint32_t* in, const uint16_t* oldin, 
 		}
 #endif
 		for (; x + 3 < w; x += 4) {
-			unsigned gray0 = _convertX888ToGray(in[x], in[x + 2]);
-			unsigned gray1 = _convertX888ToGray(in[x + stride / 2], in[x + stride / 2 + 2]);
+			unsigned gray0 = convertX888ToGray(in[x], in[x + 2]);
+			unsigned gray1 = convertX888ToGray(in[x + stride / 2], in[x + stride / 2 + 2]);
 			gray0 = (gray0 + gray1) / 2;
 			gray0 |= *oldin << 8;
 			*out = gray0;

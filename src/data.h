@@ -33,7 +33,7 @@ public:
 	const AddressSpace& addressSpace() const { return m_mem; }
 	void updateRam();
 
-	void setTypes(const std::vector<DataType> types);
+	void setTypes(std::vector<DataType> types);
 	void setButtons(const std::vector<std::string>& names);
 	std::vector<std::string> buttons() const;
 

@@ -15,7 +15,7 @@ ScriptLua::~ScriptLua() {
 	}
 }
 
-static int _getData(lua_State* L) {
+static int luaGetData(lua_State* L) {
 	lua_pushstring(L, "__ptr");
 	lua_gettable(L, 1);
 	const GameData* data = static_cast<const GameData*>(lua_touserdata(L, -1));
@@ -50,7 +50,7 @@ static int _getData(lua_State* L) {
 	return 1;
 }
 
-static int _setData(lua_State* L) {
+static int luaSetData(lua_State* L) {
 	lua_pushstring(L, "__ptr");
 	lua_gettable(L, 1);
 	GameData* data = static_cast<GameData*>(lua_touserdata(L, -1));
@@ -78,7 +78,7 @@ static int _setData(lua_State* L) {
 	return 0;
 }
 
-static int _getScen(lua_State* L) {
+static int luaGetScenario(lua_State* L) {
 	lua_pushstring(L, "__ptr");
 	lua_gettable(L, 1);
 	const Scenario* scen = static_cast<const Scenario*>(lua_touserdata(L, -1));
@@ -97,7 +97,7 @@ static int _getScen(lua_State* L) {
 	return 1;
 }
 
-static int _noop(lua_State*) {
+static int luaNoop(lua_State*) {
 	return 0;
 }
 
@@ -112,10 +112,10 @@ void ScriptLua::setData(GameData* data) {
 
 	// Make metatable
 	lua_createtable(m_L, 0, 3);
-	lua_pushcfunction(m_L, _getData);
+	lua_pushcfunction(m_L, luaGetData);
 	lua_setfield(m_L, -2, "__index");
 
-	lua_pushcfunction(m_L, _setData);
+	lua_pushcfunction(m_L, luaSetData);
 	lua_setfield(m_L, -2, "__newindex");
 
 	lua_setmetatable(m_L, -2);
@@ -133,10 +133,10 @@ void ScriptLua::setScenario(const Scenario* scen) {
 
 	// Make metatable
 	lua_createtable(m_L, 0, 2);
-	lua_pushcfunction(m_L, _getScen);
+	lua_pushcfunction(m_L, luaGetScenario);
 	lua_setfield(m_L, -2, "__index");
 
-	lua_pushcfunction(m_L, _noop);
+	lua_pushcfunction(m_L, luaNoop);
 	lua_setfield(m_L, -2, "__newindex");
 
 	lua_setmetatable(m_L, -2);

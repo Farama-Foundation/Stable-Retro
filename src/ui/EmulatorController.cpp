@@ -351,7 +351,7 @@ QString EmulatorController::dataPath() {
 		connect(subproc, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished), subproc, [subproc](int, QProcess::ExitStatus) {
 			subproc->deleteLater();
 		});
-		subproc->start("python3", {"-c", "import retro; print(retro.data.path())"});
+		subproc->start("python3", { "-c", "import retro; print(retro.data.path())" });
 		subproc->waitForStarted();
 		while (subproc->state() != QProcess::NotRunning) {
 			subproc->waitForFinished(10);
@@ -527,10 +527,10 @@ void EmulatorController::runOnce() {
 	bool rotationChanged = rotation != m_rotation;
 	// For HW render, always refresh since the buffer content changes but pointer stays same
 	bool needsRefresh = m_re.isHWRenderEnabled() ||
-	                    m_screen.constBits() != static_cast<const uchar*>(m_re.getImageData()) ||
-	                    m_crop != crop || rotationChanged;
+						m_screen.constBits() != static_cast<const uchar*>(m_re.getImageData()) ||
+						m_crop != crop || rotationChanged;
 	if (needsRefresh) {
-		QImage::Format format = QImage::Format_RGB16;
+		QImage::Format format;
 		switch (m_re.getImageDepth()) {
 		case 32:
 			// Check if this is from HW render (RGBA) vs software render (RGB32/BGRX)
@@ -542,6 +542,7 @@ void EmulatorController::runOnce() {
 			}
 			break;
 		case 16:
+		default:
 			format = QImage::Format_RGB16;
 			break;
 		case 15:

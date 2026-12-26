@@ -1,6 +1,8 @@
 #include "movie-bk2.h"
 
+#include <cstdio>
 #include <cstring>
+#include <exception>
 #include <sstream>
 #include <stdexcept>
 
@@ -119,8 +121,7 @@ MovieBK2::MovieBK2(unique_ptr<Zip> zip)
 			if (start != string::npos && field[start] == 'P' && field.compare(start, 5, "Power") != 0) {
 				size_t used = 0;
 				unsigned long player = stoul(field.substr(start + 1), &used);
-				if (player < 1 || player > MAX_PLAYERS || start + 1 + used >= field.size()
-				    || field[start + 1 + used] != ' ') {
+				if (player < 1 || player > MAX_PLAYERS || start + 1 + used >= field.size() || field[start + 1 + used] != ' ') {
 					throw std::invalid_argument("invalid movie player declaration");
 				}
 				if (player > m_players) {
@@ -149,7 +150,7 @@ MovieBK2::MovieBK2(const std::string& path, bool write, unsigned players)
 	if (write) {
 		m_startsWithReset = false;
 		stringstream headerText;
-		headerText << "[Input]" << endl;
+		headerText << "[Input]" << '\n';
 		m_log->write(static_cast<const void*>(headerText.str().c_str()), headerText.str().size());
 	} else {
 		loadState();
@@ -157,7 +158,12 @@ MovieBK2::MovieBK2(const std::string& path, bool write, unsigned players)
 }
 
 MovieBK2::~MovieBK2() {
-	close();
+	try {
+		close();
+	} catch (const std::exception& error) {
+		// Explicit close() can propagate errors, but cleanup must not throw.
+		std::fprintf(stderr, "Failed to finalize BK2 movie: %s\n", error.what());
+	}
 }
 
 Zip::File* MovieBK2::openFrameAdvanceLog(bool write) {
@@ -213,15 +219,15 @@ void MovieBK2::writeHeader() {
 	}
 	Zip::File* header = m_zip->openFile("Header.txt", true);
 	stringstream headerText;
-	headerText << "MovieVersion Retro" << endl;
-	headerText << "Author ?" << endl;
-	headerText << "emuVersion ?" << endl;
-	headerText << "Platform " << m_platform << endl;
-	headerText << "GameName " << m_gameName << endl;
-	headerText << "SHA1 ?" << endl;
-	headerText << "Core ?" << endl;
-	headerText << "rerecordCount 1" << endl;
-	headerText << "StableRetroStart " << (m_startsWithReset ? "Reset" : "Snapshot") << endl;
+	headerText << "MovieVersion Retro" << '\n';
+	headerText << "Author ?" << '\n';
+	headerText << "emuVersion ?" << '\n';
+	headerText << "Platform " << m_platform << '\n';
+	headerText << "GameName " << m_gameName << '\n';
+	headerText << "SHA1 ?" << '\n';
+	headerText << "Core ?" << '\n';
+	headerText << "rerecordCount 1" << '\n';
+	headerText << "StableRetroStart " << (m_startsWithReset ? "Reset" : "Snapshot") << '\n';
 	header->write(static_cast<const void*>(headerText.str().c_str()), headerText.str().size());
 
 	headerText.str("LogKey:#Reset|Power|#");
@@ -237,7 +243,7 @@ void MovieBK2::writeHeader() {
 			headerText << "P" << p << " " << s_buttonNames.at(key.second) << "|";
 		}
 	}
-	headerText << endl;
+	headerText << '\n';
 	m_headerWritten = true;
 	m_log->write(static_cast<const void*>(headerText.str().c_str()), headerText.str().size());
 }
@@ -263,7 +269,7 @@ bool MovieBK2::step() {
 			m_keys[i] = 0;
 			line << '|';
 		}
-		line << endl;
+		line << '\n';
 		m_log->write(static_cast<const void*>(line.str().c_str()), line.str().size());
 		const uint8_t advance = m_frameAdvance;
 		m_frameAdvanceLog->write(&advance, sizeof(advance));
