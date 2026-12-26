@@ -121,8 +121,7 @@ MovieBK2::MovieBK2(unique_ptr<Zip> zip)
 			if (start != string::npos && field[start] == 'P' && field.compare(start, 5, "Power") != 0) {
 				size_t used = 0;
 				unsigned long player = stoul(field.substr(start + 1), &used);
-				if (player < 1 || player > MAX_PLAYERS || start + 1 + used >= field.size()
-				    || field[start + 1 + used] != ' ') {
+				if (player < 1 || player > MAX_PLAYERS || start + 1 + used >= field.size() || field[start + 1 + used] != ' ') {
 					throw std::invalid_argument("invalid movie player declaration");
 				}
 				if (player > m_players) {

@@ -295,13 +295,12 @@ bool Emulator::unserialize(const void* data, size_t size) {
 			reset();
 		}
 
-
-			ensureInitializedForSerialization();
-			bool ok = retro_unserialize(data, size);
-			if (ok && (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE)) {
-				m_needsInitFrame = false;
-			}
-			return ok;
+		ensureInitializedForSerialization();
+		bool ok = retro_unserialize(data, size);
+		if (ok && (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE)) {
+			m_needsInitFrame = false;
+		}
+		return ok;
 	} catch (...) {
 		return false;
 	}
@@ -379,9 +378,9 @@ bool Emulator::loadCore(const string& corePath) {
 	retro_set_input_state(cbInputState);
 	retro_init();
 
-		if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
-			m_needsInitFrame = true;
-		}
+	if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+		m_needsInitFrame = true;
+	}
 
 	return true;
 }
@@ -457,7 +456,7 @@ void Emulator::reconfigureAddressSpace() {
 
 // callback for logging from emulator
 // turned off by default to avoid spamming the log, only used for debugging issues within cores
-static void cbLog(enum retro_log_level level, const char *fmt, ...) {
+static void cbLog(enum retro_log_level level, const char* fmt, ...) {
 #if 0
 	char buffer[4096] = {0};
 	static const char * levelName[] = { "DEBUG", "INFO", "WARNING", "ERROR" };
@@ -548,7 +547,7 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 	// Logs needs to be handled even when not used, otherwise some cores (ex: mame2003_plus) will crash
 	// Also very useful when integrating new emulators to debug issues within the core itself
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE: {
-		struct retro_log_callback *cb = (struct retro_log_callback *)data;
+		struct retro_log_callback* cb = (struct retro_log_callback*) data;
 		cb->log = cbLog;
 		return true;
 	}
@@ -610,7 +609,7 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 			if (pixels) {
 				s_loadedEmulator->m_imgData = pixels;
 				s_loadedEmulator->m_imgPitch = s_loadedEmulator->m_hwRender.getReadbackPitch();
-				s_loadedEmulator->m_imgDepth = 32;  // RGBA8888
+				s_loadedEmulator->m_imgDepth = 32; // RGBA8888
 				return;
 			}
 		}
@@ -633,7 +632,7 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 			const unsigned rows = std::min<unsigned>(height, geometry.base_height);
 			for (unsigned y = 0; y < rows; ++y) {
 				memcpy(frame.data() + size_t(y) * geometry.base_width,
-				       static_cast<const uint8_t*>(data) + size_t(y) * pitch, rowBytes);
+					static_cast<const uint8_t*>(data) + size_t(y) * pitch, rowBytes);
 			}
 			data = frame.data();
 			pitch = geometry.base_width * sizeof(uint16_t);
@@ -670,8 +669,7 @@ void Emulator::setControllerPortDevice(unsigned port, unsigned device) {
 	if (!m_romLoaded || !retro_set_controller_port_device) {
 		throw std::runtime_error("controller configuration requires a loaded core and ROM");
 	}
-	if ((m_controllerInfo.empty() && device != RETRO_DEVICE_NONE && device != RETRO_DEVICE_JOYPAD)
-	    || (!m_controllerInfo.empty() && !m_controllerInfo[port].count(device))) {
+	if ((m_controllerInfo.empty() && device != RETRO_DEVICE_NONE && device != RETRO_DEVICE_JOYPAD) || (!m_controllerInfo.empty() && !m_controllerInfo[port].count(device))) {
 		throw std::invalid_argument("controller device is not advertised for this port");
 	}
 	retro_set_controller_port_device(port, device);

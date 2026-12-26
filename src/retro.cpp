@@ -103,8 +103,7 @@ struct PyRetroEmulator {
 			throw std::runtime_error(
 				"Core did not provide a CPU framebuffer. "
 				"This usually means the core is using hardware rendering, which stable-retro can't capture yet. "
-				"For N64/parallel_n64, try forcing a software renderer (parallel-n64-gfxplugin=angrylion)."
-			);
+				"For N64/parallel_n64, try forcing a software renderer (parallel-n64-gfxplugin=angrylion).");
 		}
 		Image::Format format;
 		if (m_re.getImageDepth() == 16) {
@@ -579,24 +578,19 @@ PYBIND11_MODULE(_retro, m) {
 			if (port < em.m_players && em.m_analogSticks && device != RETRO_DEVICE_JOYPAD) {
 				throw std::invalid_argument("Experimental analog input requires the standard joypad (device 1) on each active port");
 			}
-			em.m_re.setControllerPortDevice(port, device);
-		}, py::arg("port"), py::arg("device"))
+			em.m_re.setControllerPortDevice(port, device); }, py::arg("port"), py::arg("device"))
 		.def("set_av_enable", [](PyRetroEmulator& em, bool video, bool audio) {
 			// Bit 2 (fast savestates) is always set: while the request is unanswered, FBNeo assumes all
 			// bits are set, so this keeps its savestates exactly as they are without the switch.
-			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | 4);
-		}, py::arg("video") = true, py::arg("audio") = true,
-			"Answer the libretro GET_AUDIO_VIDEO_ENABLE request. Cores that read it may skip rendering "
-			"(video=False) or skip handing out audio (audio=False); emulation is unchanged.")
-		.def("reset_av_enable", [](PyRetroEmulator& em) { em.m_re.setAudioVideoEnable(-1); },
-			"Leave GET_AUDIO_VIDEO_ENABLE unanswered again (the default).")
+			em.m_re.setAudioVideoEnable((video ? 1 : 0) | (audio ? 2 : 0) | 4); }, py::arg("video") = true, py::arg("audio") = true, "Answer the libretro GET_AUDIO_VIDEO_ENABLE request. Cores that read it may skip rendering "
+																																	 "(video=False) or skip handing out audio (audio=False); emulation is unchanged.")
+		.def("reset_av_enable", [](PyRetroEmulator& em) { em.m_re.setAudioVideoEnable(-1); }, "Leave GET_AUDIO_VIDEO_ENABLE unanswered again (the default).")
 		.def_property_readonly("av_enable", [](const PyRetroEmulator& em) -> py::object {
 			int f = em.m_re.audioVideoEnable();
 			if (f < 0) {
 				return py::none();
 			}
-			return py::int_(f);
-		})
+			return py::int_(f); })
 		.def("step", &PyRetroEmulator::step)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
 		.def("set_analog_stick", [](PyRetroEmulator& em, double x, double y, unsigned stick, unsigned player) {
@@ -609,11 +603,9 @@ PYBIND11_MODULE(_retro, m) {
 					throw std::out_of_range("player or stick outside the environment action space");
 				}
 			}
-			em.m_re.setAnalogStick(player, stick, x, y);
-		}, py::arg("x"), py::arg("y"), py::arg("stick") = 0, py::arg("player") = 0,
-			"Experimental. Hold normalized X/Y in [-1, 1] for the left (0) or right (1) stick. "
-			"Positive X is right and positive Y is down. RetroEnv only accepts the players and sticks "
-			"enabled by its experimental analog action space. BK2 movies omit stick input.")
+			em.m_re.setAnalogStick(player, stick, x, y); }, py::arg("x"), py::arg("y"), py::arg("stick") = 0, py::arg("player") = 0, "Experimental. Hold normalized X/Y in [-1, 1] for the left (0) or right (1) stick. "
+																																															"Positive X is right and positive Y is down. RetroEnv only accepts the players and sticks "
+																																															"enabled by its experimental analog action space. BK2 movies omit stick input.")
 		.def("get_state", &PyRetroEmulator::getState)
 		.def("set_state", &PyRetroEmulator::setState)
 		.def("get_screen", &PyRetroEmulator::getScreen)

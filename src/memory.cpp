@@ -31,14 +31,19 @@ bool Retro::reduceCompare(Endian a, Endian b) {
 DataType::DataType(const char* type)
 	: width(type[strlen(type) - 1] - '0')
 	, endian(
-		  type[0] == '=' ? Endian::NATIVE : type[0] == '>' ? (type[1] == '<' ? Endian::MIXED_BL : type[1] == '=' ? Endian::MIXED_BN : Endian::BIG) : type[0] == '<' ? (type[1] == '>' ? Endian::MIXED_LB : type[1] == '=' ? Endian::MIXED_LN : Endian::LITTLE) : Endian::UNDEF)
+		  type[0] == '=' ? Endian::NATIVE : type[0] == '>' ? (type[1] == '<' ? Endian::MIXED_BL : type[1] == '=' ? Endian::MIXED_BN
+																												 : Endian::BIG)
+										: type[0] == '<'   ? (type[1] == '>' ? Endian::MIXED_LB : type[1] == '=' ? Endian::MIXED_LN
+																												 : Endian::LITTLE)
+														   : Endian::UNDEF)
 	, repr(static_cast<Repr>(type[strlen(type) - 2]))
 	, type{ type[0], type[1], type[2], type[3] }
 	, maskLo(repr == Repr::LN_BCD || repr == Repr::BCD ? 0xF : 0xFF)
 	, maskHi(repr == Repr::BCD ? 0xF0 : 0x0)
 	, cvt(repr == Repr::BCD || repr == Repr::LN_BCD ? 10 : 256) {
 	uint64_t shiftInc =
-		repr == Repr::BCD ? 100 : repr == Repr::LN_BCD ? 10 : 256;
+		repr == Repr::BCD ? 100 : repr == Repr::LN_BCD ? 10
+													   : 256;
 
 	int baseLoc;
 	int baseEnd;

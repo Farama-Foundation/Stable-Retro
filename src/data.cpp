@@ -134,7 +134,8 @@ bool GameData::save(ostream* file) const {
 	manifest["info"] = info;
 	try {
 		file->width(2);
-		*file << manifest << '\n' << flush;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}
@@ -420,23 +421,18 @@ void loadReward(const json& reward, Scenario& scen, int player) {
 	const auto& vars = reward.find("variables");
 	if (vars != reward.cend()) {
 		for (auto var = vars->cbegin(); var != vars->cend(); ++var) {
-			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA),
-											 Scenario::op(find<string>(*var, "op")),
-											 find<int64_t>(*var, "reference"),
-											 find<float>(*var, "reward"),
-											 find<float>(*var, "penalty") }, player);
+			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA), Scenario::op(find<string>(*var, "op")), find<int64_t>(*var, "reference"), find<float>(*var, "reward"), find<float>(*var, "penalty") }, player);
 		}
 	}
 
 	const auto& time = reward.find("time");
 	if (time != reward.cend()) {
-		scen.setRewardTime({
-			Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
-			Scenario::op(find<string>(*time, "op")),
-			find<int64_t>(*time, "reference"),
-			find<float>(*time, "reward"),
-			find<float>(*time, "penalty")
-		}, player);
+		scen.setRewardTime({ Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
+							   Scenario::op(find<string>(*time, "op")),
+							   find<int64_t>(*time, "reference"),
+							   find<float>(*time, "reward"),
+							   find<float>(*time, "penalty") },
+			player);
 	}
 
 	const auto& script = reward.find("script");
@@ -760,7 +756,8 @@ bool Scenario::save(ostream* file) const {
 
 	try {
 		file->width(2);
-		*file << manifest << '\n' << flush;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}

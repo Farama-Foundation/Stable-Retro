@@ -92,13 +92,13 @@ static inline uint8_t convertX888ToGray(uint32_t a, uint32_t b) {
 static inline __m128i halveW16(__m128i a, __m128i b) {
 	/* Swizzle ABCDEFGH IJKLMNOP to ACEGIKMO BDFHJLNP */
 	__m128i tmp0;
-	tmp0 = _mm_shufflelo_epi16(a, 0xD8); /* ABCDEFGH -> ACBDEFGH */
+	tmp0 = _mm_shufflelo_epi16(a, 0xD8);    /* ABCDEFGH -> ACBDEFGH */
 	tmp0 = _mm_shufflehi_epi16(tmp0, 0xD8); /* ACBDEFGH -> ACBDEGFH */
-	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8); /* ACBDEGFH -> ACEGBDFH */
+	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8);   /* ACBDEGFH -> ACEGBDFH */
 	__m128i tmp1;
-	tmp1 = _mm_shufflelo_epi16(b, 0xD8); /* IJKLMNOP -> IKJLMNOP */
-	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8); /* IKJLMNOP -> IKJLMONP */
-	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8); /* IKJLMONP -> IKMOJLNP */
+	tmp1 = _mm_shufflelo_epi16(b, 0xD8);           /* IJKLMNOP -> IKJLMNOP */
+	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8);        /* IKJLMNOP -> IKJLMONP */
+	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8);          /* IKJLMONP -> IKMOJLNP */
 	__m128i tmp2 = _mm_unpacklo_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
 	__m128i tmp3 = _mm_unpackhi_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> BDFHJLNP */
 	/* Halve width */
@@ -108,20 +108,20 @@ static inline __m128i halveW16(__m128i a, __m128i b) {
 static inline __m128i halveWNeighbor16(__m128i a, __m128i b) {
 	/* Swizzle ABCDEFGH IJKLMNOP to ACEGIKMO */
 	__m128i tmp0;
-	tmp0 = _mm_shufflelo_epi16(a, 0xD8); /* ABCDEFGH -> ACBDEFGH */
+	tmp0 = _mm_shufflelo_epi16(a, 0xD8);    /* ABCDEFGH -> ACBDEFGH */
 	tmp0 = _mm_shufflehi_epi16(tmp0, 0xD8); /* ACBDEFGH -> ACBDEGFH */
-	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8); /* ACBDEGFH -> ACEGBDFH */
+	tmp0 = _mm_shuffle_epi32(tmp0, 0xD8);   /* ACBDEGFH -> ACEGBDFH */
 	__m128i tmp1;
-	tmp1 = _mm_shufflelo_epi16(b, 0xD8); /* IJKLMNOP -> IKJLMNOP */
+	tmp1 = _mm_shufflelo_epi16(b, 0xD8);    /* IJKLMNOP -> IKJLMNOP */
 	tmp1 = _mm_shufflehi_epi16(tmp1, 0xD8); /* IKJLMNOP -> IKJLMONP */
-	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8); /* IKJLMONP -> IKMOJLNP */
-	return _mm_unpacklo_epi64(tmp0, tmp1); /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
+	tmp1 = _mm_shuffle_epi32(tmp1, 0xD8);   /* IKJLMONP -> IKMOJLNP */
+	return _mm_unpacklo_epi64(tmp0, tmp1);  /* ACEGBDFH IKMOJLNP -> ACEGIKMO */
 }
 
 static inline __m128i halveW32(__m128i a, __m128i b) {
 	/* Swizzle ABCD EFGH to ACEG EFGH */
-	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8); /* ABCD -> ACBD */
-	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8); /* EFGH -> EGFH */
+	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8);     /* ABCD -> ACBD */
+	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8);     /* EFGH -> EGFH */
 	__m128i tmp2 = _mm_unpacklo_epi64(tmp0, tmp1); /* ACBD EGFH -> ACEG */
 	__m128i tmp3 = _mm_unpackhi_epi64(tmp0, tmp1); /* ACBD EFGH -> BDFH */
 	/* Halve width */
@@ -132,7 +132,7 @@ static inline __m128i halveWNeighbor32(__m128i a, __m128i b) {
 	/* Swizzle ABCD EFGH to ACEG */
 	__m128i tmp0 = _mm_shuffle_epi32(a, 0xD8); /* ABCD -> ACBD */
 	__m128i tmp1 = _mm_shuffle_epi32(b, 0xD8); /* EFGH -> EGFH */
-	return _mm_unpacklo_epi64(tmp0, tmp1); /* ACBD EGFH -> ACEG */
+	return _mm_unpacklo_epi64(tmp0, tmp1);     /* ACBD EGFH -> ACEG */
 }
 #endif
 

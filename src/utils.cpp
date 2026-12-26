@@ -35,7 +35,8 @@ int64_t calculate(Operation op, int64_t reference, int64_t value) {
 	case Operation::NEGATIVE:
 		return value < 0;
 	case Operation::SIGN:
-		return value < 0 ? -1 : value > 0 ? 1 : 0;
+		return value < 0 ? -1 : value > 0 ? 1
+										  : 0;
 	}
 	return 0;
 }
