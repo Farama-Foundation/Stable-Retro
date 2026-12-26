@@ -30,7 +30,7 @@ jobs:
         env:
           CROWDIN_API_KEY: ${{ secrets.CROWDIN_API_KEY }}
         run: |
-          python3 intl/download_workflow.py $CROWDIN_API_KEY "flycast" "core/libretro/libretro_core_options_intl.h"
+          python3 intl/download_workflow.py "flycast" "core/libretro/libretro_core_options_intl.h"
 
       - name: Commit files
         run: |
