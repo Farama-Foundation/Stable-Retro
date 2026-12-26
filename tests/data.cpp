@@ -8,16 +8,6 @@
 using namespace std;
 using namespace ::testing;
 
-MATCHER_P(ValuesAreMatcher, b, "") {
-	int matches = 0;
-	for (auto iter = b.cbegin(); iter != b.cend(); ++iter) {
-		matches += arg.find(iter->first) != arg.cend() && arg.at(iter->first) == iter->second;
-	}
-	return matches == arg.size() && matches == b.size();
-}
-
-// Sugar so that we don't have to cast always
-#define ValuesAre(VALUES) ValuesAreMatcher(vector<pair<string, int64_t>> VALUES)
 #define EXPECT_EQI(A, B) EXPECT_EQ(static_cast<int64_t>(A), B)
 
 namespace Retro {
@@ -33,6 +23,18 @@ TEST(GameData, Empty) {
 	EXPECT_EQ(data.lookupDelta("foo"), 0);
 	EXPECT_THAT(data.lookupAll(), IsEmpty());
 	EXPECT_THAT(data.listVariables(), IsEmpty());
+}
+
+TEST(GameData, LookupAllSkipsUnmappedVariables) {
+	GameData data;
+	uint8_t ram[] = { 7 };
+	data.addressSpace().addBlock(0, sizeof(ram), ram);
+	data.setVariable("mapped", { "|u1", 0 });
+	data.setVariable("unmapped", { "|u1", 1 });
+
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("mapped", Eq(7))));
+	const GameData& snapshot = data;
+	EXPECT_THAT(snapshot.lookupAll(), UnorderedElementsAre(Pair("mapped", Eq(7))));
 }
 
 TEST(GameData, RemovedSearchDropsSnapshot) {
@@ -56,7 +58,7 @@ TEST(GameData, Manual1) {
 	EXPECT_EQ(data.getVariable("foo"), Variable("|u1", 0));
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("foo"), 1);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 1)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(1))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable("|u1", 0))));
 }
 
@@ -73,7 +75,7 @@ TEST(GameData, Manual2) {
 	EXPECT_EQ(data.getVariable("bar"), Variable(">n1", 1));
 	EXPECT_EQI(data.lookupValue("bar"), 2);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("bar"), 2);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 12), make_pair("bar", 2)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(12)), Pair("bar", Eq(2))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable(">n2", 0)), make_pair("bar", Variable(">n1", 1))));
 }
 
@@ -94,7 +96,7 @@ TEST(GameData, Load) {
 	EXPECT_EQ(data.getVariable("foo"), Variable("|u1", 0));
 	EXPECT_EQI(data.lookupValue("foo"), 1);
 	EXPECT_EQI(const_cast<const GameData&>(data).lookupValue("foo"), 1);
-	EXPECT_THAT(data.lookupAll(), ValuesAre(({make_pair("foo", 1)})));
+	EXPECT_THAT(data.lookupAll(), UnorderedElementsAre(Pair("foo", Eq(1))));
 	EXPECT_THAT(data.listVariables(), UnorderedElementsAre(make_pair("foo", Variable("|u1", 0))));
 }
 

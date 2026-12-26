@@ -49,29 +49,29 @@ HWRenderContext::~HWRenderContext() {
 }
 
 bool HWRenderContext::init(const retro_hw_render_callback& cb) {
-    std::cerr << "HWRender: init() called, context_type=" << cb.context_type << std::endl;
+    std::cerr << "HWRender: init() called, context_type=" << cb.context_type << '\n';
     // Only support OpenGL contexts for now
     if (cb.context_type != RETRO_HW_CONTEXT_OPENGL &&
         cb.context_type != RETRO_HW_CONTEXT_OPENGL_CORE &&
         cb.context_type != RETRO_HW_CONTEXT_OPENGLES2 &&
         cb.context_type != RETRO_HW_CONTEXT_OPENGLES3 &&
         cb.context_type != RETRO_HW_CONTEXT_OPENGLES_VERSION) {
-        std::cerr << "HWRender: Unsupported context type " << cb.context_type << std::endl;
+        std::cerr << "HWRender: Unsupported context type " << cb.context_type << '\n';
         return false;
     }
 
     m_callback = cb;
 
-    std::cerr << "HWRender: calling initEGL()..." << std::endl;
+    std::cerr << "HWRender: calling initEGL()..." << '\n';
     if (!initEGL()) {
-        std::cerr << "HWRender: EGL failed, trying GLX fallback..." << std::endl;
+        std::cerr << "HWRender: EGL failed, trying GLX fallback..." << '\n';
         if (!initGLX()) {
-            std::cerr << "HWRender: Both EGL and GLX failed" << std::endl;
+            std::cerr << "HWRender: Both EGL and GLX failed" << '\n';
             return false;
         }
-        std::cerr << "HWRender: initGLX() succeeded" << std::endl;
+        std::cerr << "HWRender: initGLX() succeeded" << '\n';
     } else {
-        std::cerr << "HWRender: initEGL() succeeded" << std::endl;
+        std::cerr << "HWRender: initEGL() succeeded" << '\n';
     }
 
     // Load GL extension functions based on backend
@@ -100,7 +100,7 @@ bool HWRenderContext::init(const retro_hw_render_callback& cb) {
     }
 
     if (!glGenFramebuffers || !glBindFramebuffer) {
-        std::cerr << "HWRender: Failed to load GL functions" << std::endl;
+        std::cerr << "HWRender: Failed to load GL functions" << '\n';
         if (m_backend == GLBackend::EGL) destroyEGL();
         else destroyGLX();
         return false;
@@ -108,7 +108,7 @@ bool HWRenderContext::init(const retro_hw_render_callback& cb) {
 
     // Create initial framebuffer (640x480 default, will be resized)
     if (!initFramebuffer(640, 480)) {
-        std::cerr << "HWRender: Failed to create framebuffer" << std::endl;
+        std::cerr << "HWRender: Failed to create framebuffer" << '\n';
         if (m_backend == GLBackend::EGL) destroyEGL();
         else destroyGLX();
         return false;
@@ -116,7 +116,7 @@ bool HWRenderContext::init(const retro_hw_render_callback& cb) {
 
     m_enabled = true;
 
-    std::cerr << "HWRender: init() completed successfully" << std::endl;
+    std::cerr << "HWRender: init() completed successfully" << '\n';
     // NOTE: We do NOT call context_reset here. According to libretro spec,
     // context_reset should be called by the frontend AFTER RETRO_ENVIRONMENT_SET_HW_RENDER
     // returns true. The core will call get_current_framebuffer() from context_reset,
@@ -126,14 +126,14 @@ bool HWRenderContext::init(const retro_hw_render_callback& cb) {
 }
 
 void HWRenderContext::contextReset() {
-    std::cerr << "HWRender: contextReset() called, enabled=" << m_enabled << std::endl;
+    std::cerr << "HWRender: contextReset() called, enabled=" << m_enabled << '\n';
     if (!m_enabled) {
         return;
     }
     if (m_callback.context_reset) {
-        std::cerr << "HWRender: calling core's context_reset callback..." << std::endl;
+        std::cerr << "HWRender: calling core's context_reset callback..." << '\n';
         m_callback.context_reset();
-        std::cerr << "HWRender: context_reset callback returned" << std::endl;
+        std::cerr << "HWRender: context_reset callback returned" << '\n';
     }
 }
 
@@ -178,7 +178,7 @@ bool HWRenderContext::initEGL() {
         m_eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         if (m_eglDisplay != EGL_NO_DISPLAY) {
             if (eglInitialize((EGLDisplay)m_eglDisplay, &major, &minor)) {
-                std::cerr << "HWRender: Using native X11 display" << std::endl;
+                std::cerr << "HWRender: Using native X11 display" << '\n';
                 goto egl_initialized;
             }
             m_eglDisplay = nullptr;
@@ -199,7 +199,7 @@ bool HWRenderContext::initEGL() {
             EGLint numDevices = 0;
 
             if (eglQueryDevicesEXT(8, devices, &numDevices) && numDevices > 0) {
-                std::cerr << "HWRender: Found " << numDevices << " EGL device(s)" << std::endl;
+                std::cerr << "HWRender: Found " << numDevices << " EGL device(s)" << '\n';
 
                 // Try to get device query extension
                 auto eglQueryDeviceStringEXT = (const char* (*)(EGLDeviceEXT, EGLint))
@@ -211,7 +211,7 @@ bool HWRenderContext::initEGL() {
                     if (eglQueryDeviceStringEXT) {
                         const char* devExts = eglQueryDeviceStringEXT(devices[i], EGL_EXTENSIONS);
                         std::cerr << "HWRender: Device " << i << " extensions: "
-                                  << (devExts ? devExts : "none") << std::endl;
+                                  << (devExts ? devExts : "none") << '\n';
                     }
 
                     m_eglDisplay = eglGetPlatformDisplayEXT(
@@ -222,9 +222,9 @@ bool HWRenderContext::initEGL() {
                             // Check vendor to prefer hardware over software
                             const char* vendor = eglQueryString((EGLDisplay)m_eglDisplay, EGL_VENDOR);
                             std::cerr << "HWRender: Device " << i << " vendor: "
-                                      << (vendor ? vendor : "unknown") << std::endl;
+                                      << (vendor ? vendor : "unknown") << '\n';
 
-                            std::cerr << "HWRender: Trying EGL device platform (device " << i << ")" << std::endl;
+                            std::cerr << "HWRender: Trying EGL device platform (device " << i << ")" << '\n';
                             m_useSurfaceless = true;  // Device platform uses surfaceless
                             goto egl_initialized;
                         }
@@ -240,7 +240,7 @@ bool HWRenderContext::initEGL() {
         m_eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         if (m_eglDisplay != EGL_NO_DISPLAY) {
             if (eglInitialize((EGLDisplay)m_eglDisplay, &major, &minor)) {
-                std::cerr << "HWRender: Using native X11 display" << std::endl;
+                std::cerr << "HWRender: Using native X11 display" << '\n';
                 goto egl_initialized;
             }
             m_eglDisplay = nullptr;
@@ -258,7 +258,7 @@ bool HWRenderContext::initEGL() {
 
             if (m_eglDisplay != EGL_NO_DISPLAY) {
                 if (eglInitialize((EGLDisplay)m_eglDisplay, &major, &minor)) {
-                    std::cerr << "HWRender: Using Mesa surfaceless platform" << std::endl;
+                    std::cerr << "HWRender: Using Mesa surfaceless platform" << '\n';
                     m_useSurfaceless = true;
                     goto egl_initialized;
                 }
@@ -277,22 +277,22 @@ bool HWRenderContext::initEGL() {
         }
     }
 
-    std::cerr << "HWRender: No EGL display available" << std::endl;
+    std::cerr << "HWRender: No EGL display available" << '\n';
     return false;
 
 egl_initialized:
-    std::cerr << "HWRender: EGL " << major << "." << minor << " initialized, useSurfaceless=" << m_useSurfaceless << std::endl;
+    std::cerr << "HWRender: EGL " << major << "." << minor << " initialized, useSurfaceless=" << m_useSurfaceless << '\n';
 
     // Print EGL vendor info for debugging
     const char* eglVendor = eglQueryString((EGLDisplay)m_eglDisplay, EGL_VENDOR);
     const char* eglVersion = eglQueryString((EGLDisplay)m_eglDisplay, EGL_VERSION);
-    std::cerr << "HWRender: EGL Vendor: " << (eglVendor ? eglVendor : "unknown") << std::endl;
-    std::cerr << "HWRender: EGL Version: " << (eglVersion ? eglVersion : "unknown") << std::endl;
+    std::cerr << "HWRender: EGL Vendor: " << (eglVendor ? eglVendor : "unknown") << '\n';
+    std::cerr << "HWRender: EGL Version: " << (eglVersion ? eglVersion : "unknown") << '\n';
 
     // Check for surfaceless context support
     const char* eglExtensions = eglQueryString((EGLDisplay)m_eglDisplay, EGL_EXTENSIONS);
     bool hasSurfacelessContext = eglExtensions && strstr(eglExtensions, "EGL_KHR_surfaceless_context");
-    std::cerr << "HWRender: EGL_KHR_surfaceless_context supported: " << (hasSurfacelessContext ? "yes" : "no") << std::endl;
+    std::cerr << "HWRender: EGL_KHR_surfaceless_context supported: " << (hasSurfacelessContext ? "yes" : "no") << '\n';
 
     // Try OpenGL ES FIRST - it has better EGL support on virtual GPUs like virgl
     // Then fall back to desktop OpenGL
@@ -306,16 +306,16 @@ egl_initialized:
     // Try OpenGL ES first (better compatibility with virgl and other virtual GPUs)
     if (eglBindAPI(EGL_OPENGL_ES_API)) {
         useOpenGLES = true;
-        std::cerr << "HWRender: Using OpenGL ES API (better virgl compatibility)" << std::endl;
+        std::cerr << "HWRender: Using OpenGL ES API (better virgl compatibility)" << '\n';
     } else if (!coreWantsGLES && eglBindAPI(EGL_OPENGL_API)) {
         useOpenGLES = false;
-        std::cerr << "HWRender: Using desktop OpenGL API" << std::endl;
+        std::cerr << "HWRender: Using desktop OpenGL API" << '\n';
     } else {
-        std::cerr << "HWRender: eglBindAPI failed for both OpenGL ES and OpenGL" << std::endl;
+        std::cerr << "HWRender: eglBindAPI failed for both OpenGL ES and OpenGL" << '\n';
         eglTerminate((EGLDisplay)m_eglDisplay);
         return false;
     }
-    std::cerr << "HWRender: Bound " << (useOpenGLES ? "OpenGL ES" : "OpenGL") << " API" << std::endl;
+    std::cerr << "HWRender: Bound " << (useOpenGLES ? "OpenGL ES" : "OpenGL") << " API" << '\n';
 
     // Choose config - try pbuffer first since surfaceless has driver issues
     EGLConfig config;
@@ -337,7 +337,7 @@ egl_initialized:
         };
         if (eglChooseConfig((EGLDisplay)m_eglDisplay, configAttribs, &config, 1, &numConfigs) && numConfigs > 0) {
             m_useSurfaceless = false;  // We got a pbuffer config, so use pbuffer not surfaceless
-            std::cerr << "HWRender: Using pbuffer mode" << std::endl;
+            std::cerr << "HWRender: Using pbuffer mode" << '\n';
         } else {
             // Fallback: try without pbuffer requirement (surfaceless mode)
             if (hasSurfacelessContext) {
@@ -353,18 +353,18 @@ egl_initialized:
                 };
                 if (eglChooseConfig((EGLDisplay)m_eglDisplay, configAttribs2, &config, 1, &numConfigs) && numConfigs > 0) {
                     m_useSurfaceless = true;
-                    std::cerr << "HWRender: Using surfaceless context mode (fallback)" << std::endl;
+                    std::cerr << "HWRender: Using surfaceless context mode (fallback)" << '\n';
                 }
             }
         }
     }
 
     if (numConfigs == 0) {
-        std::cerr << "HWRender: eglChooseConfig failed - no configs found" << std::endl;
+        std::cerr << "HWRender: eglChooseConfig failed - no configs found" << '\n';
         eglTerminate((EGLDisplay)m_eglDisplay);
         return false;
     }
-    std::cerr << "HWRender: Got " << numConfigs << " config(s)" << std::endl;
+    std::cerr << "HWRender: Got " << numConfigs << " config(s)" << '\n';
 
     // Query config details for debugging
     EGLint configRenderableType = 0;
@@ -374,7 +374,7 @@ egl_initialized:
     std::cerr << "HWRender: Config RENDERABLE_TYPE=0x" << std::hex << configRenderableType
               << " (OpenGL=" << ((configRenderableType & EGL_OPENGL_BIT) ? "yes" : "no")
               << ", ES3=" << ((configRenderableType & EGL_OPENGL_ES3_BIT) ? "yes" : "no") << ")"
-              << ", SURFACE_TYPE=0x" << configSurfaceType << std::dec << std::endl;
+              << ", SURFACE_TYPE=0x" << configSurfaceType << std::dec << '\n';
 
     // Create pbuffer surface (off-screen) - skip if using surfaceless
     if (!m_useSurfaceless) {
@@ -385,10 +385,10 @@ egl_initialized:
         };
         m_eglSurface = eglCreatePbufferSurface((EGLDisplay)m_eglDisplay, config, pbufferAttribs);
         if (m_eglSurface == EGL_NO_SURFACE) {
-            std::cerr << "HWRender: eglCreatePbufferSurface failed (error: 0x" << std::hex << eglGetError() << std::dec << "), will try surfaceless" << std::endl;
+            std::cerr << "HWRender: eglCreatePbufferSurface failed (error: 0x" << std::hex << eglGetError() << std::dec << "), will try surfaceless" << '\n';
             m_useSurfaceless = true;
         } else {
-            std::cerr << "HWRender: Created pbuffer surface" << std::endl;
+            std::cerr << "HWRender: Created pbuffer surface" << '\n';
         }
     }
 
@@ -417,17 +417,17 @@ egl_initialized:
     contextAttribs[attrIdx] = EGL_NONE;
 
     std::cerr << "HWRender: Creating context (" << (useOpenGLES ? "OpenGL ES 3" :
-              (std::string("OpenGL ") + std::to_string(contextAttribs[1]) + "." + std::to_string(contextAttribs[3])).c_str()) << ")" << std::endl;
+              (std::string("OpenGL ") + std::to_string(contextAttribs[1]) + "." + std::to_string(contextAttribs[3])).c_str()) << ")" << '\n';
 
     m_eglContext = eglCreateContext((EGLDisplay)m_eglDisplay, config, EGL_NO_CONTEXT, contextAttribs);
     if (m_eglContext == EGL_NO_CONTEXT) {
-        std::cerr << "HWRender: eglCreateContext failed (error: 0x" << std::hex << eglGetError() << std::dec << "), trying simpler context" << std::endl;
+        std::cerr << "HWRender: eglCreateContext failed (error: 0x" << std::hex << eglGetError() << std::dec << "), trying simpler context" << '\n';
 
         // Try a simpler context without version/profile constraints
         EGLint simpleContextAttribs[] = { EGL_NONE };
         m_eglContext = eglCreateContext((EGLDisplay)m_eglDisplay, config, EGL_NO_CONTEXT, simpleContextAttribs);
         if (m_eglContext == EGL_NO_CONTEXT) {
-            std::cerr << "HWRender: Simple eglCreateContext also failed (error: 0x" << std::hex << eglGetError() << std::dec << ")" << std::endl;
+            std::cerr << "HWRender: Simple eglCreateContext also failed (error: 0x" << std::hex << eglGetError() << std::dec << ")" << '\n';
             if (m_eglSurface) {
                 eglDestroySurface((EGLDisplay)m_eglDisplay, (EGLSurface)m_eglSurface);
             }
@@ -435,25 +435,25 @@ egl_initialized:
             return false;
         }
     }
-    std::cerr << "HWRender: Context created successfully" << std::endl;
+    std::cerr << "HWRender: Context created successfully" << '\n';
 
     // Re-bind the API right before making current (in case Qt changed it)
     if (!eglBindAPI(useOpenGLES ? EGL_OPENGL_ES_API : EGL_OPENGL_API)) {
-        std::cerr << "HWRender: Re-binding API failed" << std::endl;
+        std::cerr << "HWRender: Re-binding API failed" << '\n';
     }
     // Release any existing context on this thread first
     eglMakeCurrent((EGLDisplay)m_eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 
     // Make context current
     EGLSurface surface = m_useSurfaceless ? EGL_NO_SURFACE : (EGLSurface)m_eglSurface;
-    std::cerr << "HWRender: Making current with surface=" << (m_useSurfaceless ? "EGL_NO_SURFACE" : "pbuffer") << std::endl;
+    std::cerr << "HWRender: Making current with surface=" << (m_useSurfaceless ? "EGL_NO_SURFACE" : "pbuffer") << '\n';
     if (!eglMakeCurrent((EGLDisplay)m_eglDisplay, surface, surface, (EGLContext)m_eglContext)) {
         EGLint error = eglGetError();
-        std::cerr << "HWRender: eglMakeCurrent failed (error: 0x" << std::hex << error << std::dec << ")" << std::endl;
+        std::cerr << "HWRender: eglMakeCurrent failed (error: 0x" << std::hex << error << std::dec << ")" << '\n';
 
         // If surfaceless failed, try with a pbuffer as last resort
         if (m_useSurfaceless && !m_eglSurface) {
-            std::cerr << "HWRender: Trying pbuffer fallback..." << std::endl;
+            std::cerr << "HWRender: Trying pbuffer fallback..." << '\n';
             EGLint pbufferAttribs[] = {
                 EGL_WIDTH, 640,
                 EGL_HEIGHT, 480,
@@ -462,11 +462,11 @@ egl_initialized:
             m_eglSurface = eglCreatePbufferSurface((EGLDisplay)m_eglDisplay, (EGLConfig)m_eglConfig, pbufferAttribs);
             if (m_eglSurface != EGL_NO_SURFACE) {
                 if (eglMakeCurrent((EGLDisplay)m_eglDisplay, (EGLSurface)m_eglSurface, (EGLSurface)m_eglSurface, (EGLContext)m_eglContext)) {
-                    std::cerr << "HWRender: Pbuffer fallback succeeded!" << std::endl;
+                    std::cerr << "HWRender: Pbuffer fallback succeeded!" << '\n';
                     m_useSurfaceless = false;
                     goto context_current;
                 }
-                std::cerr << "HWRender: Pbuffer fallback also failed (error: 0x" << std::hex << eglGetError() << std::dec << ")" << std::endl;
+                std::cerr << "HWRender: Pbuffer fallback also failed (error: 0x" << std::hex << eglGetError() << std::dec << ")" << '\n';
                 eglDestroySurface((EGLDisplay)m_eglDisplay, (EGLSurface)m_eglSurface);
                 m_eglSurface = nullptr;
             }
@@ -481,7 +481,7 @@ egl_initialized:
     }
 
 context_current:
-    std::cerr << "HWRender: Context made current successfully" << std::endl;
+    std::cerr << "HWRender: Context made current successfully" << '\n';
     m_backend = GLBackend::EGL;
 
     return true;
@@ -507,13 +507,13 @@ bool HWRenderContext::initGLX() {
     // GLX fallback for VMs with broken EGL (like virgl)
     const char* displayEnv = getenv("DISPLAY");
     if (!displayEnv || displayEnv[0] == '\0') {
-        std::cerr << "HWRender: GLX requires DISPLAY environment variable" << std::endl;
+        std::cerr << "HWRender: GLX requires DISPLAY environment variable" << '\n';
         return false;
     }
 
     Display* display = XOpenDisplay(displayEnv);
     if (!display) {
-        std::cerr << "HWRender: Failed to open X11 display for GLX" << std::endl;
+        std::cerr << "HWRender: Failed to open X11 display for GLX" << '\n';
         return false;
     }
     m_glxDisplay = display;
@@ -521,12 +521,12 @@ bool HWRenderContext::initGLX() {
     // Check GLX version
     int glxMajor, glxMinor;
     if (!glXQueryVersion(display, &glxMajor, &glxMinor)) {
-        std::cerr << "HWRender: glXQueryVersion failed" << std::endl;
+        std::cerr << "HWRender: glXQueryVersion failed" << '\n';
         XCloseDisplay(display);
         m_glxDisplay = nullptr;
         return false;
     }
-    std::cerr << "HWRender: GLX version " << glxMajor << "." << glxMinor << std::endl;
+    std::cerr << "HWRender: GLX version " << glxMajor << "." << glxMinor << '\n';
 
     // Choose FB config for pbuffer
     int fbConfigAttribs[] = {
@@ -544,16 +544,16 @@ bool HWRenderContext::initGLX() {
     int numConfigs = 0;
     GLXFBConfig* fbConfigs = glXChooseFBConfig(display, DefaultScreen(display), fbConfigAttribs, &numConfigs);
     if (!fbConfigs || numConfigs == 0) {
-        std::cerr << "HWRender: glXChooseFBConfig failed" << std::endl;
+        std::cerr << "HWRender: glXChooseFBConfig failed" << '\n';
         XCloseDisplay(display);
         m_glxDisplay = nullptr;
         return false;
     }
-    std::cerr << "HWRender: Got " << numConfigs << " GLX FB config(s)" << std::endl;
+    std::cerr << "HWRender: Got " << numConfigs << " GLX FB config(s)" << '\n';
 
     GLXFBConfig fbConfig = fbConfigs[0];
     m_glxFBConfig = fbConfig;
-    XFree(fbConfigs);
+    XFree(static_cast<void*>(fbConfigs));
 
     // Create pbuffer
     int pbufferAttribs[] = {
@@ -564,13 +564,13 @@ bool HWRenderContext::initGLX() {
     };
     GLXPbuffer pbuffer = glXCreatePbuffer(display, fbConfig, pbufferAttribs);
     if (!pbuffer) {
-        std::cerr << "HWRender: glXCreatePbuffer failed" << std::endl;
+        std::cerr << "HWRender: glXCreatePbuffer failed" << '\n';
         XCloseDisplay(display);
         m_glxDisplay = nullptr;
         return false;
     }
     m_glxPbuffer = pbuffer;
-    std::cerr << "HWRender: Created GLX pbuffer" << std::endl;
+    std::cerr << "HWRender: Created GLX pbuffer" << '\n';
 
     // Create OpenGL context
     // Try GLX_ARB_create_context for modern OpenGL
@@ -594,7 +594,7 @@ bool HWRenderContext::initGLX() {
 
     if (!context) {
         // Fallback to legacy context creation
-        std::cerr << "HWRender: glXCreateContextAttribsARB failed, trying legacy" << std::endl;
+        std::cerr << "HWRender: glXCreateContextAttribsARB failed, trying legacy" << '\n';
         XVisualInfo* vi = glXGetVisualFromFBConfig(display, fbConfig);
         if (vi) {
             context = glXCreateContext(display, vi, nullptr, True);
@@ -603,7 +603,7 @@ bool HWRenderContext::initGLX() {
     }
 
     if (!context) {
-        std::cerr << "HWRender: Failed to create GLX context" << std::endl;
+        std::cerr << "HWRender: Failed to create GLX context" << '\n';
         glXDestroyPbuffer(display, pbuffer);
         XCloseDisplay(display);
         m_glxDisplay = nullptr;
@@ -611,11 +611,11 @@ bool HWRenderContext::initGLX() {
         return false;
     }
     m_glxContext = context;
-    std::cerr << "HWRender: Created GLX context" << std::endl;
+    std::cerr << "HWRender: Created GLX context" << '\n';
 
     // Make context current
     if (!glXMakeContextCurrent(display, pbuffer, pbuffer, context)) {
-        std::cerr << "HWRender: glXMakeContextCurrent failed" << std::endl;
+        std::cerr << "HWRender: glXMakeContextCurrent failed" << '\n';
         glXDestroyContext(display, context);
         glXDestroyPbuffer(display, pbuffer);
         XCloseDisplay(display);
@@ -624,15 +624,15 @@ bool HWRenderContext::initGLX() {
         m_glxPbuffer = 0;
         return false;
     }
-    std::cerr << "HWRender: GLX context made current successfully" << std::endl;
+    std::cerr << "HWRender: GLX context made current successfully" << '\n';
 
     // Print GL info
     const char* glVendor = (const char*)glGetString(GL_VENDOR);
     const char* glRenderer = (const char*)glGetString(GL_RENDERER);
     const char* glVersion = (const char*)glGetString(GL_VERSION);
-    std::cerr << "HWRender: GL Vendor: " << (glVendor ? glVendor : "unknown") << std::endl;
-    std::cerr << "HWRender: GL Renderer: " << (glRenderer ? glRenderer : "unknown") << std::endl;
-    std::cerr << "HWRender: GL Version: " << (glVersion ? glVersion : "unknown") << std::endl;
+    std::cerr << "HWRender: GL Vendor: " << (glVendor ? glVendor : "unknown") << '\n';
+    std::cerr << "HWRender: GL Renderer: " << (glRenderer ? glRenderer : "unknown") << '\n';
+    std::cerr << "HWRender: GL Version: " << (glVersion ? glVersion : "unknown") << '\n';
 
     m_backend = GLBackend::GLX;
     return true;
@@ -692,13 +692,13 @@ bool HWRenderContext::initFramebuffer(unsigned width, unsigned height) {
 
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
-        std::cerr << "HWRender: Framebuffer incomplete (status: 0x" << std::hex << status << std::dec << ")" << std::endl;
+        std::cerr << "HWRender: Framebuffer incomplete (status: 0x" << std::hex << status << std::dec << ")" << '\n';
         destroyFramebuffer();
         return false;
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    m_readbackBuffer.resize(width * height * 4);
+    m_readbackBuffer.resize(getReadbackPitch() * height);
 
     return true;
 }
@@ -744,7 +744,7 @@ const void* HWRenderContext::readbackFramebuffer(unsigned width, unsigned height
     if (width != m_width || height != m_height) {
         m_width = width;
         m_height = height;
-        m_readbackBuffer.resize(width * height * 4);
+        m_readbackBuffer.resize(getReadbackPitch() * height);
     }
 
     // Read from FBO 0 (the default framebuffer / pbuffer)
@@ -761,7 +761,7 @@ const void* HWRenderContext::readbackFramebuffer(unsigned width, unsigned height
 }
 
 void HWRenderContext::flipVertical(unsigned width, unsigned height) {
-    size_t rowSize = width * 4;
+    const size_t rowSize = static_cast<size_t>(width) * 4;
     std::vector<uint8_t> tempRow(rowSize);
 
     for (unsigned y = 0; y < height / 2; ++y) {

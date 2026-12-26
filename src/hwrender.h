@@ -1,6 +1,7 @@
 #pragma once
 
 #include "libretro.h"
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -81,7 +82,7 @@ public:
     /**
      * Get the pitch (bytes per row) of the readback buffer.
      */
-    size_t getReadbackPitch() const { return m_width * 4; }
+    size_t getReadbackPitch() const { return static_cast<size_t>(m_width) * 4; }
 
     /**
      * Get the libretro callback structure.

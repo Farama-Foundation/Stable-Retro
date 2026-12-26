@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #endif
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -175,9 +176,9 @@ bool Emulator::loadRom(const string& romPath) {
 	// This must be done after RETRO_ENVIRONMENT_SET_HW_RENDER has returned and
 	// the frontend callbacks are wired up
 	if (m_hwRender.isEnabled()) {
-		std::cerr << "Emulator: About to call m_hwRender.contextReset()..." << std::endl;
+		std::cerr << "Emulator: About to call m_hwRender.contextReset()..." << '\n';
 		m_hwRender.contextReset();
-		std::cerr << "Emulator: m_hwRender.contextReset() returned" << std::endl;
+		std::cerr << "Emulator: m_hwRender.contextReset() returned" << '\n';
 	}
 #endif
 
@@ -224,9 +225,7 @@ void Emulator::reset() {
 	retro_system_info systemInfo;
 	retro_get_system_info(&systemInfo);
 	if (!strcmp(systemInfo.library_name, "Stella")) {
-		// Stella does not properly clear everything when reseting or loading a savestate
-		string romPath = m_romPath;
-
+		// Stella does not properly clear everything when resetting or loading a savestate
 #ifdef _WIN32
 		FreeLibrary(m_coreHandle);
 #else
@@ -405,6 +404,9 @@ void Emulator::fixScreenSize(const string& romName) {
 		case 'g': // Game Gear
 			m_avInfo.geometry.base_width = 160;
 			m_avInfo.geometry.base_height = 144;
+			break;
+		default:
+			// Keep the geometry reported by the core.
 			break;
 		}
 	} else if (!strcmp(systemInfo.library_name, "Stella")) {
@@ -600,7 +602,7 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 		}
 	}
 	// Hardware rendering: the core is signaling that the framebuffer lives on the GPU.
-	if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+	if (data == RETRO_HW_FRAME_BUFFER_VALID) { // NOLINT(performance-no-int-to-ptr) - libretro sentinel
 #ifdef ENABLE_HW_RENDER
 		if (s_loadedEmulator->m_hwRender.isEnabled()) {
 			// Read pixels from GPU framebuffer to CPU

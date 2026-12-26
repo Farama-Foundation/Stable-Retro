@@ -106,14 +106,15 @@ struct PyRetroEmulator {
 				"For N64/parallel_n64, try forcing a software renderer (parallel-n64-gfxplugin=angrylion)."
 			);
 		}
-		Image in;
+		Image::Format format;
 		if (m_re.getImageDepth() == 16) {
-			in = Image(Image::Format::RGB565, img, w, h, m_re.getImagePitch());
+			format = Image::Format::RGB565;
 		} else if (m_re.getImageDepth() == 32) {
-			in = Image(Image::Format::RGBX888, img, w, h, m_re.getImagePitch());
+			format = Image::Format::RGBX888;
 		} else {
 			throw std::runtime_error("Unsupported image depth from core");
 		}
+		Image in(format, img, w, h, m_re.getImagePitch());
 		in.copyTo(&out);
 		return arr;
 	}
@@ -124,8 +125,9 @@ struct PyRetroEmulator {
 
 	py::array_t<int16_t> getAudio() {
 		py::array_t<int16_t> arr(py::array::ShapeContainer{ m_re.getAudioSamples(), 2 });
-		int16_t* data = arr.mutable_data();
-		memcpy(data, m_re.getAudioData(), m_re.getAudioSamples() * 4);
+		if (arr.size()) {
+			memcpy(arr.mutable_data(), m_re.getAudioData(), static_cast<size_t>(arr.size()) * sizeof(int16_t));
+		}
 		return arr;
 	}
 
@@ -141,7 +143,7 @@ struct PyRetroEmulator {
 		return m_re.getRotation();
 	}
 
-	void setButtonMask(py::array_t<uint8_t> mask, unsigned player) {
+	void setButtonMask(const py::array_t<uint8_t>& mask, unsigned player) {
 		if (mask.ndim() != 1 || !(mask.flags() & py::array::c_style)) {
 			throw std::invalid_argument("button mask must be a contiguous vector");
 		}
@@ -186,11 +188,11 @@ struct PyMemoryView {
 		m_mem[Variable{ type, address }] = value;
 	}
 
-	void setitem(py::dict item, int64_t value) {
+	void setitem(const py::dict& item, int64_t value) {
 		return assign(py::int_(item["address"]), py::str(item["type"]), value);
 	}
 
-	int64_t getitem(py::dict item) {
+	int64_t getitem(const py::dict& item) {
 		return extract(py::int_(item["address"]), py::str(item["type"]));
 	}
 
@@ -334,7 +336,7 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		}
 	}
 
-	py::object lookupValue(py::str name) const {
+	py::object lookupValue(const py::str& name) const {
 		try {
 			Variant data = m_data.lookupValue(name);
 			switch (data.type()) {
@@ -352,7 +354,7 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		}
 	}
 
-	py::object setValue(py::str name, py::object value) {
+	py::object setValue(const py::str& name, py::object value) {
 		if (py::isinstance<py::bool_>(value)) {
 			m_data.setValue(name, Variant(static_cast<bool>(py::bool_(value))));
 		}
@@ -376,7 +378,7 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		return data;
 	}
 
-	py::dict getVariable(py::str name) const {
+	py::dict getVariable(const py::str& name) const {
 		py::dict obj;
 		Retro::Variable var = m_data.getVariable(name);
 		obj["address"] = var.address;
@@ -384,12 +386,12 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		return obj;
 	}
 
-	void setVariable(py::str name, py::dict obj) {
+	void setVariable(const py::str& name, const py::dict& obj) {
 		Retro::Variable var{ string(py::str(obj["type"])), py::int_(obj["address"]) };
 		m_data.setVariable(name, var);
 	}
 
-	void removeVariable(py::str name) {
+	void removeVariable(const py::str& name) {
 		m_data.removeVariable(name);
 	}
 
@@ -435,12 +437,12 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		}
 	}
 
-	void search(py::str name, int64_t value) {
+	void search(const py::str& name, int64_t value) {
 		checkSearchMemory();
 		m_data.search(name, value);
 	}
 
-	void deltaSearch(py::str name, py::str op, int64_t ref) {
+	void deltaSearch(const py::str& name, const py::str& op, int64_t ref) {
 		checkSearchMemory();
 		m_data.deltaSearch(name, Retro::Scenario::op(op), ref);
 	}
@@ -458,7 +460,7 @@ struct PyGameData : std::enable_shared_from_this<PyGameData> {
 		return PySearch(shared_from_this(), name);
 	}
 
-	void removeSearch(py::str name) {
+	void removeSearch(const py::str& name) {
 		m_data.removeSearch(name);
 	}
 
@@ -485,7 +487,7 @@ void PyRetroEmulator::configureData(PyGameData& data) {
 struct PyMovie {
 	std::unique_ptr<Retro::Movie> m_movie;
 	bool recording = false;
-	PyMovie(py::str name, bool record, unsigned players) {
+	PyMovie(const py::str& name, bool record, unsigned players) {
 		if (players < 1 || players > MAX_PLAYERS) {
 			throw std::invalid_argument("movie players must be in 1..4");
 		}
@@ -500,7 +502,7 @@ struct PyMovie {
 		}
 	}
 
-	void configure(py::str name, const PyRetroEmulator& emu) {
+	void configure(const py::str& name, const PyRetroEmulator& emu) {
 		if (recording) {
 			static_cast<MovieBK2*>(m_movie.get())->setGameName(name);
 			static_cast<MovieBK2*>(m_movie.get())->loadKeymap(emu.m_re.core());
@@ -571,7 +573,7 @@ PYBIND11_MODULE(_retro, m) {
 		.def(py::init<const string&>())
 		.def(py::init<const string&, unsigned, unsigned>(), py::arg("rom_path"), py::kw_only(),
 			py::arg("players"), py::arg("analog_sticks"))
-		.def_property_readonly_static("max_players", [](py::object) { return MAX_PLAYERS; })
+		.def_property_readonly_static("max_players", [](const py::object&) { return MAX_PLAYERS; })
 		.def_property_readonly("controller_devices", [](const PyRetroEmulator& em) { return em.m_re.controllerDevices(); })
 		.def("set_controller_port_device", [](PyRetroEmulator& em, unsigned port, unsigned device) {
 			if (port < em.m_players && em.m_analogSticks && device != RETRO_DEVICE_JOYPAD) {

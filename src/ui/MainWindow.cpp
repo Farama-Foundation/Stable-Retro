@@ -9,6 +9,8 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 
+#include <iostream>
+
 #include "coreinfo.h"
 
 #include "ControlsWidget.h"
@@ -469,7 +471,7 @@ void MainWindow::updateScenario() {
 	try {
 		scen->update();
 	} catch (const std::runtime_error& e) {
-		std::cerr << e.what() << std::endl;
+		std::cerr << e.what() << '\n';
 		error = true;
 	}
 	m_didEnd = m_didEnd || scen->isDone();

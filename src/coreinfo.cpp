@@ -4,6 +4,8 @@
 #include "data.h"
 #include "utils.h"
 
+#include <utility>
+
 using namespace std;
 using nlohmann::json;
 
@@ -76,10 +78,12 @@ size_t ramBase(const string& core) {
 void configureData(GameData* data, const string& core) {
 	if (s_cores[core].find("types") != s_cores[core].end()) {
 		vector<Retro::DataType> typesVec;
-		for (const string& type : s_cores[core]["types"]) {
-			typesVec.emplace_back(type);
+		const auto& types = s_cores[core]["types"];
+		typesVec.reserve(types.size());
+		for (const auto& type : types) {
+			typesVec.emplace_back(type.get_ref<const string&>());
 		}
-		data->setTypes(typesVec);
+		data->setTypes(std::move(typesVec));
 	}
 	if (s_cores[core].find("overlay") != s_cores[core].end()) {
 		const auto& overlay = s_cores[core]["overlay"];
@@ -115,6 +119,7 @@ bool loadCoreInfo(const string& jsonData) {
 
 vector<string> cores() {
 	vector<string> c;
+	c.reserve(s_coreToLib.size());
 	for (const auto& core : s_coreToLib) {
 		c.emplace_back(core.first);
 	}
@@ -123,6 +128,7 @@ vector<string> cores() {
 
 vector<string> extensions() {
 	vector<string> e;
+	e.reserve(s_extensionToCore.size());
 	for (const auto& ext : s_extensionToCore) {
 		e.emplace_back(ext.first);
 	}

@@ -25,7 +25,7 @@ std::ostream& operator<<(std::ostream& o, const TypedSearchResult& result) {
 TEST(Search, LargeUnchangedRam) {
 	// Dreamcast RAM and type list. Expanding all these rows would take 26 GiB.
 	const size_t base = 0xC000000;
-	const size_t size = 16 * 1024 * 1024;
+	const size_t size = size_t{ 16 } * 1024 * 1024;
 	vector<uint8_t> ram(size);
 	AddressSpace mem;
 	mem.addBlock(base, size, ram.data());
@@ -950,6 +950,7 @@ TEST_P(DeltaTest, Delta) {
 	}
 
 	vector<SearchResult> halfResults;
+	halfResults.reserve(param.results.size());
 	for (const auto& result : param.results) {
 		halfResults.emplace_back(result.first);
 	}

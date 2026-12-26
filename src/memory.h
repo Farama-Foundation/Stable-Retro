@@ -44,7 +44,7 @@ public:
 
 	T& operator[](size_t);
 	const T& operator[](size_t) const;
-	MemoryView<T>& operator=(MemoryView<T>&&);
+	MemoryView<T>& operator=(MemoryView<T>&&) noexcept;
 
 	void* offset(size_t);
 	const void* offset(size_t) const;
@@ -212,7 +212,7 @@ const T& MemoryView<T>::operator[](size_t index) const {
 }
 
 template<typename T>
-MemoryView<T>& MemoryView<T>::operator=(MemoryView<T>&& other) {
+MemoryView<T>& MemoryView<T>::operator=(MemoryView<T>&& other) noexcept {
 	close();
 	m_buffer = other.m_buffer;
 	m_backingFd = other.m_backingFd;
@@ -446,7 +446,7 @@ public:
 	uint8_t operator[](size_t) const;
 	int64_t operator[](const Variable&) const;
 
-	AddressSpace& operator=(AddressSpace&&);
+	AddressSpace& operator=(AddressSpace&&) = default;
 
 private:
 	static const DataType s_type;

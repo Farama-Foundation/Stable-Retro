@@ -14,7 +14,7 @@ public:
 		G8
 	};
 
-	Image() {}
+	Image() = default;
 	Image(Format, const void* in, size_t w, size_t h, size_t stride);
 	Image(Format, void* in, size_t w, size_t h, size_t stride);
 	Image(const Image&) = default;
@@ -32,9 +32,9 @@ private:
 
 	const void* m_constBuffer = nullptr;
 	void* m_buffer = nullptr;
-	size_t m_w;
-	size_t m_h;
-	size_t m_stride;
-	Format m_format;
+	size_t m_w = 0;
+	size_t m_h = 0;
+	size_t m_stride = 0;
+	Format m_format{};
 };
 }

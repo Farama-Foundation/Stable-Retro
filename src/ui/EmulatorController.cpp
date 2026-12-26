@@ -530,7 +530,7 @@ void EmulatorController::runOnce() {
 	                    m_screen.constBits() != static_cast<const uchar*>(m_re.getImageData()) ||
 	                    m_crop != crop || rotationChanged;
 	if (needsRefresh) {
-		QImage::Format format = QImage::Format_RGB16;
+		QImage::Format format;
 		switch (m_re.getImageDepth()) {
 		case 32:
 			// Check if this is from HW render (RGBA) vs software render (RGB32/BGRX)
@@ -542,6 +542,7 @@ void EmulatorController::runOnce() {
 			}
 			break;
 		case 16:
+		default:
 			format = QImage::Format_RGB16;
 			break;
 		case 15:

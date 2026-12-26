@@ -39,8 +39,9 @@ QVariant GameDataModel::headerData(int section, Qt::Orientation orientation, int
 		return tr("Type");
 	case 4:
 		return tr("Mask");
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 QVariant GameDataModel::data(const QModelIndex& index, int role) const {
@@ -79,6 +80,8 @@ QVariant GameDataModel::data(const QModelIndex& index, int role) const {
 			}
 		}
 		break;
+	default:
+		break;
 	}
 	if (role != Qt::DisplayRole && role != Qt::EditRole) {
 		return QVariant();
@@ -99,8 +102,9 @@ QVariant GameDataModel::data(const QModelIndex& index, int role) const {
 		return QString(var.type.type);
 	case 4:
 		return var.mask != UINT64_MAX ? QString::number(var.mask, 2) : tr("None");
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 bool GameDataModel::setData(const QModelIndex& index, const QVariant& value, int role) {
@@ -128,6 +132,7 @@ bool GameDataModel::setData(const QModelIndex& index, const QVariant& value, int
 		try {
 			m_data->lookupValue(variable) = value.toLongLong();
 		} catch (...) {
+			return false;
 		}
 		break;
 	case 2:
@@ -142,6 +147,7 @@ bool GameDataModel::setData(const QModelIndex& index, const QVariant& value, int
 				m_data->setVariable(variable, Variable{ value.toString().toStdString(), var.address, var.mask });
 			}
 		} catch (...) {
+			return false;
 		}
 		break;
 	case 4:

@@ -28,8 +28,9 @@ QVariant CheatModel::headerData(int section, Qt::Orientation orientation, int ro
 		return tr("Cheat");
 	case 2:
 		return tr("Enabled");
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 QVariant CheatModel::data(const QModelIndex& index, int role) const {
@@ -45,8 +46,9 @@ QVariant CheatModel::data(const QModelIndex& index, int role) const {
 		return m_cheats[index.row()].name;
 	case 1:
 		return m_cheats[index.row()].value;
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 bool CheatModel::setData(const QModelIndex& index, const QVariant& value, int role) {
@@ -54,8 +56,7 @@ bool CheatModel::setData(const QModelIndex& index, const QVariant& value, int ro
 		return false;
 	}
 
-	switch (index.column()) {
-	case 2:
+	if (index.column() == 2) {
 		m_cheats[index.row()].enabled = value == Qt::Checked;
 		m_controller->enableCheat(index.row(), value == Qt::Checked);
 		return true;

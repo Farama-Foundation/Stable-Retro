@@ -55,7 +55,9 @@ string drillUp(const vector<string>& targets, const string& fail, const string& 
 	while (!path.empty() && path != "/") {
 		for (const auto& target : targets) {
 			struct stat statbuf;
-			string testPath = path + "/" + target;
+			string testPath = path;
+			testPath += '/';
+			testPath += target;
 			if (stat(testPath.c_str(), &statbuf) == 0 && S_ISDIR(statbuf.st_mode)) {
 				return testPath;
 			}
