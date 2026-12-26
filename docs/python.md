@@ -124,7 +124,9 @@ paddles in `Pong-Atari2600`:
 
 For simultaneous multiplayer with a separate agent controlling each player,
 install `stable-retro[pettingzoo]` and import `stable_retro.pettingzoo` to
-register the environment:
+register the environment. Create it with `pettingzoo.make` using the Parallel
+API. If you previously called `RetroParallelEnv` directly, pass the same
+options to `pettingzoo.make` with `game` as a keyword argument.
 
 ```python
 import pettingzoo
