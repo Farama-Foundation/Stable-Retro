@@ -368,6 +368,8 @@ def _play(movie, args, monitor_csv):
         info_file = basename + ".json"
     if args.npy_actions:
         npy_file = basename + ".npz"
+    # Set here: spawned worker processes do not inherit changes made in main().
+    retro.data.add_integrations(retro.data.Integrations.ALL)
     while True:
         emulator = None
         try:
@@ -421,8 +423,6 @@ def main(argv=sys.argv[1:]):
         choices=["mp4", "mp4rgb", "png", "ffv1"],
     )
     args = parser.parse_args(argv)
-    retro.data.add_integrations(retro.data.Integrations.ALL)
-
     if args.csv_out:
         m0 = retro.Movie(args.movies[0])
         game = m0.get_game()
