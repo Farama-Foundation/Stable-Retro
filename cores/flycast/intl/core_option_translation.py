@@ -22,6 +22,8 @@ import sys
 import json
 import urllib.request as req
 import shutil
+import tempfile
+import zipfile
 
 # LANG_CODE_TO_R_LANG = {'_ar': 'RETRO_LANGUAGE_ARABIC',
 #                        '_ast': 'RETRO_LANGUAGE_ASTURIAN',
@@ -380,20 +382,15 @@ def get_crowdin_client(dir_path: str) -> str:
 
    if not os.path.isfile(jar_path):
       print('Downloading crowdin-cli.jar')
-      crowdin_cli_file = os.path.join(dir_path, 'crowdin-cli.zip')
-      crowdin_cli_url = 'https://downloads.crowdin.com/cli/v3/crowdin-cli.zip'
-      req.urlretrieve(crowdin_cli_url, crowdin_cli_file)
-      import zipfile
-      with zipfile.ZipFile(crowdin_cli_file, 'r') as zip_ref:
-         jar_dir = zip_ref.namelist()[0]
-         for file in zip_ref.namelist():
-            if file.endswith(jar_name):
-               jar_file = file
-               break
-         zip_ref.extract(jar_file)
-         os.rename(jar_file, jar_path)
-         os.remove(crowdin_cli_file)
-         shutil.rmtree(jar_dir)
+      # Copy only the JAR into our cache, independent of the archive layout.
+      with tempfile.TemporaryDirectory(dir=dir_path) as tmp:
+         archive = os.path.join(tmp, 'crowdin-cli.zip')
+         req.urlretrieve('https://downloads.crowdin.com/cli/v3/crowdin-cli.zip', archive)
+         with zipfile.ZipFile(archive) as cli:
+            member = next(name for name in cli.namelist() if os.path.basename(name) == jar_name)
+            with cli.open(member) as src, open(os.path.join(tmp, jar_name), 'wb') as dest:
+               shutil.copyfileobj(src, dest)
+         os.replace(os.path.join(tmp, jar_name), jar_path)
    return jar_path
 
 
