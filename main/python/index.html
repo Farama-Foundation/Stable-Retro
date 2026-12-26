@@ -555,7 +555,9 @@ paddles in <code class="docutils literal notranslate"><span class="pre">Pong-Ata
 <h3>PettingZoo<a class="headerlink" href="#pettingzoo" title="Link to this heading">¶</a></h3>
 <p>For simultaneous multiplayer with a separate agent controlling each player,
 install <code class="docutils literal notranslate"><span class="pre">stable-retro[pettingzoo]</span></code> and import <code class="docutils literal notranslate"><span class="pre">stable_retro.pettingzoo</span></code> to
-register the environment:</p>
+register the environment. Create it with <code class="docutils literal notranslate"><span class="pre">pettingzoo.make</span></code> using the Parallel
+API. If you previously called <code class="docutils literal notranslate"><span class="pre">RetroParallelEnv</span></code> directly, pass the same
+options to <code class="docutils literal notranslate"><span class="pre">pettingzoo.make</span></code> with <code class="docutils literal notranslate"><span class="pre">game</span></code> as a keyword argument.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pettingzoo</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">stable_retro.pettingzoo</span>
 
