@@ -10,7 +10,7 @@ import pytest
 import stable_retro as retro
 
 pettingzoo = pytest.importorskip("pettingzoo", minversion="1.27.0")
-import_module("stable_retro.pettingzoo")
+integration = import_module("stable_retro.pettingzoo")
 
 FIXTURES = Path(__file__).parents[1]
 
@@ -42,6 +42,13 @@ def make_env(monkeypatch, tmp_path):
         )
 
     return make
+
+
+def test_registry_only():
+    env_id = "stable-retro/Retro-v0"
+    assert not hasattr(integration, "RetroParallelEnv")
+    assert env_id not in pettingzoo.aec_registry
+    assert env_id in pettingzoo.parallel_registry
 
 
 def test_parallel_api(make_env):

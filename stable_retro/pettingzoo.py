@@ -22,7 +22,7 @@ def _fit_frame(frame, shape):
     return frame[rows[:, None], cols]
 
 
-class RetroParallelEnv(ParallelEnv, EzPickle):
+class _RetroParallelEnv(ParallelEnv, EzPickle):
     """Expose each controller of a single RetroEnv as a PettingZoo agent.
 
     Experimental ``analog=True`` gives each agent its own buttons and sticks.
@@ -161,7 +161,7 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
     def _combine_actions(space, actions):
         if isinstance(space, spaces.Dict):
             return {
-                key: RetroParallelEnv._combine_actions(
+                key: _RetroParallelEnv._combine_actions(
                     subspace,
                     [a[key] for a in actions],
                 )
@@ -207,4 +207,8 @@ class RetroParallelEnv(ParallelEnv, EzPickle):
         self._env.close()
 
 
-register("parallel", RetroParallelEnv.metadata["name"], entry_point=RetroParallelEnv)
+register(
+    "parallel",
+    _RetroParallelEnv.metadata["name"],
+    entry_point="stable_retro.pettingzoo:_RetroParallelEnv",
+)
