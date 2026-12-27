@@ -19,6 +19,7 @@ classifiers = [
 ]
 dependencies = [
 	"gymnasium>=1.0.0",
+	"numpy>=2.0",
 	"pyglet>=2.1.2,<3",
 	"farama-notifications>=0.0.1",
 ]
