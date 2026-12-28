@@ -10,6 +10,8 @@
 #include "json.hpp"
 
 #include <fstream>
+#include <stdexcept>
+#include <utility>
 
 using namespace Retro;
 using namespace std;
@@ -132,8 +134,8 @@ bool GameData::save(ostream* file) const {
 	manifest["info"] = info;
 	try {
 		file->width(2);
-		*file << manifest;
-		*file << endl;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}
@@ -171,8 +173,8 @@ void GameData::updateRam() {
 	m_cloneMem.clone(m_mem);
 }
 
-void GameData::setTypes(const vector<DataType> types) {
-	m_types = vector<DataType>(types);
+void GameData::setTypes(vector<DataType> types) {
+	m_types = std::move(types);
 }
 
 void GameData::setButtons(const vector<string>& buttons) {
@@ -240,7 +242,9 @@ unordered_map<string, Datum> GameData::lookupAll() {
 	for (auto var = m_vars.cbegin(); var != m_vars.cend(); ++var) {
 		try {
 			data.emplace(var->first, m_mem[var->second]);
-		} catch (...) {
+		} catch (const std::out_of_range&) {
+			// Skip variables outside the currently mapped memory.
+			continue;
 		}
 	}
 	for (auto var = m_customVars.cbegin(); var != m_customVars.cend(); ++var) {
@@ -254,7 +258,9 @@ unordered_map<string, int64_t> GameData::lookupAll() const {
 	for (auto var = m_vars.cbegin(); var != m_vars.cend(); ++var) {
 		try {
 			data.emplace(var->first, m_mem[var->second]);
-		} catch (...) {
+		} catch (const std::out_of_range&) {
+			// Skip variables outside the currently mapped memory.
+			continue;
 		}
 	}
 	for (auto var = m_customVars.cbegin(); var != m_customVars.cend(); ++var) {
@@ -352,6 +358,7 @@ size_t GameData::numSearches() const {
 
 vector<string> GameData::listSearches() const {
 	vector<string> names;
+	names.reserve(m_searches.size());
 	for (const auto& search : m_searches) {
 		names.emplace_back(search.first);
 	}
@@ -414,23 +421,18 @@ void loadReward(const json& reward, Scenario& scen, int player) {
 	const auto& vars = reward.find("variables");
 	if (vars != reward.cend()) {
 		for (auto var = vars->cbegin(); var != vars->cend(); ++var) {
-			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA),
-											 Scenario::op(find<string>(*var, "op")),
-											 find<int64_t>(*var, "reference"),
-											 find<float>(*var, "reward"),
-											 find<float>(*var, "penalty") }, player);
+			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA), Scenario::op(find<string>(*var, "op")), find<int64_t>(*var, "reference"), find<float>(*var, "reward"), find<float>(*var, "penalty") }, player);
 		}
 	}
 
 	const auto& time = reward.find("time");
 	if (time != reward.cend()) {
-		scen.setRewardTime({
-			Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
-			Scenario::op(find<string>(*time, "op")),
-			find<int64_t>(*time, "reference"),
-			find<float>(*time, "reward"),
-			find<float>(*time, "penalty")
-		}, player);
+		scen.setRewardTime({ Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
+							   Scenario::op(find<string>(*time, "op")),
+							   find<int64_t>(*time, "reference"),
+							   find<float>(*time, "reward"),
+							   find<float>(*time, "penalty") },
+			player);
 	}
 
 	const auto& script = reward.find("script");
@@ -754,8 +756,8 @@ bool Scenario::save(ostream* file) const {
 
 	try {
 		file->width(2);
-		*file << manifest;
-		*file << endl;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}

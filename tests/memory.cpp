@@ -206,7 +206,7 @@ TEST(DataTypeShift, 8) {
 }
 
 TEST(DataTypeDecode, x00) {
-	uint8_t mem[] { 0x00 };
+	uint8_t mem[]{ 0x00 };
 	EXPECT_EQ(DataType("|i1").decode(mem), 0);
 	EXPECT_EQ(DataType("|u1").decode(mem), 0);
 	EXPECT_EQ(DataType("|d1").decode(mem), 0);
@@ -214,7 +214,7 @@ TEST(DataTypeDecode, x00) {
 }
 
 TEST(DataTypeDecode, x01) {
-	uint8_t mem[] { 0x01 };
+	uint8_t mem[]{ 0x01 };
 	EXPECT_EQ(DataType("|i1").decode(mem), 1);
 	EXPECT_EQ(DataType("|u1").decode(mem), 1);
 	EXPECT_EQ(DataType("|d1").decode(mem), 1);
@@ -222,7 +222,7 @@ TEST(DataTypeDecode, x01) {
 }
 
 TEST(DataTypeDecode, x10) {
-	uint8_t mem[] { 0x10 };
+	uint8_t mem[]{ 0x10 };
 	EXPECT_EQ(DataType("|i1").decode(mem), 16);
 	EXPECT_EQ(DataType("|u1").decode(mem), 16);
 	EXPECT_EQ(DataType("|d1").decode(mem), 10);
@@ -230,7 +230,7 @@ TEST(DataTypeDecode, x10) {
 }
 
 TEST(DataTypeDecode, x11) {
-	uint8_t mem[] { 0x11 };
+	uint8_t mem[]{ 0x11 };
 	EXPECT_EQ(DataType("|i1").decode(mem), 17);
 	EXPECT_EQ(DataType("|u1").decode(mem), 17);
 	EXPECT_EQ(DataType("|d1").decode(mem), 11);
@@ -238,7 +238,7 @@ TEST(DataTypeDecode, x11) {
 }
 
 TEST(DataTypeDecode, x80) {
-	uint8_t mem[] { 0x80 };
+	uint8_t mem[]{ 0x80 };
 	EXPECT_EQ(DataType("|i1").decode(mem), -128);
 	EXPECT_EQ(DataType("|u1").decode(mem), 128);
 	EXPECT_EQ(DataType("|d1").decode(mem), 80);
@@ -246,7 +246,7 @@ TEST(DataTypeDecode, x80) {
 }
 
 TEST(DataTypeDecode, xFF) {
-	uint8_t mem[] { 0xFF };
+	uint8_t mem[]{ 0xFF };
 	EXPECT_EQ(DataType("|i1").decode(mem), -1);
 	EXPECT_EQ(DataType("|u1").decode(mem), 255);
 	EXPECT_EQ(DataType("|d1").decode(mem), 55);
@@ -254,7 +254,7 @@ TEST(DataTypeDecode, xFF) {
 }
 
 TEST(DataTypeDecode, x0000) {
-	uint8_t mem[] { 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0);
 	EXPECT_EQ(DataType(">d2").decode(mem), 0);
@@ -266,7 +266,7 @@ TEST(DataTypeDecode, x0000) {
 }
 
 TEST(DataTypeDecode, x0001) {
-	uint8_t mem[] { 0x00, 0x01 };
+	uint8_t mem[]{ 0x00, 0x01 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 1);
 	EXPECT_EQ(DataType(">u2").decode(mem), 1);
 	EXPECT_EQ(DataType(">d2").decode(mem), 1);
@@ -278,7 +278,7 @@ TEST(DataTypeDecode, x0001) {
 }
 
 TEST(DataTypeDecode, x0010) {
-	uint8_t mem[] { 0x00, 0x10 };
+	uint8_t mem[]{ 0x00, 0x10 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x10);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x10);
 	EXPECT_EQ(DataType(">d2").decode(mem), 10);
@@ -290,7 +290,7 @@ TEST(DataTypeDecode, x0010) {
 }
 
 TEST(DataTypeDecode, x0080) {
-	uint8_t mem[] { 0x00, 0x80 };
+	uint8_t mem[]{ 0x00, 0x80 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">d2").decode(mem), 80);
@@ -302,7 +302,7 @@ TEST(DataTypeDecode, x0080) {
 }
 
 TEST(DataTypeDecode, x0100) {
-	uint8_t mem[] { 0x01, 0x00 };
+	uint8_t mem[]{ 0x01, 0x00 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">d2").decode(mem), 100);
@@ -314,7 +314,7 @@ TEST(DataTypeDecode, x0100) {
 }
 
 TEST(DataTypeDecode, x1000) {
-	uint8_t mem[] { 0x10, 0x00 };
+	uint8_t mem[]{ 0x10, 0x00 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x1000);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x1000);
 	EXPECT_EQ(DataType(">d2").decode(mem), 1000);
@@ -326,7 +326,7 @@ TEST(DataTypeDecode, x1000) {
 }
 
 TEST(DataTypeDecode, x8000) {
-	uint8_t mem[] { 0x80, 0x00 };
+	uint8_t mem[]{ 0x80, 0x00 };
 	EXPECT_EQ(DataType(">i2").decode(mem), (int16_t) 0x8000);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x8000);
 	EXPECT_EQ(DataType(">d2").decode(mem), 8000);
@@ -338,7 +338,7 @@ TEST(DataTypeDecode, x8000) {
 }
 
 TEST(DataTypeDecode, x0101) {
-	uint8_t mem[] { 0x01, 0x01 };
+	uint8_t mem[]{ 0x01, 0x01 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x101);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x101);
 	EXPECT_EQ(DataType(">d2").decode(mem), 101);
@@ -350,7 +350,7 @@ TEST(DataTypeDecode, x0101) {
 }
 
 TEST(DataTypeDecode, x0110) {
-	uint8_t mem[] { 0x01, 0x10 };
+	uint8_t mem[]{ 0x01, 0x10 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x110);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x110);
 	EXPECT_EQ(DataType(">d2").decode(mem), 110);
@@ -362,7 +362,7 @@ TEST(DataTypeDecode, x0110) {
 }
 
 TEST(DataTypeDecode, x0180) {
-	uint8_t mem[] { 0x01, 0x80 };
+	uint8_t mem[]{ 0x01, 0x80 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x180);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x180);
 	EXPECT_EQ(DataType(">d2").decode(mem), 180);
@@ -374,7 +374,7 @@ TEST(DataTypeDecode, x0180) {
 }
 
 TEST(DataTypeDecode, x0888) {
-	uint8_t mem[] { 0x08, 0x88 };
+	uint8_t mem[]{ 0x08, 0x88 };
 	EXPECT_EQ(DataType(">i2").decode(mem), 0x888);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x888);
 	EXPECT_EQ(DataType(">d2").decode(mem), 888);
@@ -386,7 +386,7 @@ TEST(DataTypeDecode, x0888) {
 }
 
 TEST(DataTypeDecode, x8001) {
-	uint8_t mem[] { 0x80, 0x01 };
+	uint8_t mem[]{ 0x80, 0x01 };
 	EXPECT_EQ(DataType(">i2").decode(mem), (int16_t) 0x8001);
 	EXPECT_EQ(DataType(">u2").decode(mem), 0x8001);
 	EXPECT_EQ(DataType(">d2").decode(mem), 8001);
@@ -398,7 +398,7 @@ TEST(DataTypeDecode, x8001) {
 }
 
 TEST(DataTypeDecode, x000000) {
-	uint8_t mem[] { 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 0);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0);
 	EXPECT_EQ(DataType(">d3").decode(mem), 0);
@@ -410,7 +410,7 @@ TEST(DataTypeDecode, x000000) {
 }
 
 TEST(DataTypeDecode, x000001) {
-	uint8_t mem[] { 0x00, 0x00, 0x01 };
+	uint8_t mem[]{ 0x00, 0x00, 0x01 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 1);
 	EXPECT_EQ(DataType(">u3").decode(mem), 1);
 	EXPECT_EQ(DataType(">d3").decode(mem), 1);
@@ -422,7 +422,7 @@ TEST(DataTypeDecode, x000001) {
 }
 
 TEST(DataTypeDecode, x000080) {
-	uint8_t mem[] { 0x00, 0x00, 0x80 };
+	uint8_t mem[]{ 0x00, 0x00, 0x80 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">d3").decode(mem), 80);
@@ -434,7 +434,7 @@ TEST(DataTypeDecode, x000080) {
 }
 
 TEST(DataTypeDecode, x000100) {
-	uint8_t mem[] { 0x00, 0x01, 0x00 };
+	uint8_t mem[]{ 0x00, 0x01, 0x00 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">d3").decode(mem), 100);
@@ -446,7 +446,7 @@ TEST(DataTypeDecode, x000100) {
 }
 
 TEST(DataTypeDecode, x008000) {
-	uint8_t mem[] { 0x00, 0x80, 0x00 };
+	uint8_t mem[]{ 0x00, 0x80, 0x00 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 0x8000);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0x8000);
 	EXPECT_EQ(DataType(">d3").decode(mem), 8000);
@@ -458,7 +458,7 @@ TEST(DataTypeDecode, x008000) {
 }
 
 TEST(DataTypeDecode, x010000) {
-	uint8_t mem[] { 0x01, 0x00, 0x00 };
+	uint8_t mem[]{ 0x01, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i3").decode(mem), 0x10000);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0x10000);
 	EXPECT_EQ(DataType(">d3").decode(mem), 10000);
@@ -470,7 +470,7 @@ TEST(DataTypeDecode, x010000) {
 }
 
 TEST(DataTypeDecode, x800000) {
-	uint8_t mem[] { 0x80, 0x00, 0x00 };
+	uint8_t mem[]{ 0x80, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i3").decode(mem), -0x800000);
 	EXPECT_EQ(DataType(">u3").decode(mem), 0x800000);
 	EXPECT_EQ(DataType(">d3").decode(mem), 800000);
@@ -482,7 +482,7 @@ TEST(DataTypeDecode, x800000) {
 }
 
 TEST(DataTypeDecode, x00000000) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0);
 	EXPECT_EQ(DataType(">d4").decode(mem), 0);
@@ -502,7 +502,7 @@ TEST(DataTypeDecode, x00000000) {
 }
 
 TEST(DataTypeDecode, x00000001) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x01 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x01 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 1);
 	EXPECT_EQ(DataType(">u4").decode(mem), 1);
 	EXPECT_EQ(DataType(">d4").decode(mem), 1);
@@ -522,7 +522,7 @@ TEST(DataTypeDecode, x00000001) {
 }
 
 TEST(DataTypeDecode, x00000080) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x80 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x80 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">d4").decode(mem), 80);
@@ -538,7 +538,7 @@ TEST(DataTypeDecode, x00000080) {
 }
 
 TEST(DataTypeDecode, x00000100) {
-	uint8_t mem[] { 0x00, 0x00, 0x01, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00, 0x01, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x100);
 	EXPECT_EQ(DataType(">d4").decode(mem), 100);
@@ -558,7 +558,7 @@ TEST(DataTypeDecode, x00000100) {
 }
 
 TEST(DataTypeDecode, x00000180) {
-	uint8_t mem[] { 0x00, 0x00, 0x01, 0x80 };
+	uint8_t mem[]{ 0x00, 0x00, 0x01, 0x80 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x180);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x180);
 	EXPECT_EQ(DataType(">d4").decode(mem), 180);
@@ -578,7 +578,7 @@ TEST(DataTypeDecode, x00000180) {
 }
 
 TEST(DataTypeDecode, x00008000) {
-	uint8_t mem[] { 0x00, 0x00, 0x80, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00, 0x80, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x8000);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x8000);
 	EXPECT_EQ(DataType(">d4").decode(mem), 8000);
@@ -594,7 +594,7 @@ TEST(DataTypeDecode, x00008000) {
 }
 
 TEST(DataTypeDecode, x00008001) {
-	uint8_t mem[] { 0x00, 0x00, 0x80, 0x01 };
+	uint8_t mem[]{ 0x00, 0x00, 0x80, 0x01 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x8001);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x8001);
 	EXPECT_EQ(DataType(">d4").decode(mem), 8001);
@@ -610,7 +610,7 @@ TEST(DataTypeDecode, x00008001) {
 }
 
 TEST(DataTypeDecode, x00010000) {
-	uint8_t mem[] { 0x00, 0x01, 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x01, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x10000);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x10000);
 	EXPECT_EQ(DataType(">d4").decode(mem), 10000);
@@ -626,7 +626,7 @@ TEST(DataTypeDecode, x00010000) {
 }
 
 TEST(DataTypeDecode, x00010080) {
-	uint8_t mem[] { 0x00, 0x01, 0x00, 0x80 };
+	uint8_t mem[]{ 0x00, 0x01, 0x00, 0x80 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x10080);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x10080);
 	EXPECT_EQ(DataType(">d4").decode(mem), 10080);
@@ -642,7 +642,7 @@ TEST(DataTypeDecode, x00010080) {
 }
 
 TEST(DataTypeDecode, x00018000) {
-	uint8_t mem[] { 0x00, 0x01, 0x80, 0x00 };
+	uint8_t mem[]{ 0x00, 0x01, 0x80, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x18000);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x18000);
 	EXPECT_EQ(DataType(">d4").decode(mem), 18000);
@@ -658,7 +658,7 @@ TEST(DataTypeDecode, x00018000) {
 }
 
 TEST(DataTypeDecode, x00018001) {
-	uint8_t mem[] { 0x00, 0x01, 0x80, 0x01 };
+	uint8_t mem[]{ 0x00, 0x01, 0x80, 0x01 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x18001);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x18001);
 	EXPECT_EQ(DataType(">d4").decode(mem), 18001);
@@ -674,7 +674,7 @@ TEST(DataTypeDecode, x00018001) {
 }
 
 TEST(DataTypeDecode, x00800000) {
-	uint8_t mem[] { 0x00, 0x80, 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x80, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), 0x800000);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x800000);
 	EXPECT_EQ(DataType(">d4").decode(mem), 800000);
@@ -690,7 +690,7 @@ TEST(DataTypeDecode, x00800000) {
 }
 
 TEST(DataTypeDecode, x80000000) {
-	uint8_t mem[] { 0x80, 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x80, 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i4").decode(mem), (int32_t) 0x80000000);
 	EXPECT_EQ(DataType(">u4").decode(mem), 0x80000000);
 	EXPECT_EQ(DataType(">d4").decode(mem), 80000000);
@@ -706,7 +706,7 @@ TEST(DataTypeDecode, x80000000) {
 }
 
 TEST(DataTypeDecode, x0000000000) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i5").decode(mem), 0);
 	EXPECT_EQ(DataType(">u5").decode(mem), 0);
 	EXPECT_EQ(DataType(">d5").decode(mem), 0);
@@ -718,7 +718,7 @@ TEST(DataTypeDecode, x0000000000) {
 }
 
 TEST(DataTypeDecode, x0000000001) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x00, 0x01 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x00, 0x01 };
 	EXPECT_EQ(DataType(">i5").decode(mem), 1);
 	EXPECT_EQ(DataType(">u5").decode(mem), 1);
 	EXPECT_EQ(DataType(">d5").decode(mem), 1);
@@ -730,7 +730,7 @@ TEST(DataTypeDecode, x0000000001) {
 }
 
 TEST(DataTypeDecode, x0000000080) {
-	uint8_t mem[] { 0x00, 0x00, 0x00, 0x00, 0x80 };
+	uint8_t mem[]{ 0x00, 0x00, 0x00, 0x00, 0x80 };
 	EXPECT_EQ(DataType(">i5").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">u5").decode(mem), 0x80);
 	EXPECT_EQ(DataType(">d5").decode(mem), 80);
@@ -740,7 +740,7 @@ TEST(DataTypeDecode, x0000000080) {
 }
 
 TEST(DataTypeDecode, x0100000000) {
-	uint8_t mem[] { 0x01, 0x00, 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x01, 0x00, 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i5").decode(mem), 0x100000000);
 	EXPECT_EQ(DataType(">u5").decode(mem), 0x100000000);
 	EXPECT_EQ(DataType(">d5").decode(mem), 100000000);
@@ -752,7 +752,7 @@ TEST(DataTypeDecode, x0100000000) {
 }
 
 TEST(DataTypeDecode, x8000000000) {
-	uint8_t mem[] { 0x80, 0x00, 0x00, 0x00, 0x00 };
+	uint8_t mem[]{ 0x80, 0x00, 0x00, 0x00, 0x00 };
 	EXPECT_EQ(DataType(">i5").decode(mem), -0x8000000000);
 	EXPECT_EQ(DataType(">u5").decode(mem), 0x8000000000);
 	EXPECT_EQ(DataType(">d5").decode(mem), 8000000000);
@@ -762,7 +762,7 @@ TEST(DataTypeDecode, x8000000000) {
 }
 
 TEST(DataTypeEncode, x00) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 0);
 	EXPECT_THAT(mem, ElementsAre(0));
 	DataType("|u1").encode(mem, 0);
@@ -774,7 +774,7 @@ TEST(DataTypeEncode, x00) {
 }
 
 TEST(DataTypeEncode, x01) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 1);
 	EXPECT_THAT(mem, ElementsAre(0x01));
 	DataType("|u1").encode(mem, 1);
@@ -786,7 +786,7 @@ TEST(DataTypeEncode, x01) {
 }
 
 TEST(DataTypeEncode, x10) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 0x10);
 	EXPECT_THAT(mem, ElementsAre(0x10));
 	DataType("|u1").encode(mem, 0x10);
@@ -798,7 +798,7 @@ TEST(DataTypeEncode, x10) {
 }
 
 TEST(DataTypeEncode, x80) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 0x80);
 	EXPECT_THAT(mem, ElementsAre(0x80));
 	DataType("|u1").encode(mem, 0x80);
@@ -810,7 +810,7 @@ TEST(DataTypeEncode, x80) {
 }
 
 TEST(DataTypeEncode, d10) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 10);
 	EXPECT_THAT(mem, ElementsAre(0x0A));
 	DataType("|u1").encode(mem, 10);
@@ -822,7 +822,7 @@ TEST(DataTypeEncode, d10) {
 }
 
 TEST(DataTypeEncode, d80) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, 80);
 	EXPECT_THAT(mem, ElementsAre(0x50));
 	DataType("|u1").encode(mem, 80);
@@ -834,13 +834,13 @@ TEST(DataTypeEncode, d80) {
 }
 
 TEST(DataTypeEncode, dN01) {
-	uint8_t mem[1] {};
+	uint8_t mem[1]{};
 	DataType("|i1").encode(mem, -1);
 	EXPECT_THAT(mem, ElementsAre(0xFF));
 }
 
 TEST(DataTypeEncode, x0000) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0);
 	EXPECT_THAT(mem, ElementsAre(0, 0));
 	DataType(">u2").encode(mem, 0);
@@ -860,7 +860,7 @@ TEST(DataTypeEncode, x0000) {
 }
 
 TEST(DataTypeEncode, x0001) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 1);
 	EXPECT_THAT(mem, ElementsAre(0, 1));
 	DataType(">u2").encode(mem, 1);
@@ -880,7 +880,7 @@ TEST(DataTypeEncode, x0001) {
 }
 
 TEST(DataTypeEncode, x0010) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0x10);
 	EXPECT_THAT(mem, ElementsAre(0, 0x10));
 	DataType(">u2").encode(mem, 0x10);
@@ -900,7 +900,7 @@ TEST(DataTypeEncode, x0010) {
 }
 
 TEST(DataTypeEncode, x0100) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0x100);
 	EXPECT_THAT(mem, ElementsAre(1, 0));
 	DataType(">u2").encode(mem, 0x100);
@@ -920,7 +920,7 @@ TEST(DataTypeEncode, x0100) {
 }
 
 TEST(DataTypeEncode, x0110) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0x110);
 	EXPECT_THAT(mem, ElementsAre(1, 0x10));
 	DataType(">u2").encode(mem, 0x110);
@@ -940,7 +940,7 @@ TEST(DataTypeEncode, x0110) {
 }
 
 TEST(DataTypeEncode, x8000) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0x8000);
 	EXPECT_THAT(mem, ElementsAre(0x80, 0));
 	DataType(">u2").encode(mem, 0x8000);
@@ -960,7 +960,7 @@ TEST(DataTypeEncode, x8000) {
 }
 
 TEST(DataTypeEncode, x8001) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0x8001);
 	EXPECT_THAT(mem, ElementsAre(0x80, 1));
 	DataType(">u2").encode(mem, 0x8001);
@@ -980,7 +980,7 @@ TEST(DataTypeEncode, x8001) {
 }
 
 TEST(DataTypeEncode, xFFFE) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 0xFFFE);
 	EXPECT_THAT(mem, ElementsAre(0xFF, 0xFE));
 	DataType(">u2").encode(mem, 0xFFFE);
@@ -1000,7 +1000,7 @@ TEST(DataTypeEncode, xFFFE) {
 }
 
 TEST(DataTypeEncode, d0010) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 10);
 	EXPECT_THAT(mem, ElementsAre(0, 0x0A));
 	DataType(">u2").encode(mem, 10);
@@ -1020,7 +1020,7 @@ TEST(DataTypeEncode, d0010) {
 }
 
 TEST(DataTypeEncode, d0110) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 110);
 	EXPECT_THAT(mem, ElementsAre(0, 0x6E));
 	DataType(">u2").encode(mem, 110);
@@ -1040,7 +1040,7 @@ TEST(DataTypeEncode, d0110) {
 }
 
 TEST(DataTypeEncode, d1001) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, 1001);
 	EXPECT_THAT(mem, ElementsAre(3, 0xE9));
 	DataType(">u2").encode(mem, 1001);
@@ -1060,7 +1060,7 @@ TEST(DataTypeEncode, d1001) {
 }
 
 TEST(DataTypeEncode, xN0001) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, -1);
 	EXPECT_THAT(mem, ElementsAre(0xFF, 0xFF));
 	DataType("<i2").encode(mem, -1);
@@ -1068,7 +1068,7 @@ TEST(DataTypeEncode, xN0001) {
 }
 
 TEST(DataTypeEncode, xN0100) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, -256);
 	EXPECT_THAT(mem, ElementsAre(0xFF, 0));
 	DataType("<i2").encode(mem, -256);
@@ -1076,7 +1076,7 @@ TEST(DataTypeEncode, xN0100) {
 }
 
 TEST(DataTypeEncode, xN80FF) {
-	uint8_t mem[2] {};
+	uint8_t mem[2]{};
 	DataType(">i2").encode(mem, -32513);
 	EXPECT_THAT(mem, ElementsAre(0x80, 0xFF));
 	DataType("<i2").encode(mem, -32513);
@@ -1084,7 +1084,7 @@ TEST(DataTypeEncode, xN80FF) {
 }
 
 TEST(DataTypeEncode, x000000) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 0));
 	DataType(">u3").encode(mem, 0);
@@ -1104,7 +1104,7 @@ TEST(DataTypeEncode, x000000) {
 }
 
 TEST(DataTypeEncode, x000001) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 1);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 1));
 	DataType(">u3").encode(mem, 1);
@@ -1124,7 +1124,7 @@ TEST(DataTypeEncode, x000001) {
 }
 
 TEST(DataTypeEncode, x000010) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x10);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 0x10));
 	DataType(">u3").encode(mem, 0x10);
@@ -1144,7 +1144,7 @@ TEST(DataTypeEncode, x000010) {
 }
 
 TEST(DataTypeEncode, x000100) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x100);
 	EXPECT_THAT(mem, ElementsAre(0, 1, 0));
 	DataType(">u3").encode(mem, 0x100);
@@ -1164,7 +1164,7 @@ TEST(DataTypeEncode, x000100) {
 }
 
 TEST(DataTypeEncode, x000110) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x110);
 	EXPECT_THAT(mem, ElementsAre(0, 1, 0x10));
 	DataType(">u3").encode(mem, 0x110);
@@ -1176,7 +1176,7 @@ TEST(DataTypeEncode, x000110) {
 }
 
 TEST(DataTypeEncode, x010000) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x10000);
 	EXPECT_THAT(mem, ElementsAre(1, 0, 0));
 	DataType(">u3").encode(mem, 0x10000);
@@ -1196,7 +1196,7 @@ TEST(DataTypeEncode, x010000) {
 }
 
 TEST(DataTypeEncode, x010010) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x10010);
 	EXPECT_THAT(mem, ElementsAre(1, 0, 0x10));
 	DataType(">u3").encode(mem, 0x10010);
@@ -1208,7 +1208,7 @@ TEST(DataTypeEncode, x010010) {
 }
 
 TEST(DataTypeEncode, x010810) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x10810);
 	EXPECT_THAT(mem, ElementsAre(1, 8, 0x10));
 	DataType(">u3").encode(mem, 0x10810);
@@ -1220,7 +1220,7 @@ TEST(DataTypeEncode, x010810) {
 }
 
 TEST(DataTypeEncode, x800000) {
-	uint8_t mem[3] {};
+	uint8_t mem[3]{};
 	DataType(">i3").encode(mem, 0x800000);
 	EXPECT_THAT(mem, ElementsAre(0x80, 0, 0));
 	DataType(">u3").encode(mem, 0x800000);
@@ -1232,7 +1232,7 @@ TEST(DataTypeEncode, x800000) {
 }
 
 TEST(DataTypeEncode, x0000000) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 0, 0));
 	DataType(">u4").encode(mem, 0);
@@ -1268,7 +1268,7 @@ TEST(DataTypeEncode, x0000000) {
 }
 
 TEST(DataTypeEncode, x00000001) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 1);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 0, 1));
 	DataType(">u4").encode(mem, 1);
@@ -1304,7 +1304,7 @@ TEST(DataTypeEncode, x00000001) {
 }
 
 TEST(DataTypeEncode, x00000100) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x100);
 	EXPECT_THAT(mem, ElementsAre(0, 0, 1, 0));
 	DataType(">u4").encode(mem, 0x100);
@@ -1340,7 +1340,7 @@ TEST(DataTypeEncode, x00000100) {
 }
 
 TEST(DataTypeEncode, x00010000) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x10000);
 	EXPECT_THAT(mem, ElementsAre(0, 1, 0, 0));
 	DataType(">u4").encode(mem, 0x10000);
@@ -1376,7 +1376,7 @@ TEST(DataTypeEncode, x00010000) {
 }
 
 TEST(DataTypeEncode, x01000000) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x1000000);
 	EXPECT_THAT(mem, ElementsAre(1, 0, 0, 0));
 	DataType(">u4").encode(mem, 0x1000000);
@@ -1412,7 +1412,7 @@ TEST(DataTypeEncode, x01000000) {
 }
 
 TEST(DataTypeEncode, x01000004) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x1000004);
 	EXPECT_THAT(mem, ElementsAre(1, 0, 0, 4));
 	DataType(">u4").encode(mem, 0x1000004);
@@ -1448,7 +1448,7 @@ TEST(DataTypeEncode, x01000004) {
 }
 
 TEST(DataTypeEncode, x01000304) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x1000304);
 	EXPECT_THAT(mem, ElementsAre(1, 0, 3, 4));
 	DataType(">u4").encode(mem, 0x1000304);
@@ -1468,7 +1468,7 @@ TEST(DataTypeEncode, x01000304) {
 }
 
 TEST(DataTypeEncode, x01020304) {
-	uint8_t mem[4] {};
+	uint8_t mem[4]{};
 	DataType(">i4").encode(mem, 0x1020304);
 	EXPECT_THAT(mem, ElementsAre(1, 2, 3, 4));
 	DataType(">u4").encode(mem, 0x1020304);
