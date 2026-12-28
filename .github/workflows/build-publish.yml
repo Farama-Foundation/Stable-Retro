@@ -53,7 +53,7 @@ jobs:
               print(f"CIBW_SKIP={skip}", file=env)
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.4.0
+        uses: pypa/cibuildwheel@v4.4
         env:
           CIBW_ARCHS_LINUX: ${{ matrix.arch }}
           #CIBW_ARCHS_MACOS: x86_64 arm64 - macos is disabled for a moment
@@ -108,7 +108,7 @@ jobs:
           path: dist
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@v1.14.3
         # To test:
         # with:
         #   repository_url: https://test.pypi.org/legacy/
