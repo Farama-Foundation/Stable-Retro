@@ -1,0 +1,17 @@
+# The vendored JSON reader calls a virtual function in its constructor.
+# The analyzer reports this even with third-party headers filtered out.
+# Allow same-typed coordinates, fixed-width emulator values and static tables.
+Checks: >
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-optin.cplusplus.VirtualCall,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-throwing-static-initialization,
+  performance-*,
+  -performance-enum-size,
+  -performance-type-promotion-in-math-fn
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)(src|tests)/'
+ExcludeHeaderFilterRegex: '(^|/)(cores|third-party)/|(^|/)src/libretro\.h$|_autogen/|/ui_[^/]+\.h$'

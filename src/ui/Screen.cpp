@@ -3,14 +3,14 @@
 #include <QEvent>
 #include <QPainter>
 
-static const GLint _glVertices[] = {
+static const GLint vertices[] = {
 	0, 0,
 	1, 0,
 	1, 1,
 	0, 1
 };
 
-static const GLint _glTexCoords[] = {
+static const GLint texCoords[] = {
 	0, 0,
 	1, 0,
 	1, 1,
@@ -59,8 +59,8 @@ void Screen::setPaused(bool paused) {
 
 void Screen::paintGL() {
 	glClear(GL_COLOR_BUFFER_BIT);
-	glVertexPointer(2, GL_INT, 0, _glVertices);
-	glTexCoordPointer(2, GL_INT, 0, _glTexCoords);
+	glVertexPointer(2, GL_INT, 0, vertices);
+	glTexCoordPointer(2, GL_INT, 0, texCoords);
 	glMatrixMode(GL_TEXTURE);
 	glLoadIdentity();
 	if (m_rotation) {

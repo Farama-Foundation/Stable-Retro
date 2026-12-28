@@ -49,8 +49,9 @@ QVariant SearchResultsModel::headerData(int section, Qt::Orientation orientation
 		return tr("Address");
 	case 2:
 		return tr("Type");
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 QVariant SearchResultsModel::data(const QModelIndex& index, int role) const {
@@ -81,8 +82,9 @@ QVariant SearchResultsModel::data(const QModelIndex& index, int role) const {
 		return QString::number(resultAt(index.row()).address, 16);
 	case 2:
 		return QString::fromLatin1(resultAt(index.row()).type.type);
+	default:
+		return QVariant();
 	}
-	return QVariant();
 }
 
 bool SearchResultsModel::setData(const QModelIndex& index, const QVariant& value, int role) {
@@ -90,8 +92,7 @@ bool SearchResultsModel::setData(const QModelIndex& index, const QVariant& value
 		return false;
 	}
 
-	switch (index.column()) {
-	case 0:
+	if (index.column() == 0) {
 		m_data->lookupValue(resultAt(index.row())) = value.toLongLong();
 		return true;
 	}

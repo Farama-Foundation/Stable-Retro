@@ -22,9 +22,9 @@ public:
 };
 
 struct EmulatorTestParamName {
-    string operator()(const TestParamInfo<EmulatorTestParam>& info) const {
-        return info.param.system;
-   }
+	string operator()(const TestParamInfo<EmulatorTestParam>& info) const {
+		return info.param.system;
+	}
 };
 
 void EmulatorTest::SetUp() {
@@ -74,7 +74,6 @@ TEST_P(EmulatorTest, AutoUnload) {
 		ASSERT_TRUE(e.loadRom("roms/" + param.rom));
 	}
 }
-
 
 TEST_P(EmulatorTest, Unload) {
 	const auto& param = GetParam();

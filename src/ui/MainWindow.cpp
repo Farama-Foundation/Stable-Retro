@@ -9,6 +9,8 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 
+#include <iostream>
+
 #include "coreinfo.h"
 
 #include "ControlsWidget.h"
@@ -208,12 +210,12 @@ MainWindow::MainWindow(QWidget* parent)
 				oldStart = match.capturedEnd();
 			}
 			name.append(oldName.mid(oldStart));
-			name.remove(QRegularExpression("[\\[(]!p?[\\])]")); // Remove goodtools tags
-			name.remove(QRegularExpression("\\([ABCEFGIJRSUW]{1,3}\\)")); // Remove region info
+			name.remove(QRegularExpression("[\\[(]!p?[\\])]"));                                                                                                                          // Remove goodtools tags
+			name.remove(QRegularExpression("\\([ABCEFGIJRSUW]{1,3}\\)"));                                                                                                                // Remove region info
 			name.remove(QRegularExpression("\\((Asia|Australia|Brazil|Canada|China|HongKong|Netherlands|Europe|France|Germany|Italy|Japan|Korea|Russia|Spain|Sweden|USA|World|,)+\\)")); // Remove region info
-			name.remove(QRegularExpression("\\((En|Rev[0-9A-F.]+)\\)")); // Remove language and revision info
-			name.remove(",The"); // Remove trailing 'the'
-			name.remove(QRegularExpression("[()\\[\\]'!+,%^;]")); // Remove extra punctuation
+			name.remove(QRegularExpression("\\((En|Rev[0-9A-F.]+)\\)"));                                                                                                                 // Remove language and revision info
+			name.remove(",The");                                                                                                                                                         // Remove trailing 'the'
+			name.remove(QRegularExpression("[()\\[\\]'!+,%^;]"));                                                                                                                        // Remove extra punctuation
 			name.replace(QRegularExpression("&"), "And");
 			name.replace(QRegularExpression("\\$"), "s");
 			name.append("-" + core);
@@ -469,7 +471,7 @@ void MainWindow::updateScenario() {
 	try {
 		scen->update();
 	} catch (const std::runtime_error& e) {
-		std::cerr << e.what() << std::endl;
+		std::cerr << e.what() << '\n';
 		error = true;
 	}
 	m_didEnd = m_didEnd || scen->isDone();
@@ -483,7 +485,8 @@ void MainWindow::refreshScenario(bool error) {
 	const auto* scen = m_controller->scenario();
 	m_ui->reward->setText(error ? tr("Error") : QString::number(scen->currentReward()));
 	m_ui->cumReward->setText(QString::number(scen->totalReward()));
-	m_ui->done->setText(error ? tr("Error") : scen->isDone() ? tr("Yes") : tr("No"));
+	m_ui->done->setText(error ? tr("Error") : scen->isDone() ? tr("Yes")
+															 : tr("No"));
 	m_ui->didEnd->setText(m_didEnd ? tr("Yes") : tr("No"));
 	m_ui->frame->setText(QString::number(scen->frame()));
 	m_ui->ts->setText(QString::number(scen->timestep()));

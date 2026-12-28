@@ -36,6 +36,7 @@ shared_ptr<ScriptContext> ScriptContext::get(const string& type) {
 
 vector<string> ScriptContext::listContexts() {
 	vector<string> contexts;
+	contexts.reserve(s_scriptContexts.size());
 	for (const auto& context : s_scriptContexts) {
 		contexts.emplace_back(context.first);
 	}
