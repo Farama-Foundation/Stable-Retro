@@ -52,7 +52,7 @@ TEST(GpuNesHost, ProgramRomReadsUseMappedBankAndLatchDataBus) {
 		auto machine = std::unique_ptr<Machine>(new Machine());
 		machine->configure(prg, prgSize, prg + prgSize, 0);
 		for (unsigned addr = 0x8000; addr <= 0xffff; ++addr) {
-			const auto expected = prg[(addr - 0x8000) % prgSize];
+			const auto expected = prg[(addr - 0x8000) & (prgSize - 1)];
 			machine->X.DB = static_cast<unsigned char>(~expected);
 			ASSERT_EQ(machine->x6502_RdMemNorm(addr), expected) << addr;
 			ASSERT_EQ(machine->X.DB, expected) << addr;

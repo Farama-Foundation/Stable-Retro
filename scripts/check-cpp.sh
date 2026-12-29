@@ -16,10 +16,17 @@ case "${1:-}" in
 			-DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF \
 			-DBUILD_UI=ON -DENABLE_HW_RENDER=ON
 		cmake --build build/lint --target gym-retro-integration_autogen
+		# The NES and Atari host tests use generated headers even on a lint
+		# runner with no CUDA toolkit.
+		stella_headers=build/lint/stella-generated
+		python3 cores/gpu/nes/generate_machine.py
+		python3 cores/gpu/atari2600/generate_machine.py "$stella_headers"
 		clang-tidy --verify-config
 		# CMake unconditionally disables the Cap'n Proto serialization target.
 		git ls-files -z -- 'src/*.cpp' 'tests/*.cpp' ':!src/data-capnp.cpp' |
-			xargs -0 -n 1 -P 2 clang-tidy --quiet -p build/lint
+			xargs -0 -n 1 -P 2 clang-tidy --quiet -p build/lint \
+				--extra-arg="-I$PWD/cores/gpu/atari2600" \
+				--extra-arg=-isystem --extra-arg="$PWD/$stella_headers"
 		;;
 	*)
 		echo "Usage: $0 {format|tidy}" >&2

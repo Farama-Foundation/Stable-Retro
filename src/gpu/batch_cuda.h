@@ -14,7 +14,9 @@ namespace Retro {
 namespace Gpu {
 // Python checks this contract before allocating a batch. Bump the version for
 // incompatible changes and add feature bits for independently required APIs.
-enum GpuFeature : unsigned { RepeatCheckpoint = 1u << 0, AudioMixToggle = 1u << 1, NativeGambatteHost = 1u << 2 };
+enum GpuFeature : unsigned { RepeatCheckpoint = 1u << 0,
+	AudioMixToggle = 1u << 1,
+	NativeGambatteHost = 1u << 2 };
 
 inline void bindGpuAbi(pybind11::module_& module, unsigned features = 0) {
 	module.attr("gpu_abi_version") = 1;
@@ -66,8 +68,7 @@ public:
 };
 
 inline pybind11::object deviceView(pybind11::object owner, const void* p, pybind11::tuple shape) {
-	return pybind11::module_::import("stable_retro.gpu.reference").attr("DeviceArray")(
-		std::move(owner), reinterpret_cast<uintptr_t>(p), shape, "|u1");
+	return pybind11::module_::import("stable_retro.gpu.reference").attr("DeviceArray")(std::move(owner), reinterpret_cast<uintptr_t>(p), shape, "|u1");
 }
 
 inline void waitForProducer(const pybind11::dict& interface) {

@@ -141,7 +141,7 @@ private:
 			(attributes.type != cudaMemoryTypeDevice && attributes.type != cudaMemoryTypeManaged))
 			throw std::invalid_argument("CUDA images must belong to the processor device");
 		waitForProducer(interface);
-		return {pointer, imageStride, rowStride};
+		return { pointer, imageStride, rowStride };
 	}
 
 public:

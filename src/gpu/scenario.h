@@ -30,9 +30,11 @@ RETRO_GPU_HD inline int64_t readVariable(const uint8_t* ram, const int64_t* spec
 		case 2:
 			value = value * 10 + (byte & 15) % 10;
 			break;
-		case 3:
-			value = value * 100 + ((byte >> 4) % 10) * 10 + (byte & 15) % 10;
+		case 3: {
+			const int digits = ((byte >> 4) % 10) * 10 + (byte & 15) % 10;
+			value = value * 100 + digits;
 			break;
+		}
 		default:
 			value = value * 256 + byte;
 			break;
@@ -90,8 +92,8 @@ RETRO_GPU_HD inline int64_t measure(const int64_t* term, const int64_t* values, 
 RETRO_GPU_HD inline float reward(const ScenarioProgram& program, const int64_t* values, const int64_t* previous) {
 	float result = 0;
 	for (int i = 0; i < program.rewardCount; ++i) {
-		const float measured = static_cast<float>(measure(program.rewards + i * 4, values, previous));
-		const float weight = program.weights[i * 2 + (measured < 0)];
+		const float measured = static_cast<float>(measure(program.rewards + static_cast<int64_t>(i) * 4, values, previous));
+		const float weight = program.weights[static_cast<int64_t>(i) * 2 + (measured < 0)];
 		// The CPU rounds each product before adding it to the running total.
 #ifdef __CUDA_ARCH__
 		const float term = measured == 0 ? measured : __fmul_rn(measured, weight);
@@ -111,7 +113,7 @@ RETRO_GPU_HD inline bool done(const ScenarioProgram& program, const int64_t* val
 	bool stack[128];
 	int size = 0;
 	for (int i = 0; i < program.doneCount; ++i) {
-		const int64_t* instruction = program.done + i * 6;
+		const int64_t* instruction = program.done + static_cast<int64_t>(i) * 6;
 		if (instruction[0] == 0) {
 			stack[size++] = measure(instruction + 1, values, previous) > 0;
 		} else {

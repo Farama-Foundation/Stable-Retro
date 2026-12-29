@@ -59,11 +59,20 @@ inline py::capsule exportDlpack(py::object view) {
 	const int itemsize = dtype.attr("itemsize").cast<int>();
 	unsigned code;
 	switch (dtype.kind()) {
-	case 'i': code = 0; break;
-	case 'u': code = 1; break;
-	case 'f': code = 2; break;
-	case 'b': code = 6; break;
-	default: throw py::value_error("Unsupported CUDA view dtype");
+	case 'i':
+		code = 0;
+		break;
+	case 'u':
+		code = 1;
+		break;
+	case 'f':
+		code = 2;
+		break;
+	case 'b':
+		code = 6;
+		break;
+	default:
+		throw py::value_error("Unsupported CUDA view dtype");
 	}
 	auto value = std::unique_ptr<dlpack::Owner>(new dlpack::Owner{});
 	value->batch = std::move(view);
@@ -73,12 +82,13 @@ inline py::capsule exportDlpack(py::object view) {
 		if (value->strides.size() != value->shape.size())
 			throw py::value_error("Invalid CUDA view strides");
 		for (auto& stride : value->strides) {
-			if (stride % itemsize) throw py::value_error("Invalid DLPack element stride");
+			if (stride % itemsize)
+				throw py::value_error("Invalid DLPack element stride");
 			stride /= itemsize;
 		}
 	}
-	value->managed.tensor = { reinterpret_cast<void*>(addr), {2, device}, int32_t(value->shape.size()),
-		{uint8_t(code), uint8_t(itemsize * 8), 1}, value->shape.data(),
+	value->managed.tensor = { reinterpret_cast<void*>(addr), { 2, device }, int32_t(value->shape.size()),
+		{ uint8_t(code), uint8_t(itemsize * 8), 1 }, value->shape.data(),
 		value->strides.empty() ? nullptr : value->strides.data(), 0 };
 	value->managed.context = value.get();
 	value->managed.deleter = [](dlpack::Managed* managed) {
