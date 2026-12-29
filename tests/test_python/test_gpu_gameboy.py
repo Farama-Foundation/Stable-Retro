@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +43,27 @@ def digest(rgb, ram):
     result = hashlib.sha256(rgb)
     result.update(ram)
     return result.digest()
+
+
+def test_native_host_preserves_checkpoint_base(monkeypatch):
+    monkeypatch.setitem(sys.modules, "wasmtime", None)
+    native = pytest.importorskip("stable_retro._gb_cuda")
+    rom = (DIAGNOSTICS / "div_timing/test.gb").read_bytes()
+    host = GambatteHost(native.host_module(), rom)
+    host.step(0)
+    base = host.image()
+    # ROM-only batches used this exact arena as the base for v2 page deltas.
+    assert hashlib.sha256(base).hexdigest() == (
+        "af7fc9523ed56812e8ddafaffda8698352bf5710e0b2813ac95d32740f15ae61"
+    )
+    host.step(0)
+    advanced = host.image()
+    with pytest.raises(ValueError, match="arena"):
+        host.set_image(b"")
+    assert host.image() == advanced
+    host.set_image(base)
+    host.step(0)
+    assert host.image() == advanced
 
 
 def actions(seed, frames):
@@ -298,7 +320,6 @@ def test_checkpoint_depends_only_on_current_arenas(native, monkeypatch):
 def test_battlebull_device_view_and_fresh_process(native, cartridge, tmp_path):
     import pickle
     import subprocess
-    import sys
 
     torch = pytest.importorskip("torch")
     with retro.make_vec(GAME, 1) as batch:
@@ -314,6 +335,7 @@ def test_battlebull_device_view_and_fresh_process(native, cartridge, tmp_path):
     code = """
 import hashlib, pickle, sys
 from pathlib import Path
+sys.modules["wasmtime"] = None
 import numpy as np
 import stable_retro as retro
 with retro.make_vec(sys.argv[2], 1) as env:

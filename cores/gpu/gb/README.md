@@ -4,11 +4,11 @@ The CUDA kernel runs Gambatte's SM83, memory bus, MBC1, PPU, joypad, timers, DMA
 
 ## Build and run
 
-Use Linux, CUDA 12 or newer, CMake 3.24 or newer, WASI SDK 25.0 and WABT's wasm2c 1.0.34. Set `WASI_SDK_PREFIX` to the extracted SDK and put `wasm2c` on your path. The Python extra installs Wasmtime for creating each batch and importing CPU states. CMake selects which emulator to compile.
+Use Linux, CUDA 12 or newer, CMake 3.24 or newer, WASI SDK 25.0 and WABT's wasm2c 1.0.34. Set `WASI_SDK_PREFIX` to the extracted SDK and put `wasm2c` on your path. These tools run at build time. The resulting `stable_retro._gb_cuda` extension includes the host loader and the CUDA kernel.
 
 ```sh
 export WASI_SDK_PREFIX=/path/to/wasi-sdk-25.0
-CMAKE_ARGS="-DBUILD_GPU_GB=ON" python -m pip install -e '.[gpu-gameboy]'
+CMAKE_ARGS="-DBUILD_GPU_GB=ON" python -m pip install -e .
 ```
 
 Import your own matching Battle Bull cartridge using the ordinary Stable Retro workflow. The implementation uses a deterministic DMG power-on profile without a boot ROM.
@@ -28,7 +28,7 @@ with retro.make_vec("BattleBull-GameBoy-v0", 32) as batch:
 
 ## State and execution
 
-The build compiles the pinned Gambatte C++ into a wasm32 module. This gives console data a relocatable layout. The generator lowers the frame routine and its reachable callbacks to CUDA C++. Each active CUDA thread advances a console using a private 1 MiB allocation. ROM initialization and legacy state decoding use Wasmtime on the host. Input, CPU instructions, sound timing and pixels advance on the device during gameplay. The separate host diagnostic uses the same module and can be checked against the original native libretro core.
+The build compiles the pinned Gambatte C++ into a wasm32 module. This gives console data a relocatable layout. At build time the generator translates this module twice. Native host code loads the ROM, imports legacy Gambatte states and prepares the initial 1 MiB memory image. The CUDA frame routine uses the same memory offsets and callback indices, so each active CUDA thread can advance a private copy of that image. Input, CPU instructions, sound timing and pixels advance on the device during gameplay. The host diagnostic uses the native translation for frame-by-frame comparisons with the original libretro core.
 
 The scheduler retains Gambatte's sample and frame counters, including calls that repeat the previous video frame. A masked gameplay reset loads the original save state over the selected consoles' current state, preserves the counters and video buffer, and advances one neutral frame. The native ROM-only and MBC1 diagnostics also support hardware reset. For MBC1 with battery RAM the reset preserves each console's private 8 or 32 KiB backing store.
 

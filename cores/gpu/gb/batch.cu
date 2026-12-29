@@ -16,6 +16,8 @@ namespace py = pybind11;
 namespace GambatteCuda {
 #include "module.inc"
 
+void bindHost(py::module_& module);
+
 using Retro::Gpu::check;
 using Retro::Gpu::currentDevice;
 using Retro::Gpu::DeviceStorage;
@@ -124,7 +126,8 @@ public:
 		const bool gameplay = py::len(start) > 0;
 		if (!n || n > 4096)
 			throw py::value_error("Expected 1 to 4096 Game Boy environments");
-		host = py::module_::import("stable_retro.gpu.gameboy").attr("GambatteHost")(py::bytes(reinterpret_cast<const char*>(moduleBytes), sizeof(moduleBytes)), rom, gameplay ? py::object(start) : py::object(py::none()));
+		host = py::module_::import("stable_retro.gpu.gameboy").attr("GambatteHost")(
+			py::none(), rom, gameplay ? py::object(start) : py::object(py::none()));
 		// PyRetroEmulator takes one frame, and RetroEnv takes a second before its first reset.
 		host.attr("step")(0);
 		if (gameplay)
@@ -297,7 +300,8 @@ public:
 	}
 };
 PYBIND11_MODULE(_gb_cuda, m) {
-	Retro::Gpu::bindGpuAbi(m, Retro::Gpu::AudioMixToggle);
+	Retro::Gpu::bindGpuAbi(m, Retro::Gpu::AudioMixToggle | Retro::Gpu::NativeGambatteHost);
+	bindHost(m);
 	m.attr("snapshot_schema") = snapshotSchema;
 	m.attr("game_backend_ready") = true;
 	m.attr("core") = "Gambatte";

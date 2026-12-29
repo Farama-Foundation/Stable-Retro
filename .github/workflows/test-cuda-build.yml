@@ -62,3 +62,16 @@ jobs:
           /usr/bin/cmake --build build --parallel 2 --target \
             stable_retro_gpu_cuda stable_retro_atari2600_cuda stable_retro_gb_cuda \
             stable_retro_genesis_cuda stable_retro_nes_cuda
+
+      - name: Run the native Game Boy loader without a GPU
+        run: |
+          PYTHONPATH=build/stable_retro /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          from _gb_cuda import _Host
+
+          rom = Path("cores/gba/cinema/gb/mooneye-gb/acceptance/div_timing/test.gb")
+          host = _Host(rom.read_bytes(), b"")
+          host.load_start()
+          host.step(0)
+          assert len(host.image()) == 1 << 20
+          PY

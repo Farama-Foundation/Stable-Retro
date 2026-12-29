@@ -1,8 +1,4 @@
-"""Lower the frame entry point of a pinned wasm2c module to CUDA C++.
-
-The guest's virtual calls and PPU state transitions keep their original table
-indices. Only frame-time callbacks are emitted. Host-only callbacks fault.
-"""
+"""Lower the pinned Gambatte wasm32 routines for CPU setup and CUDA gameplay."""
 
 import hashlib
 import re
@@ -25,8 +21,55 @@ def frame_callback(name):
     )
 
 
-def generate(source, destination):
-    code = source.read_text()
+def host_initializers(code):
+    """Keep the module's initial globals and data segments in their wasm32 layout."""
+    bodies = dict(
+        re.findall(
+            r"^static void init_(globals|memories)\(w2c_gb\* instance\) \{\n(.*?)^\}",
+            code,
+            re.M | re.S,
+        ),
+    )
+    globals_ = re.findall(r"^  instance->(\w+) = (\d+u);$", bodies["globals"], re.M)
+    if len(globals_) != len(bodies["globals"].splitlines()):
+        raise ValueError("Unexpected Gambatte global initializers")
+    output = [
+        "struct HostGlobals {",
+        *(f"u32 {name} = {value};" for name, value in globals_),
+        "};",
+    ]
+
+    allocation, *loads = bodies["memories"].strip().splitlines()
+    if allocation != "wasm_rt_allocate_memory(&instance->w2c_memory, 16, 16, 0);":
+        raise ValueError("Gambatte host and CUDA require a fixed 1 MiB arena")
+    segments = {
+        match[1]: match[0]
+        for match in re.finditer(
+            r"^static const u8 (data_segment_\w+)\[\] = \{.*?^\};",
+            code,
+            re.M | re.S,
+        )
+    }
+    output.extend(segments.values())
+    output.append("void initializeData(Memory& memory) {")
+    for load in loads:
+        match = re.fullmatch(
+            r"  LOAD_DATA\(instance->w2c_memory, (\d+u), (\w+), (\d+)\);",
+            load,
+        )
+        if not match or match[2] not in segments:
+            raise ValueError(f"Unexpected Gambatte data initializer: {load}")
+        offset, name, size = match.groups()
+        output.extend(
+            [
+                f'static_assert(sizeof({name}) == {size}, "Gambatte data segment size");',
+                f"memcpy(memory.checked({offset}, {size}), {name}, {size});",
+            ],
+        )
+    return "\n".join([*output, "}"])
+
+
+def generate(code, destination, *, host_exports=()):
     functions = {
         name: (ret, params, body)
         for ret, name, params, body in re.findall(
@@ -41,13 +84,16 @@ def generate(source, destination):
     )
     if f", {len(table)}, 1u, 0, {len(table)}, instance);" not in code:
         raise ValueError("Unexpected Gambatte indirect-call table layout")
+    host = bool(host_exports)
+    qualifier = "" if host else "__device__ "
     callbacks = {
         index: (ft, name)
         for index, (ft, name) in enumerate(table, 1)
-        if frame_callback(name)
+        if host or frame_callback(name)
     }
     reachable = set()
-    pending = ["frame", *(name for _, name in callbacks.values())]
+    exports = [*host_exports, "0x5Finitialize"] if host else ["frame"]
+    pending = [*exports, *(name for _, name in callbacks.values())]
     while pending:
         name = pending.pop()
         if name in reachable:
@@ -58,8 +104,8 @@ def generate(source, destination):
     signatures = {}
     for name in sorted(reachable):
         ret, params, body = functions[name]
-        inline = "__noinline__ " if len(body) > 1400 else ""
-        signatures[name] = f"__device__ {inline}{ret} w2c_gb_{name}({params})"
+        inline = "__noinline__ " if not host and len(body) > 1400 else ""
+        signatures[name] = f"{qualifier}{inline}{ret} w2c_gb_{name}({params})"
         output.append(signatures[name] + ";")
     indirect = {}
     bodies = []
@@ -79,7 +125,7 @@ def generate(source, destination):
         )
         if "CALL_INDIRECT" in body:
             raise ValueError(f"Unexpected indirect call in {name}")
-        if name == "gambatte0x3A0x3APSG0x3A0x3AfillBuffer0x280x29":
+        if not host and name == "gambatte0x3A0x3APSG0x3A0x3AfillBuffer0x280x29":
             # The optional reduction uses the offsets in this pinned wasm32
             # lowering of PSG::fillBuffer. Reject a layout or body change.
             if (
@@ -95,8 +141,9 @@ def generate(source, destination):
     for ft, (ret, types) in sorted(indirect.items()):
         params = "".join(f", {kind} a{i}" for i, kind in enumerate(types))
         args = "".join(f", a{i}" for i in range(len(types)))
+        prefix = "" if host else "__device__ __noinline__ "
         output.append(
-            f"__device__ __noinline__ {ret} indirect{ft}(w2c_gb* instance, u32 index{params}) {{\nswitch (index) {{",
+            f"{prefix}{ret} indirect{ft}(w2c_gb* instance, u32 index{params}) {{\nswitch (index) {{",
         )
         for index, (entry_type, name) in callbacks.items():
             if entry_type == ft:
@@ -109,4 +156,4 @@ def generate(source, destination):
 if __name__ == "__main__":
     import sys
 
-    generate(Path(sys.argv[1]), Path(sys.argv[2]))
+    generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]))

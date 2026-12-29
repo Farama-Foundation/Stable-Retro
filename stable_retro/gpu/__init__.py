@@ -11,6 +11,7 @@ HIP_REASON = (
 _GPU_ABI_VERSION = 1
 _REPEAT_CHECKPOINT = 1 << 0
 _AUDIO_MIX_TOGGLE = 1 << 1
+_NATIVE_GAMBATTE_HOST = 1 << 2
 _CUDA_RUNTIME = "stable_retro._gpu_cuda"
 _CUDA_PLATFORMS = {
     "Atari2600": (
@@ -18,7 +19,11 @@ _CUDA_PLATFORMS = {
         "BUILD_GPU_ATARI2600",
         _REPEAT_CHECKPOINT,
     ),
-    "GameBoy": ("stable_retro._gb_cuda", "BUILD_GPU_GB", _AUDIO_MIX_TOGGLE),
+    "GameBoy": (
+        "stable_retro._gb_cuda",
+        "BUILD_GPU_GB",
+        _AUDIO_MIX_TOGGLE | _NATIVE_GAMBATTE_HOST,
+    ),
     "Nes": ("stable_retro._nes_cuda", "BUILD_GPU_NES", 0),
     "Genesis": ("stable_retro._genesis_cuda", "BUILD_GPU_GENESIS", 0),
 }
@@ -70,9 +75,6 @@ def _cuda_platform(system):
     if find_spec(module_name) and find_spec(_CUDA_RUNTIME):
         try:
             native, _ = _load_cuda_modules(system, module_name)
-            if system == "GameBoy" and not find_spec("wasmtime"):
-                result["reason"] = "Game Boy CUDA state import requires wasmtime"
-                return result
             result["available"] = native.device_count() > 0
             result["reason"] = "" if result["available"] else "No usable CUDA device"
         except NotImplementedError as exc:

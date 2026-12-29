@@ -85,7 +85,8 @@ if(BUILD_GPU_GB)
     "${PROJECT_SOURCE_DIR}/cores/gb/libgambatte/*.h"
     "${PROJECT_SOURCE_DIR}/cores/gb/libgambatte/src/*.cpp")
   add_custom_command(
-    OUTPUT "${GB_GEN}/frame.inc" "${GB_GEN}/module.inc"
+    OUTPUT "${GB_GEN}/frame.inc" "${GB_GEN}/host.inc"
+           "${GB_GEN}/host_initial.inc" "${GB_GEN}/module.inc"
     COMMAND "${Python_EXECUTABLE}" "${GB_PORT}/build.py" "${GB_GEN}"
             "${WASI_SDK_PREFIX}" "${GB_WASM2C}"
     DEPENDS "${GB_PORT}/build.py"
@@ -97,13 +98,20 @@ if(BUILD_GPU_GB)
             ${GB_INPUTS}
     VERBATIM)
   add_library(
-    stable_retro_gb_cuda MODULE "${GB_PORT}/batch.cu" "${GB_PORT}/frame.cu"
-                                "${GB_GEN}/frame.inc" "${GB_GEN}/module.inc")
+    stable_retro_gb_cuda MODULE
+    "${GB_PORT}/batch.cu"
+    "${GB_PORT}/frame.cu"
+    "${GB_PORT}/host.cpp"
+    "${GB_GEN}/frame.inc"
+    "${GB_GEN}/host.inc"
+    "${GB_GEN}/host_initial.inc"
+    "${GB_GEN}/module.inc")
   target_include_directories(
     stable_retro_gb_cuda
-    PRIVATE "${GB_GEN}" "${PROJECT_SOURCE_DIR}/src"
+    PRIVATE "${PROJECT_SOURCE_DIR}/src"
             "${PROJECT_SOURCE_DIR}/third-party/pybind11/include"
             ${Python_INCLUDE_DIRS})
+  target_include_directories(stable_retro_gb_cuda SYSTEM PRIVATE "${GB_GEN}")
   target_compile_options(
     stable_retro_gb_cuda
     PRIVATE

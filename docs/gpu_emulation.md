@@ -61,7 +61,7 @@ CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 -DSTABLE_
 python -m pip install -e .
 ```
 
-The Game Boy build also uses WASI SDK 25.0 and wasm2c 1.0.34. The `gpu-gameboy` extra installs the host state importer. See `cores/gpu/gb/README.md` for the build and qualification commands.
+The Game Boy build uses WASI SDK 25.0 and wasm2c 1.0.34 at compile time. The resulting CUDA extension includes a native loader for ROMs and Gambatte save states. See `cores/gpu/gb/README.md` for the build and qualification commands.
 
 Enable each platform independently with `-DBUILD_GPU_GB=ON`, `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
 

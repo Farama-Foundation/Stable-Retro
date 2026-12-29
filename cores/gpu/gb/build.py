@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from generate_device import generate
+from generate_device import generate, host_initializers
 
 PORT = Path(__file__).resolve().parent
 GB = PORT.parents[1] / "gb"
@@ -109,11 +109,14 @@ def main():
     )
     translated = output / "core.c"
     subprocess.run([args.wasm2c, "-n", "gb", wasm, "-o", translated], check=True)
-    generate(translated, output / "frame.inc")
+    code = translated.read_text()
+    generate(code, output / "frame.inc")
+    generate(code, output / "host.inc", host_exports=EXPORTS)
+    (output / "host_initial.inc").write_text(host_initializers(code))
     stack = int(
         re.search(
             r"instance->w2c_0x5F_stack_pointer = (\d+)u;",
-            translated.read_text(),
+            code,
         )[1],
     )
     # Omit the debug names from the embedded module after generating CUDA.

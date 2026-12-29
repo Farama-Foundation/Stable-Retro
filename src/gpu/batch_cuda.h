@@ -14,7 +14,7 @@ namespace Retro {
 namespace Gpu {
 // Python checks this contract before allocating a batch. Bump the version for
 // incompatible changes and add feature bits for independently required APIs.
-enum GpuFeature : unsigned { RepeatCheckpoint = 1u << 0, AudioMixToggle = 1u << 1 };
+enum GpuFeature : unsigned { RepeatCheckpoint = 1u << 0, AudioMixToggle = 1u << 1, NativeGambatteHost = 1u << 2 };
 
 inline void bindGpuAbi(pybind11::module_& module, unsigned features = 0) {
 	module.attr("gpu_abi_version") = 1;

@@ -144,12 +144,19 @@ def test_incompatible_gpu_abi_requires_rebuild(
         gpu.make_vec(game, 2)
 
 
-@pytest.mark.parametrize("system", ["Atari2600", "GameBoy"])
-def test_missing_backend_feature_only_disables_that_backend(monkeypatch, system):
+@pytest.mark.parametrize(
+    ("system", "features"),
+    [("Atari2600", 0), ("GameBoy", 0), ("GameBoy", gpu._AUDIO_MIX_TOGGLE)],
+)
+def test_missing_backend_feature_only_disables_that_backend(
+    monkeypatch,
+    system,
+    features,
+):
     name, build_option, _ = gpu._CUDA_PLATFORMS[system]
     module = SimpleNamespace(
         gpu_abi_version=gpu._GPU_ABI_VERSION,
-        gpu_features=0,
+        gpu_features=features,
         game_backend_ready=True,
         device_count=lambda: 1,
     )
