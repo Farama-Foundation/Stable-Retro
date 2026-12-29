@@ -1,15 +1,24 @@
-[![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/) [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Python](https://img.shields.io/pypi/pyversions/stable-retro.svg)](https://pypi.org/project/stable-retro/)
+[![PyPI version](https://img.shields.io/pypi/v/stable-retro.svg)](https://pypi.org/project/stable-retro/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Farama-Foundation/Stable-Retro/test-python.yml?branch=main&label=tests)](https://github.com/Farama-Foundation/Stable-Retro/actions/workflows/test-python.yml)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 <p align="center">
-    <a href="https://gymnasium.farama.org/" target = "_blank">
+  <a href="https://stable-retro.farama.org/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/stable-retro-text-transparent-white.png">
       <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/stable-retro-text-transparent.png">
       <img alt="Stable-Retro" src="https://raw.githubusercontent.com/Farama-Foundation/Stable-Retro/main/docs/_static/img/stable-retro-text-transparent.png" width="500px">
     </picture>
-</a></p>
+  </a>
+</p>
 
-A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic video games into Gymnasium environments for reinforcement learning') with additional games, emulators and supported platforms. Since gym-retro is in maintenance now, you can instead submit PRs with new games or features here in stable-retro.
+Turn classic video games into Gymnasium environments for reinforcement learning.
+
+[Documentation](https://stable-retro.farama.org/) · [PyPI](https://pypi.org/project/stable-retro/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Farama-Foundation/Stable-Retro/issues) · [Farama Discord](https://discord.gg/PfR7a79FpQ)
+
+We welcome pull requests for new games and features.
 
 - [Supported emulators](docs/supported_emulators.md)
 - [Supported games/envs](docs/supported_games.md)
@@ -38,6 +47,8 @@ A fork of [gym-retro](https://github.com/openai/retro) ('lets you turn classic v
 
 ‡ Only available when hardware rendering is enabled (ENABLE_HW_RENDER=ON). Hardware rendering support is currently Linux-only in this project.
 
+**Experimental** [analog stick input for N64 and Dreamcast](docs/controllers.md#experimental-analog-sticks) is opt-in. Verify the controls in your game before training. BK2 recording is unavailable in this mode.
+
 ## Supported Games
 
 Currently over 1000 games are integrated including:
@@ -55,10 +66,7 @@ Currently over 1000 games are integrated including:
 
 > **Note:** If the game you want is not included but is supported by one of the systems in the list above, an integration tool is provided to help add new games.
 
-
 ## Installation
-
-Stable Retro supports Python 3.11 through 3.14.
 
 ```
 pip3 install stable-retro
@@ -79,32 +87,24 @@ For platform-specific instructions including building from source, optional core
 - [Linux Installation](docs/linux_installation.md) - Ubuntu/Debian dependencies, N64 and Dreamcast core setup, WSL2 guide
 - [macOS Installation](docs/macos_installation.md) - Apple Silicon build instructions, Homebrew dependencies
 
-## Example
+## Train a PPO agent on Airstriker
 
-'Nature CNN' model trained using PPO on Airstriker-Genesis env (rom already included in the repo)
+Stable Retro includes the Airstriker ROM. After installing Stable Retro, install Stable-Baselines3 and run the built-in PPO example with 16 parallel environments.
 
-```
-sudo apt-get update
-sudo apt-get install python3 python3-pip git zlib1g-dev libopenmpi-dev ffmpeg
-```
-You need to install a stable baselines 3 version that supports gymnasium
-```
-pip3 install git+https://github.com/Farama-Foundation/stable-retro.git
-pip3 install stable_baselines3[extra]
+```bash
+python3 -m pip install "stable-baselines3[extra]"
+python3 -m stable_retro.examples.ppo --game Airstriker-Genesis-v0 --num-envs 16 --timesteps 1000000
 ```
 
-Start training:
-```
-cd retro/examples
-python3 ppo.py --game='Airstriker-Genesis-v0'
-```
+`--timesteps` sets the total training target across all environments. PPO finishes the last rollout, so the final count may be slightly higher. The example defaults to 8 environments and 100 million timesteps.
 
-More advanced examples:
-[https://github.com/MatPoliquin/stable-retro-scripts](https://github.com/MatPoliquin/stable-retro-scripts)
+After training, the example saves the model as a timestamped ZIP file in the current directory. It then runs five evaluation episodes and prints the mean and standard deviation of the returns. Use `--save-path airstriker.zip` to choose the filename and `--eval-episodes` to change the episode count.
+
+**To watch the trained agent play**, add `--play` to the command. Training and evaluation run headlessly. Playback opens a window for one additional episode.
 
 ## Documentation & Tutorials
 
-Documentation is available at [https://stable-retro.farama.org/](https://stable-retro.farama.org/) (work in progress)
+See the [getting started guide](https://stable-retro.farama.org/getting_started/) for installation, game imports, and your first environment.
 
 See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/main/LICENSES.md) for information on the licenses of the individual cores.
 
@@ -118,11 +118,11 @@ See [LICENSES.md](https://github.com/Farama-Foundation/stable-retro/blob/main/LI
 
 Each game integration has files listing memory locations for in-game variables, reward functions based on those variables, episode end conditions, savestates at the beginning of levels and a file containing hashes of ROMs that work with these files.
 
-Please note that ROMs are not included and you must obtain them yourself.  Most ROM hashes are sourced from their respective No-Intro SHA-1 sums.
+Stable Retro includes some non-commercial ROMs for testing, including Airstriker. You must supply other ROMs yourself.  Most ROM hashes are sourced from their respective No-Intro SHA-1 sums.
 
-Run this script in the roms folder you want to import. If the checksum matches it will import them in the related game folder in stable-retro.
+Run this command in the folder containing your ROMs. The importer matches each ROM’s checksum to a game integration and copies matching ROMs into the corresponding game folders.
 ```bash
-python3 -m retro.import .
+python3 -m stable_retro.import .
 ```
 
 Some platforms like Sega Saturn and Dreamcast also need to be provided a BIOS.
@@ -137,7 +137,7 @@ The following non-commercial Sega Genesis ROM is included with Stable Retro for 
 
 [See CONTRIBUTING.md](https://github.com/Farama-Foundation/stable-retro/blob/main/CONTRIBUTING.md)
 
-For any issues, suggestions, or discussions related to Stable-Retro, please use [GitHub Issues](https://github.com/Farama-Foundation/stable-retro/issues) or the Farama Foundation's [Discord](https://discord.gg/aPjhD5cf).
+For any issues, suggestions, or discussions related to Stable-Retro, please use [GitHub Issues](https://github.com/Farama-Foundation/stable-retro/issues) or the Farama Foundation's [Discord](https://discord.gg/PfR7a79FpQ).
 
 ## Supported specs:
 
@@ -163,7 +163,7 @@ CPU with `SSE3` or better
 
 ## Papers
 
-List of papers mentioning stable-retro. If you want your paper to be added here please open a github issue.
+See [Research Mentions](docs/mentions.md) for the full list of papers and theses mentioning Stable Retro.
 
 *	[Exploration-Driven Generative Interactive Environments](https://arxiv.org/pdf/2504.02515)
 *	[Gymnasium: A Standardized Interface for Reinforcement Learning Environments](https://openreview.net/pdf?id=qPMLvJxtPK)

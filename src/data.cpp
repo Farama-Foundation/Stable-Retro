@@ -10,6 +10,8 @@
 #include "json.hpp"
 
 #include <fstream>
+#include <stdexcept>
+#include <utility>
 
 using namespace Retro;
 using namespace std;
@@ -132,8 +134,8 @@ bool GameData::save(ostream* file) const {
 	manifest["info"] = info;
 	try {
 		file->width(2);
-		*file << manifest;
-		*file << endl;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}
@@ -155,14 +157,14 @@ string GameData::dataPath(const string& hint) {
 
 void GameData::reset() {
 	restart();
-	m_lastMem.reset();
-	m_cloneMem.reset();
 	m_vars.clear();
 	m_searches.clear();
 	m_searchOldMem.clear();
 }
 
 void GameData::restart() {
+	m_lastMem.reset();
+	m_cloneMem.reset();
 	m_customVars.clear();
 }
 
@@ -171,8 +173,8 @@ void GameData::updateRam() {
 	m_cloneMem.clone(m_mem);
 }
 
-void GameData::setTypes(const vector<DataType> types) {
-	m_types = vector<DataType>(types);
+void GameData::setTypes(vector<DataType> types) {
+	m_types = std::move(types);
 }
 
 void GameData::setButtons(const vector<string>& buttons) {
@@ -229,17 +231,10 @@ int64_t GameData::lookupValue(const TypedSearchResult& result) const {
 
 int64_t GameData::lookupDelta(const string& name) const {
 	const auto& v = m_vars.find(name);
-	if (v == m_vars.end()) {
+	if (v == m_vars.end() || !m_lastMem.ok()) {
 		return 0;
 	}
-	int64_t newVal = m_cloneMem[v->second];
-
-	if (!m_lastMem.ok()) {
-		return 0;
-	}
-	int64_t oldVal = m_lastMem[v->second];
-
-	return newVal - oldVal;
+	return m_cloneMem[v->second] - m_lastMem[v->second];
 }
 
 unordered_map<string, Datum> GameData::lookupAll() {
@@ -247,7 +242,9 @@ unordered_map<string, Datum> GameData::lookupAll() {
 	for (auto var = m_vars.cbegin(); var != m_vars.cend(); ++var) {
 		try {
 			data.emplace(var->first, m_mem[var->second]);
-		} catch (...) {
+		} catch (const std::out_of_range&) {
+			// Skip variables outside the currently mapped memory.
+			continue;
 		}
 	}
 	for (auto var = m_customVars.cbegin(); var != m_customVars.cend(); ++var) {
@@ -261,7 +258,9 @@ unordered_map<string, int64_t> GameData::lookupAll() const {
 	for (auto var = m_vars.cbegin(); var != m_vars.cend(); ++var) {
 		try {
 			data.emplace(var->first, m_mem[var->second]);
-		} catch (...) {
+		} catch (const std::out_of_range&) {
+			// Skip variables outside the currently mapped memory.
+			continue;
 		}
 	}
 	for (auto var = m_customVars.cbegin(); var != m_customVars.cend(); ++var) {
@@ -347,11 +346,9 @@ void GameData::deltaSearch(const std::string& name, Operation op, int64_t refere
 			m_searches.emplace(name, Search{});
 		}
 	}
-	if (m_searchOldMem.find(name) == m_searchOldMem.cend()) {
-		m_searchOldMem[name].clone(m_mem);
-	}
+	auto previous = m_searchOldMem.find(name);
 	Search* search = &m_searches[name];
-	search->delta(m_mem, m_searchOldMem[name], op, reference);
+	search->delta(m_mem, previous == m_searchOldMem.end() ? m_mem : previous->second, op, reference);
 	m_searchOldMem[name].clone(m_mem);
 }
 
@@ -361,6 +358,7 @@ size_t GameData::numSearches() const {
 
 vector<string> GameData::listSearches() const {
 	vector<string> names;
+	names.reserve(m_searches.size());
 	for (const auto& search : m_searches) {
 		names.emplace_back(search.first);
 	}
@@ -376,10 +374,8 @@ Search* GameData::getSearch(const string& name) {
 }
 
 void GameData::removeSearch(const string& name) {
-	auto iter = m_searches.find(name);
-	if (iter != m_searches.end()) {
-		m_searches.erase(iter);
-	}
+	m_searches.erase(name);
+	m_searchOldMem.erase(name);
 }
 
 Scenario::Scenario(GameData& data)
@@ -425,23 +421,18 @@ void loadReward(const json& reward, Scenario& scen, int player) {
 	const auto& vars = reward.find("variables");
 	if (vars != reward.cend()) {
 		for (auto var = vars->cbegin(); var != vars->cend(); ++var) {
-			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA),
-											 Scenario::op(find<string>(*var, "op")),
-											 find<int64_t>(*var, "reference"),
-											 find<float>(*var, "reward"),
-											 find<float>(*var, "penalty") }, player);
+			scen.setRewardVariable(var.key(), { Scenario::measurement(find<string>(*var, "measurement"), Scenario::Measurement::DELTA), Scenario::op(find<string>(*var, "op")), find<int64_t>(*var, "reference"), find<float>(*var, "reward"), find<float>(*var, "penalty") }, player);
 		}
 	}
 
 	const auto& time = reward.find("time");
 	if (time != reward.cend()) {
-		scen.setRewardTime({
-			Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
-			Scenario::op(find<string>(*time, "op")),
-			find<int64_t>(*time, "reference"),
-			find<float>(*time, "reward"),
-			find<float>(*time, "penalty")
-		}, player);
+		scen.setRewardTime({ Scenario::measurement(find<string>(*time, "measurement"), Scenario::Measurement::DELTA),
+							   Scenario::op(find<string>(*time, "op")),
+							   find<int64_t>(*time, "reference"),
+							   find<float>(*time, "reward"),
+							   find<float>(*time, "penalty") },
+			player);
 	}
 
 	const auto& script = reward.find("script");
@@ -765,8 +756,8 @@ bool Scenario::save(ostream* file) const {
 
 	try {
 		file->width(2);
-		*file << manifest;
-		*file << endl;
+		*file << manifest << '\n'
+			  << flush;
 	} catch (json::exception&) {
 		return false;
 	}

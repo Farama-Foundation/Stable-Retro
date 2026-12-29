@@ -1,0 +1,21 @@
+{
+  "done": {
+    "variables": {
+      "lives": {
+        "op": "zero"
+      }
+    }
+  },
+  "reward": {
+    "variables": {
+      "x_screen": {
+        "reward": 256.0,
+        "penalty": 256.0
+      },
+      "x": {
+        "reward": 1.0,
+        "penalty": 1.0
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+name: Release Integration UI
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    name: Build Linux x86_64 AppImage
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config zlib1g-dev libzip-dev libbz2-dev \
+            libgl-dev libgl1-mesa-dri qtbase5-dev libqt5svg5 desktop-file-utils xvfb xauth xdotool
+
+      - name: Build the Integration UI and emulator cores
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_UI=ON -DBUILD_PYTHON=OFF -DBUILD_TESTS=OFF
+          cmake --build build --target gym-retro-integration --parallel "$(nproc)"
+
+      - name: Download and verify AppImage tools
+        run: |
+          curl -fsSLO --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          curl -fsSLO --retry 3 https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+          curl -fsSLO --retry 3 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum --check <<'EOF'
+          c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage
+          15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt-x86_64.AppImage
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime-x86_64
+          EOF
+          chmod +x linuxdeploy*.AppImage
+
+      - name: Package the UI, Qt and emulator cores
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          QT_SELECT: qt5
+          LDAI_OUTPUT: stable-retro-integration-x86_64.AppImage
+        run: |
+          # The UI looks for stable_retro/cores next to its executable.
+          mkdir -p AppDir/usr/bin/stable_retro AppDir/usr/share/doc/stable-retro
+          cp -r build/stable_retro/cores AppDir/usr/bin/stable_retro/
+          cp LICENSE LICENSES.md AppDir/usr/share/doc/stable-retro/
+          cp docs/_static/img/favicon.svg gym-retro-integration.svg
+          cat > gym-retro-integration.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Stable Retro Integration
+          Exec=gym-retro-integration
+          Icon=gym-retro-integration
+          Categories=Development;
+          EOF
+
+          export PATH="$PWD:$PATH"
+          export LDAI_RUNTIME_FILE="$PWD/runtime-x86_64"
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --executable build/gym-retro-integration \
+            --deploy-deps-only AppDir/usr/bin/stable_retro/cores \
+            --desktop-file gym-retro-integration.desktop \
+            --icon-file gym-retro-integration.svg \
+            --plugin qt --output appimage
+
+      - name: Open a test ROM with the packaged UI
+        run: |
+          ./stable-retro-integration-x86_64.AppImage --appimage-extract > /dev/null
+          xvfb-run -a bash -ec '
+            ./squashfs-root/AppRun tests/roms/Dr88-FamiconIntro.nes &
+            trap "kill $!" EXIT
+            timeout 30 xdotool search --sync --onlyvisible --name "Dr88-FamiconIntro.nes"
+          '
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: integration-appimage
+          path: stable-retro-integration-x86_64.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Attach AppImage to the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: integration-appimage
+
+      - name: Upload the release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          asset="stable-retro-integration-${TAG#v}-x86_64.AppImage"
+          mv stable-retro-integration-x86_64.AppImage "$asset"
+          gh release upload "$TAG" "$asset" --clobber

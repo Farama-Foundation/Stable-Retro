@@ -1,6 +1,11 @@
 name: Test Stable-Retro
 
-on: [pull_request, push]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
 
 permissions:
   contents: read # to fetch code (actions/checkout)
@@ -11,7 +16,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11', '3.12', '3.13', '3.14']
+        # Dependabot merges can skip push CI on main, so test all versions on those PRs.
+        python-version: >-
+          ${{ fromJSON(
+            github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+            && '["3.11", "3.14"]'
+            || '["3.11", "3.12", "3.13", "3.14"]'
+          ) }}
 
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +53,7 @@ jobs:
         include:
           - os: macos-15
             python-version: '3.11'
-          - os: macos-26
+          - os: macos-latest
             python-version: '3.14'
 
     steps:

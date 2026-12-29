@@ -759,15 +759,16 @@ class SubversionVCS(VersionControlSystem):
         username, netloc = urllib.splituser(netloc)
         if username:
           logging.info("Removed username from base URL")
-        if netloc.endswith("svn.python.org"):
-          if netloc == "svn.python.org":
-            if path.startswith("/projects/"):
-              path = path[9:]
-          elif netloc != "pythondev@svn.python.org":
-            ErrorExit("Unrecognized Python URL: %s" % url)
+        # Match whole DNS labels. Keep explicit ports on the generic path
+        # so the legacy HTTP rewrites don't change the requested endpoint.
+        if netloc == "svn.python.org":
+          if path.startswith("/projects/"):
+            path = path[9:]
           base = "http://svn.python.org/view/*checkout*%s/" % path
           logging.info("Guessed Python base = %s", base)
-        elif netloc.endswith("svn.collab.net"):
+        elif netloc.endswith(".svn.python.org"):
+          ErrorExit("Unrecognized Python URL: %s" % url)
+        elif netloc == "svn.collab.net" or netloc.endswith(".svn.collab.net"):
           if path.startswith("/repos/"):
             path = path[6:]
           base = "http://svn.collab.net/viewvc/*checkout*%s/" % path

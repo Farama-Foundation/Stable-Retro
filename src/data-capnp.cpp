@@ -84,7 +84,7 @@ bool GameData::saveSearches(const std::string& filename) const {
 			Serialize::Search::Builder searchBuilder = searchMemBuilder.initSearch();
 			List<Serialize::TypedSearchResult>::Builder typedResults = searchBuilder.initCurrentResults(search.second.numResults());
 			size_t j = 0;
-			for (const auto& result : search.second.typedResults()) {
+			search.second.forEachResult([&](const TypedSearchResult& result) {
 				Serialize::TypedSearchResult::Builder typedResult = typedResults[j];
 				++j;
 				typedResult.setAddress(result.address);
@@ -92,7 +92,7 @@ bool GameData::saveSearches(const std::string& filename) const {
 				typedResult.setDiv(result.div);
 				typedResult.setBias(result.bias);
 				typedResult.setType(kj::StringPtr(result.type.type, 4));
-			}
+			});
 
 			const auto types = search.second.validTypes();
 			List<Text>::Builder validTypes = searchBuilder.initValidTypes(types.size());

@@ -10,7 +10,7 @@ import pytest
 import stable_retro as retro
 
 pettingzoo = pytest.importorskip("pettingzoo", minversion="1.27.0")
-import_module("stable_retro.pettingzoo")
+integration = import_module("stable_retro.pettingzoo")
 
 FIXTURES = Path(__file__).parents[1]
 
@@ -42,6 +42,13 @@ def make_env(monkeypatch, tmp_path):
         )
 
     return make
+
+
+def test_registry_only():
+    env_id = "stable-retro/Retro-v0"
+    assert not hasattr(integration, "RetroParallelEnv")
+    assert env_id not in pettingzoo.aec_registry
+    assert env_id in pettingzoo.parallel_registry
 
 
 def test_parallel_api(make_env):
@@ -118,6 +125,29 @@ def test_actions_and_rewards_follow_controller_order(make_env, monkeypatch, mode
         assert len(joint_actions) == 1
         np.testing.assert_array_equal(joint_actions[0], expected)
         assert rewards == {p0: 1.0, p1: -2.0}
+
+
+@pytest.mark.parametrize("mode", list(retro.Actions))
+def test_analog_actions_follow_controller_order(make_env, monkeypatch, mode):
+    monkeypatch.setitem(retro.get_system_info("Genesis"), "analog_sticks", 1)
+    with (
+        pytest.warns(UserWarning, match="experimental"),
+        closing(
+            make_env(analog=True, use_restricted_actions=mode),
+        ) as env,
+    ):
+        env.reset()
+        p0, p1 = env.agents
+        actions = {p: env.action_space(p).sample() for p in (p1, p0)}
+        actions[p0]["sticks"][:] = [[0.5, -1]]
+        actions[p1]["sticks"][:] = [[0, 0.25]]
+        joint = env._joint_action(actions)
+        assert joint in env._env.action_space
+        np.testing.assert_array_equal(joint["sticks"], [[0.5, -1], [0, 0.25]])
+        env.step(actions)
+        actions[p1]["sticks"] = [[0, 1.00000001]]
+        with pytest.raises(ValueError, match="Invalid action for player_1"):
+            env.step(actions)
 
 
 def test_image_observations_use_each_players_crop(make_env):

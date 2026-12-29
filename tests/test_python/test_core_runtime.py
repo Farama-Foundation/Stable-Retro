@@ -1,6 +1,8 @@
 """Every installed core must expose a usable native libretro interface."""
 
 import ctypes
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import pytest
@@ -18,10 +20,22 @@ class SystemInfo(ctypes.Structure):
     ]
 
 
+@pytest.fixture(scope="module")
+def core_probe():
+    # ctypes keeps the shared libraries loaded. Parallel N64 needs to unload
+    # between ROMs so its global state does not leak into the next test.
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        yield pool
+
+
 @pytest.mark.parametrize("system", sorted(retro.data.EMU_CORES))
-def test_core_native_interface(system):
+def test_core_native_interface(system, core_probe):
+    core_probe.submit(_check_native_interface, retro.get_core_path(system)).result()
+
+
+def _check_native_interface(path):
     # Includes cores without redistributable game fixtures, such as Saturn/DS.
-    core = ctypes.CDLL(retro.get_core_path(system))
+    core = ctypes.CDLL(path)
     core.retro_api_version.argtypes = []
     core.retro_api_version.restype = ctypes.c_uint
     assert core.retro_api_version() == 1

@@ -1,6 +1,6 @@
 # macOS Installation
 
-Stable Retro supports native Intel and Apple Silicon builds with Python 3.11 through 3.14. The default source-build deployment target is macOS 10.13 on Intel and macOS 11.0 on Apple Silicon. Your Python distribution and optional dependencies may require a newer macOS version.
+Stable Retro supports native Intel and Apple Silicon builds. The default source-build deployment target is macOS 10.13 on Intel and macOS 11.0 on Apple Silicon. Your Python distribution and optional dependencies may require a newer macOS version.
 
 ## Standard Installation
 

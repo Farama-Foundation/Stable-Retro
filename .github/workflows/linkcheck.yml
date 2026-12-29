@@ -21,12 +21,12 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-            python-version: '3.11'
+            python-version: '3.13'
 
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev libbz2-dev python3-opengl
+          sudo apt-get install -y git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev libbz2-dev libgl-dev python3-opengl
 
       - name: Install dependencies
         run: pip install -r docs/requirements.txt

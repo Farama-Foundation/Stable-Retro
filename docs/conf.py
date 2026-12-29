@@ -122,7 +122,7 @@ html_theme_options = {
     "image": "img/stable-retro-github.svg",
     "versioning": True,
     "source_repository": "https://github.com/Farama-Foundation/stable-retro/",
-    "source_branch": "master",
+    "source_branch": "main",
     "source_directory": "docs/",
 }
 

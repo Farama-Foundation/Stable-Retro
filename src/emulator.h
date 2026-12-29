@@ -21,6 +21,9 @@
 #ifndef RETRO_ENVIRONMENT_GET_INPUT_BITMASKS
 #define RETRO_ENVIRONMENT_GET_INPUT_BITMASKS (51 | RETRO_ENVIRONMENT_EXPERIMENTAL)
 #endif
+#ifndef RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE
+#define RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (47 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+#endif
 #ifndef RETRO_DEVICE_ID_JOYPAD_MASK
 #define RETRO_DEVICE_ID_JOYPAD_MASK 256
 #endif
@@ -78,9 +81,17 @@ public:
 		validateKey(port, key);
 		return m_buttonMask[port][key];
 	}
+	// Experimental normalized RetroPad sticks. Positive X is right, positive Y is down.
+	void setAnalogStick(unsigned port, unsigned stick, double x, double y);
 	void setControllerPortDevice(unsigned port, unsigned device);
 	const std::vector<std::map<unsigned, std::string>>& controllerDevices() const { return m_controllerInfo; }
 	static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id);
+
+	// Answer to RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE (bit 0 video, bit 1 audio, bit 2 fast
+	// savestates, bit 3 hard-disable audio). Negative: the request is left unanswered (default),
+	// so cores behave exactly as before.
+	void setAudioVideoEnable(int flags) { m_avEnable = flags; }
+	int audioVideoEnable() const { return m_avEnable; }
 
 	void clearCheats();
 	void setCheat(unsigned index, bool enabled, const char* code);
@@ -112,6 +123,7 @@ private:
 	}
 	std::vector<std::map<unsigned, std::string>> m_controllerInfo;
 	bool m_buttonMask[MAX_PLAYERS][N_BUTTONS]{};
+	int16_t m_sticks[MAX_PLAYERS][2][2]{}; // [port][left/right][X/Y]
 
 	// Video frame info
 	const void* m_imgData = nullptr;
@@ -138,11 +150,12 @@ private:
 	std::string m_core;
 	std::string m_romPath;
 	std::vector<char> m_romData;  // Keep ROM data alive for cores that need it on reset
-	retro_game_info m_gameInfo{};  // Keep game info struct alive for cores that cache the pointer
+	retro_game_info m_gameInfo{}; // Keep game info struct alive for cores that cache the pointer
 
 	uint64_t m_serializationQuirks = 0;
 	bool m_needsInitFrame = false;
 	bool m_updateGeometryFromVideoRefresh = false;
+	int m_avEnable = -1;
 
 #ifdef ENABLE_HW_RENDER
 	HWRenderContext m_hwRender;

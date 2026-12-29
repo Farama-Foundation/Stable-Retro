@@ -1,0 +1,48 @@
+{
+  "info": {
+    "level": {
+      "address": 48,
+      "type": "|u1"
+    },
+    "lives": {
+      "address": 50,
+      "type": "|u1"
+    },
+    "game_over": {
+      "address": 56,
+      "type": "|u1"
+    },
+    "player_state": {
+      "address": 144,
+      "type": "|u1"
+    },
+    "progress": {
+      "address": 100,
+      "type": ">u2"
+    },
+    "screen": {
+      "address": 100,
+      "type": "|u1"
+    },
+    "scroll": {
+      "address": 101,
+      "type": "|u1"
+    },
+    "x": {
+      "address": 820,
+      "type": "|u1"
+    },
+    "y": {
+      "address": 794,
+      "type": "|u1"
+    },
+    "score": {
+      "address": 2018,
+      "type": "<u2"
+    },
+    "high_score": {
+      "address": 2016,
+      "type": "<u2"
+    }
+  }
+}

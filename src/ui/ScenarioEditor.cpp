@@ -259,7 +259,7 @@ void ScenarioEditor::updateDoneNode(DoneNodeWidget* node, const QString& name) {
 	});
 
 	auto subnodes = node->nodeWidgets();
-	for (auto name : subnodes.keys()) {
+	for (const auto& name : subnodes.keys()) {
 		updateDoneNode(subnodes[name], name);
 	}
 }

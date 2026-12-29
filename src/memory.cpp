@@ -31,14 +31,19 @@ bool Retro::reduceCompare(Endian a, Endian b) {
 DataType::DataType(const char* type)
 	: width(type[strlen(type) - 1] - '0')
 	, endian(
-		  type[0] == '=' ? Endian::NATIVE : type[0] == '>' ? (type[1] == '<' ? Endian::MIXED_BL : type[1] == '=' ? Endian::MIXED_BN : Endian::BIG) : type[0] == '<' ? (type[1] == '>' ? Endian::MIXED_LB : type[1] == '=' ? Endian::MIXED_LN : Endian::LITTLE) : Endian::UNDEF)
+		  type[0] == '=' ? Endian::NATIVE : type[0] == '>' ? (type[1] == '<' ? Endian::MIXED_BL : type[1] == '=' ? Endian::MIXED_BN
+																												 : Endian::BIG)
+										: type[0] == '<'   ? (type[1] == '>' ? Endian::MIXED_LB : type[1] == '=' ? Endian::MIXED_LN
+																												 : Endian::LITTLE)
+														   : Endian::UNDEF)
 	, repr(static_cast<Repr>(type[strlen(type) - 2]))
 	, type{ type[0], type[1], type[2], type[3] }
 	, maskLo(repr == Repr::LN_BCD || repr == Repr::BCD ? 0xF : 0xFF)
 	, maskHi(repr == Repr::BCD ? 0xF0 : 0x0)
 	, cvt(repr == Repr::BCD || repr == Repr::LN_BCD ? 10 : 256) {
 	uint64_t shiftInc =
-		repr == Repr::BCD ? 100 : repr == Repr::LN_BCD ? 10 : 256;
+		repr == Repr::BCD ? 100 : repr == Repr::LN_BCD ? 10
+													   : 256;
 
 	int baseLoc;
 	int baseEnd;
@@ -159,26 +164,26 @@ MemoryOverlay::MemoryOverlay(char backing, char real, size_t width)
 
 void* MemoryOverlay::parse(const void* in, size_t offset, void* out, size_t size) const {
 	size_t offsetEdge = offset & (width - 1);
-	uintptr_t base = reinterpret_cast<uintptr_t>(in);
+	const auto* base = static_cast<const uint8_t*>(in);
 	base += offset & ~(width - 1);
 	size += offsetEdge;
-	uintptr_t outBase = reinterpret_cast<uintptr_t>(out);
+	auto* outBase = static_cast<uint8_t*>(out);
 	for (size_t i = 0; i < size; i += width) {
-		int64_t val = m_backing.decode(reinterpret_cast<const void*>(base + i));
-		m_real.encode(reinterpret_cast<void*>(outBase + i), val);
+		int64_t val = m_backing.decode(base + i);
+		m_real.encode(outBase + i, val);
 	}
-	return reinterpret_cast<void*>(outBase + offsetEdge);
+	return outBase + offsetEdge;
 }
 
 void MemoryOverlay::unparse(void* out, size_t offset, const void* in, size_t size) const {
 	size_t offsetEdge = offset & (width - 1);
-	uintptr_t base = reinterpret_cast<uintptr_t>(out);
+	auto* base = static_cast<uint8_t*>(out);
 	base += offset & ~(width - 1);
 	size += offsetEdge;
-	uintptr_t inBase = reinterpret_cast<uintptr_t>(in);
+	const auto* inBase = static_cast<const uint8_t*>(in);
 	for (size_t i = 0; i < size; i += width) {
-		int64_t val = m_real.decode(reinterpret_cast<void*>(inBase + i));
-		m_backing.encode(reinterpret_cast<void*>(base + i), val);
+		int64_t val = m_real.decode(inBase + i);
+		m_backing.encode(base + i, val);
 	}
 }
 
@@ -476,16 +481,6 @@ int64_t AddressSpace::operator[](const Variable& var) const {
 		return value;
 	}
 	throw std::out_of_range("No known mapping");
-}
-
-AddressSpace& AddressSpace::operator=(AddressSpace&& as) {
-	m_blocks.clear();
-	m_overlay = move(as.m_overlay);
-	for (auto& kv : as.m_blocks) {
-		m_blocks[kv.first] = move(as.m_blocks[kv.first]);
-	}
-	as.m_blocks.clear();
-	return *this;
 }
 
 int64_t Retro::toBcd(int64_t value) {
