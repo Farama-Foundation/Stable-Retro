@@ -27,6 +27,14 @@ Every page is also available as markdown by replacing the trailing `/` of its UR
 - [Controllers](https://stable-retro.farama.org/controllers.md): Controller devices, multiplayer inputs and rewards, movies and replays, and regression tests
 - [Python API](https://stable-retro.farama.org/python.md): `RetroEnv`, the action spaces, observations, multiplayer environments and replay files
 
+## GPU emulation
+
+- [Batched CUDA emulation](https://stable-retro.farama.org/gpu_emulation.md)
+- [Atari 2600 (Stella)](https://stable-retro.farama.org/gpu/atari2600.md)
+- [Game Boy (Gambatte)](https://stable-retro.farama.org/gpu/gameboy.md)
+- [NES (FCEUmm)](https://stable-retro.farama.org/gpu/nes.md)
+- [Genesis (Genesis Plus GX)](https://stable-retro.farama.org/gpu/genesis.md)
+
 ## Optional
 
 - [Release notes](https://stable-retro.farama.org/release_notes.md)

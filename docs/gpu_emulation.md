@@ -1,40 +1,31 @@
+---
+myst:
+  heading_anchors: 3
+---
+
 # Experimental GPU emulation
 
-This is a **partial implementation**, not a GPU replacement for the supported
-libretro cores. The ordinary `make()`/`RetroEnv` path, CPU Lua support, and
-`retro` compatibility imports remain unchanged.
+`stable_retro.make_vec()` runs a batch of consoles on an NVIDIA GPU. Each CUDA
+port supports the cartridges and starting states listed below. Follow a
+backend link for build instructions and reference tests. `stable_retro.make()`
+uses the CPU emulator.
 
-| Component | Current implementation |
+| Backend | Games and starting states |
 | --- | --- |
-| Atari 2600 CUDA | Stella NTSC Pong (paddles) and Berzerk (joystick and fire) with their one-player `Start` states, RIOT RAM, RGB, masked resets and native snapshots |
-| Game Boy CUDA | Gambatte DMG Battle Bull with MBC1, JSON score and lives, RAM/RGB, masked resets and replayable checkpoints |
-| NES CUDA | FCEUmm CUDA port: batched Super Mario Bros., JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
-| Genesis CUDA | Batched Airstriker, Mortal Kombat II and Sonic the Hedgehog references, JSON scenarios, RAM/RGB, masked resets, snapshots, device stepping |
-| AMD/HIP | Host-only discovery/selection stub; explicitly unimplemented |
+| [Atari 2600 (Stella)](gpu/atari2600.md) | Pong and Berzerk, both from `Start` |
+| [Game Boy (Gambatte)](gpu/gameboy.md) | Battle Bull from `1Player.Engine.Level1` |
+| [NES (FCEUmm)](gpu/nes.md) | Super Mario Bros. from `Level1-1` |
+| [Genesis (Genesis Plus GX)](gpu/genesis.md) | Airstriker from `Level1`, all 35 Mortal Kombat II states and all 17 Sonic the Hedgehog states |
 
-The NES prototype is restricted to `SuperMarioBros-Nes-v0`, its reference
-NTSC mapper-0 ROM and unchanged `Level1-1` state. Other ROMs/states fail
-explicitly. There is no claim of general NES PPU/APU accuracy, other mapper
-support, or a training speedup over a tuned CPU baseline.
+```{toctree}
+:hidden:
+:maxdepth: 1
 
-The Genesis prototype supports the exact reference ROMs and unchanged states
-listed below. It runs the adapted Genesis Plus GX machine on CUDA, including
-both CPUs, VDP, controllers, bus scheduling and sound-chip timing.
-
-| Integration | Supported state |
-| --- | --- |
-| `Airstriker-Genesis-v0` | `Level1` |
-| `MortalKombatII-Genesis-v0` | All 35 bundled starting states; default `Level1.JaxVsBaraka` |
-| `SonicTheHedgehog-Genesis-v0` | All 17 bundled starting states, default `GreenHillZone.Act1` |
-
-The MK2 states include the Very Easy/Very Hard progressions, bosses and alternate
-fighters. `Level1.LiuKangVsJax.2P` can be loaded, but only player one is
-controlled; this does not add a second-agent API. Unlisted or modified state
-files, other cartridges, regions and peripherals are not qualified.
-
-Sonic's default JSON scenario rewards score increases and ends the episode at
-zero lives. The separate `contest` and `xpos` scenarios require Lua and can be
-used with the CPU environment.
+gpu/atari2600
+gpu/gameboy
+gpu/nes
+gpu/genesis
+```
 
 ## Source layout
 
@@ -45,10 +36,6 @@ used with the CPU environment.
 | `cores/gpu/common/` | Shared build-time declaration, callback and snapshot-code generation |
 | `src/gpu/` | Shared runtime infrastructure, scenarios, image preprocessing and launch helpers |
 | `stable_retro/gpu/` | Python batch API and stock SB3 adapter |
-
-The GPU ports are first-party adaptations outside the vendored CPU trees.
-Moving the ports and extracting their common generator tooling does not change
-the machine snapshot schemas or public APIs.
 
 ## Build
 
@@ -61,7 +48,7 @@ CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89 -DSTABLE_
 python -m pip install -e .
 ```
 
-The Game Boy build uses WASI SDK 25.0 and wasm2c 1.0.34 at compile time. The resulting CUDA extension includes a native loader for ROMs and Gambatte save states. See `cores/gpu/gb/README.md` for the build and qualification commands.
+The Game Boy build also requires WASI SDK 25.0 and wasm2c 1.0.34 to compile its native loader and frame kernel. [Game Boy build instructions](gpu/gameboy.md)
 
 Enable each platform independently with `-DBUILD_GPU_GB=ON`, `-DBUILD_GPU_ATARI2600=ON`, `-DBUILD_GPU_NES=ON` or `-DBUILD_GPU_GENESIS=ON`.
 
@@ -86,8 +73,8 @@ Normal imports do not load CUDA, HIP, PyTorch, or SB3.
 
 ## Batched API
 
-Import your own legally obtained Mario, MK2 or Sonic ROM using the normal import workflow.
-The GPU implementation does not download ROMs.
+Airstriker is bundled. For the other games, [import the matching ROM](getting_started.md#importing-roms)
+before creating a batch.
 
 ```python
 import numpy as np
@@ -109,11 +96,9 @@ actions. Raw batches never auto-reset. Reset restores selected consoles and
 advances their initial no-input frame, matching `RetroEnv.reset()` without
 advancing their neighbors.
 
-Select `BattleBull-GameBoy-v0` for Game Boy. Select `Pong-Atari2600-v0` or `Berzerk-Atari2600-v0` for Atari or `SuperMarioBros-Nes-v0` for NES.
-For MK2, use `retro.make_vec("MortalKombatII-Genesis-v0", 32)`; the supported
-Jax-vs-Baraka state is the default.
-Select another bundled starting state with its name, optionally ending in
-`.state`. Every console in a batch starts from the same selected state:
+Mortal Kombat II starts at `Level1.JaxVsBaraka` by default. To select another
+bundled state, pass its name with or without the `.state` suffix. Every console
+in the batch starts from that state.
 
 ```python
 print(retro.data.list_states("MortalKombatII-Genesis-v0"))
@@ -575,20 +560,25 @@ accuracy shortcuts were introduced.
 
 ## Original MK2 throughput baseline
 
-Before the launch/observation optimizations, on the RTX 4060 Ti,
-`Level1.JaxVsBaraka` at 1,024 consoles measured about
-**3,921 aggregate env-steps/s** for native device work, **3,821** through the
-public NumPy RAM API and **3,512** through the public NumPy RGB API.
-One step is one frame: native throughput is only about 3.8 frames/s per console,
-with 261 ms batch latency. The device API, including scenarios but no observation
-downloads, measured approximately 4,000 aggregate env-steps/s.
+These RTX 4060 Ti measurements predate the launch and observation optimizations.
+The table gives aggregate frames/s. Native stepping includes rendering and RAM/RGB
+extraction on the device. The NumPy API also processes actions, evaluates scenarios
+and downloads observations.
 
-These short measurements include GPU rendering/extraction and use varied valid
-actions, three repeats, 40 warm-up frames and 20 timed frames. Setup, resets,
-warm-up, policy inference and training are excluded. NumPy rates include action
-processing, scenarios, info dictionaries and observation downloads. They are
-not full training rates or performance guarantees for every starting state.
-Detailed batch-size results and methodology are in `cores/gpu/genesis/README.md`.
+| Consoles | MK2 native | MK2 NumPy RAM | MK2 NumPy RGB | Airstriker native |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 29.6 | 29.5 | 29.3 | 36.8 |
+| 32 | 141 | 141 | 141 | 317 |
+| 128 | 598 | 593 | 586 | 1,248 |
+| 1,024 | 3,921 | 3,821 | 3,512 | 9,342 |
+
+For MK2, each run began at `Level1.JaxVsBaraka` and used independent actions
+per console (NumPy seed 2026). The values are medians of three runs with 40
+warm-up frames and 20 timed frames. At 1,024 consoles, one native batch step
+took 261 ms, about 3.8 frames/s per console. The public `step_device()` path
+measured 3,975 aggregate frames/s at that batch size. The Airstriker baseline
+used four warm-up frames and 20 timed frames with randomized controls.
+Both measurements exclude setup, resets and training.
 
 ## Game Boy Battle Bull
 
@@ -596,7 +586,17 @@ Use `retro.make_vec("BattleBull-GameBoy-v0", 32)` after importing the matching c
 
 On an RTX 4060 Ti, 256 CUDA consoles collected 10,027,008 PPO decisions at 4,266 decisions/s with one raw frame per decision. Only 1,507 decisions earned a reward. In eight CPU evaluation games, the trained policy averaged 112.5 points, uniform random actions averaged 1,125 and the untrained policy averaged 850. At 33 environments with 12-frame action repeat, matched end-to-end PPO runs had median rates of 2,183 decisions/s for a Ryzen 9 7950X running CPU Gambatte and 213 for CUDA emulation. Both used the same CUDA policy.
 
-That benchmark used the earlier input-log implementation. Its 39,168 batched steps accounted for 19.125 MiB of input records in total, plus 512 bytes per reset call and allocator overhead. Current training retains no checkpoint history. On request, a snapshot stores changed pages from each console's 1 MiB arena. Capture and restore costs are bounded by batch size, independent of training duration. Earlier input-log checkpoints still restore through a one-time replay.
+A separate short run with 12-frame action repeat averaged 1,287.5 points over
+eight evaluation games. Random actions averaged 1,075 and the untrained policy
+averaged 575. The following commands compare CPU and CUDA at repeat 12 and replay the CUDA policy.
+
+```sh
+python -m scripts.benchmark_battlebull_ppo cpu runs/bull-cpu --num-envs 33 --repeat 12 --rollouts 3
+python -m scripts.benchmark_battlebull_ppo cuda runs/bull-cuda --num-envs 33 --repeat 12 --rollouts 3
+python -m scripts.evaluate_battlebull_ppo runs/bull-cuda --samples 8 --verify-cuda
+```
+
+The 10-million-decision benchmark used the earlier input-log implementation. Its 39,168 batched steps accounted for 19.125 MiB of input records in total, plus 512 bytes per reset call and allocator overhead. Current training retains no checkpoint history. On request, a snapshot stores changed pages from each console's 1 MiB arena. Capture and restore costs are bounded by batch size, independent of training duration. Earlier input-log checkpoints still restore through a one-time replay.
 
 At 32 consoles with repeat 12 and `info_policy="terminal"`, the Game Boy
 frame interpreter dominated GPU time. A native action-repeat prototype reduced
@@ -637,7 +637,7 @@ core keeps its existing compiler settings.
 
 The Stella port runs the reference NTSC 2 KiB cartridge from its one-player `Start` state. Import the matching ROM and use `retro.make_vec("Pong-Atari2600-v0", 32)`. UP and DOWN control the paddle. Player one's point reward is the change in `score2` minus the change in `score1`. A match ends when either score reaches 21. The Berzerk joystick configuration is described below.
 
-The host build and CUDA each matched the original Stella core for three 10,000-frame traces. The CUDA comparison covered all 128 RAM bytes, every RGB pixel, the six integration variables, both reward signs and all five match endings. Reset and scoring frames also matched OpenCV's 84 × 84 grayscale conversion. A native checkpoint saves the controller charge and key-repeat state needed to continue a held paddle input across processes. The build and reproduction commands are in `cores/gpu/atari2600/README.md`.
+The host build and CUDA each matched the original Stella core for three 10,000-frame traces. The CUDA comparison covered all 128 RAM bytes, every RGB pixel, the six integration variables, both reward signs and all five match endings. Reset and scoring frames also matched OpenCV's 84 × 84 grayscale conversion. A native checkpoint saves the controller charge and key-repeat state needed to continue a held paddle input across processes. [Stella build and frame comparison](gpu/atari2600.md)
 
 ### Full PPO throughput
 
@@ -681,6 +681,13 @@ env = AtariFrameSkipVecEnv(batch, frame_skip=4, max_episode_steps=30_000)
 
 On the same RTX 4060 Ti, the 512-environment qualification run reached 3,498 PPO decisions/s and 13,989 raw frames/s. It completed 10,222,508 raw frames in 12 minutes 11 seconds. With eight environments, the medians across three runs were 2,304 decisions/s for CPU emulation and 157 for CUDA. All rates include PPO updates. At frame skip 4 the trained stochastic policy won all eight CPU evaluation matches with a mean score differential of +17.625. The deterministic policy won 21–1. Training used seed 42 and the same starting state as skip 1.
 
+These commands reproduce the 512-console Pong run and check the saved policy against CUDA.
+
+```sh
+python -m scripts.benchmark_pong_ppo cuda 512 runs/pong-skip4 --frame-skip 4 --rollouts 38
+python -m scripts.evaluate_pong_ppo runs/pong-skip4 --verify-cuda
+```
+
 ## Atari 2600 Berzerk
 
 After importing the matching ROM, use `retro.make_vec("Berzerk-Atari2600-v0", 32)`. The 4 KiB cartridge uses the left joystick and fire button. The scenario rewards increases in score and ends when the player loses the final life. The original CPU core, the host adaptation and CUDA agreed on all 9,000 raw frames across three input traces with seven game overs.
@@ -717,8 +724,7 @@ scripts/test-python.sh tests/test_python/test_gpu_genesis_cpu.py -q
 
 With only `BUILD_GPU_GENESIS_PROBE=ON`, that target is excluded from ordinary
 builds. `BUILD_GPU_GENESIS=ON` includes the full module and shared CUDA scenario
-runtime in normal package builds. See `cores/gpu/genesis/README.md` for source
-pinning, generation, checkpoint schema and differential evidence.
+runtime in normal package builds. [Genesis states, RAM layout and reference tests](gpu/genesis.md)
 
 `capabilities()["hip"]["implemented"]` is false. Selecting `backend="hip"` or
 `"amd"` fails explicitly without a ROCm dependency or CUDA/CPU fallback.
@@ -733,8 +739,7 @@ The NES backend is a CUDA adaptation of Stable Retro's existing FCEUmm core,
 not a from-scratch emulator and not a NeSLE derivative. It preserves the
 6502, scanline PPU, palette, controller and APU/DMC timing logic, while making
 mutable state and callbacks independent per console. PCM output is disabled.
-The unmodified CPU core remains the reference. See `cores/gpu/nes/README.md`
-for source pinning and the host-buildable adaptation.
+The CPU core supplies the reference frames. [NES host diagnostic and reference tests](gpu/nes.md)
 
 FCEUmm retains its GPL-2.0-or-later notices and corresponding-source
 requirements. Old NeSLE-native GPU snapshots are incompatible; start from the
