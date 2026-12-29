@@ -1,5 +1,7 @@
 import csv
 import json
+import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -366,6 +368,39 @@ def test_playback_cli_counts_only_scenario_steps(tmp_path):
         (row,) = csv.DictReader(f)
     assert int(row["l"]) == 2
     assert float(row["t"]) == pytest.approx(5 / 60)
+
+
+def test_playback_cli_finds_experimental_games_in_spawned_workers(tmp_path):
+    game = "Airstriker-Genesis-v0"
+    with retro.make(game, record=str(tmp_path), render_mode="rgb_array") as env:
+        env.reset()
+        env.step(np.zeros(env.action_space.shape, dtype=np.int8))
+        env.stop_record()
+
+    # During playback the game is available only as an experimental integration.
+    shutil.copytree(
+        Path(retro.data.path()) / "stable" / game,
+        tmp_path / "experimental" / game,
+    )
+    movie = next(tmp_path.glob("*.bk2"))
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import multiprocessing, sys\n"
+            "from stable_retro.scripts.playback_movie import main\n"
+            "multiprocessing.set_start_method('spawn')\n"
+            "main(sys.argv[1:])",
+            "--no-video",
+            "--npy-actions",
+            str(movie),
+        ],
+        env={**os.environ, "RETRO_DATA_PATH": str(tmp_path)},
+        check=True,
+        timeout=60,
+    )
+    with np.load(movie.with_suffix(".npz")) as replay:
+        assert len(replay["actions"]) == 1
 
 
 @pytest.mark.parametrize("markers", [b"", b"\x00", b"\x00\x02", b"\x00\x01\x00"])
