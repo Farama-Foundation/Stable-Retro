@@ -88,8 +88,5 @@ scope and limitations. Distinguish emulator state from total VRAM, Torch
 allocations and host rollout storage. A percentage reduction in one component
 is not the same reduction in total training memory.
 
-The measurements in `docs/gpu_emulation.md` are historical qualified examples,
-not universal launch settings, minimum performance targets or evidence for new
-platforms. State which proposed optimizations were implemented, rejected or
-deferred. Do not label a smoke test as a million-step run, a collection rate as
-PPO throughput, or stable execution as a successfully learned policy.
+Record run-specific results in the pull request alongside the hardware,
+revision and command used to collect them.

@@ -17,9 +17,8 @@ and `xpos` scenarios use Lua and run on the CPU backend.
 ## Build and run Airstriker
 
 Build from the repository root on Linux x86-64 with the
-[CUDA build prerequisites](../gpu_emulation.md#build). The example selects
-SM 89 for the RTX 4060 Ti used in the reference tests. For a different GPU,
-set the Genesis architecture to its numeric compute capability.
+[CUDA build prerequisites](../gpu_emulation.md#build). Set the Genesis
+architecture to your GPU's numeric compute capability (`89` for 8.9).
 
 ```sh
 CMAKE_ARGS="-DBUILD_GPU_GENESIS=ON -DSTABLE_RETRO_GENESIS_CUDA_ARCH=89" \
@@ -68,4 +67,6 @@ STABLE_RETRO_REQUIRE_CUDA=1 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
 For cartridge-specific changes, `test_gpu_mk2.py` and `test_gpu_sonic.py` in
 `tests/test_python/` exercise every listed start. The separate
 `test_gpu_genesis_cpu.py` checks instruction results against the original 68000
-and Z80 implementations. [Genesis and NES PPO benchmarks](../gpu_emulation.md#full-stock-sb3-ppo)
+and Z80 implementations. The regular Genesis build includes those diagnostics.
+To build them on their own, configure CMake with `-DBUILD_GPU_GENESIS_PROBE=ON`
+and build the `stable_retro_genesis_cuda_probe` target explicitly.

@@ -40,18 +40,10 @@ checkpoint from the earlier NeSLE backend, start a new FCEUmm batch from
 
 ## Profiling Mario
 
-On an RTX 4060 Ti, direct PRG ROM reads raised aggregate throughput from
-25,285 to 29,673 frames/s at 512 consoles (median of three runs, 64 warm-up
-and 64 timed frames). For stock PPO at 2,048 consoles, one thread per block
-gave 5,434 decisions/s versus 5,176 with four threads per block. At 1,024
-consoles the one-thread setting reduced native throughput by 23% with
-independent actions. The default chooses a launch width from the batch size
-and GPU.
+From the repository root, use `native` to time the emulator or `ppo` to
+include rollout collection and policy updates. The number is the batch size.
 
 ```sh
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-python -m scripts.benchmark_mario_cuda native 512
+python -m scripts.benchmark_mario_cuda native 128
 python -m scripts.benchmark_mario_cuda ppo 128
-python -m scripts.benchmark_mario_cuda ppo 2048 --execution-width 4
-python -m scripts.benchmark_mario_cuda ppo 2048 --execution-width 1
 ```

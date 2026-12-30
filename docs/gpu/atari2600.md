@@ -32,16 +32,18 @@ Each row of `ram` contains the 128 RIOT bytes at `0x80–0xff`. Raw video is
 how long a direction has been held, both of which affect where the paddle moves
 on the next frame.
 
+For action repeat with SB3, create a `gray84` image batch and wrap it in
+`AtariFrameSkipVecEnv(batch, frame_skip=4)` from `stable_retro.gpu.atari_wrappers`.
+The wrapper sums rewards over the repeated frames and max-pools the last two
+available images. Episode limits count raw frames.
+
 ## Compare frames with Stella
 
 With both ROMs, pytest and OpenCV installed, run the frame comparisons from
-the repository root. They cover 30,000 frames of Pong and 9,000 of Berzerk,
-including score changes, game overs and resets.
+the repository root. They check RAM, pixels, rewards and episode endings
+against CPU Stella.
 
 ```sh
 STABLE_RETRO_REQUIRE_CUDA=1 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
   scripts/test-python.sh -q tests/test_python/test_gpu_atari2600.py -k frame_parity
 ```
-
-For the four-frame action repeat used in the Pong training runs, see
-[Pong with frame skip 4](../gpu_emulation.md#pong-with-frame-skip-4).

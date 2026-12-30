@@ -50,13 +50,9 @@ scripts/test-python.sh -q tests/test_python/test_gpu_gameboy.py::test_native_hos
 
 That test uses a bundled Mooneye ROM and can run on a machine with the compiled
 extension and no GPU. With CUDA and the Battle Bull cartridge, run the full
-suite to compare three 10,000-frame traces against CPU Gambatte.
+suite to compare RAM, video, rewards and resets against CPU Gambatte.
 
 ```sh
 STABLE_RETRO_REQUIRE_CUDA=1 STABLE_RETRO_REQUIRE_REFERENCE_ROMS=1 \
   scripts/test-python.sh -q tests/test_python/test_gpu_gameboy.py
 ```
-
-Two Mooneye timing tests, `timer/tim00` and `gpu/intr_2_mode0_timing`, are
-marked as expected failures. They also fail on the vendored CPU core.
-[Battle Bull training measurements](../gpu_emulation.md#game-boy-battle-bull)
