@@ -83,6 +83,7 @@ platforms = [
     "Dreamcast",
     "N64",
     "Arcade",
+    "Quake",
 ]
 
 # Data folders are named both with and without a version suffix, e.g.
@@ -115,7 +116,7 @@ setup(
         "stable_retro.testing",
     ],
     # The Atari demo lives in tests/roms. Game integrations use locally imported cartridges.
-    exclude_package_data={"": ["*/rom.a26", "*/rom.gb"]},
+    exclude_package_data={"": ["*/rom.a26", "*/rom.gb", "*/*.pak", "*/id1/*.pak"]},
     package_data={
         "stable_retro.gpu": ["genesis_profiles.json", "atari2600_profiles.json"],
         "stable_retro": [

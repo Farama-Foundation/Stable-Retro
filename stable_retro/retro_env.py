@@ -397,6 +397,8 @@ class RetroEnv(gym.Env, EzPickle):
 
         if self.initial_state:
             self.em.set_state(self.initial_state)
+        else:
+            self.em.reset()
         if self.movie_path is not None:
             rel_statename = os.path.splitext(
                 os.path.basename(self.statename or "poweron"),

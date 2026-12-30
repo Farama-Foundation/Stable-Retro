@@ -67,6 +67,10 @@ struct PyRetroEmulator {
 		m_re.run();
 	}
 
+	void reset() {
+		m_re.reset();
+	}
+
 	py::bytes getState() {
 		size_t size = m_re.serializeSize();
 		py::bytes bytes(NULL, size);
@@ -594,6 +598,7 @@ PYBIND11_MODULE(_retro, m) {
 			}
 			return py::int_(f); })
 		.def("step", &PyRetroEmulator::step)
+		.def("reset", &PyRetroEmulator::reset)
 		.def("set_button_mask", &PyRetroEmulator::setButtonMask, py::arg("mask"), py::arg("player") = 0)
 		.def("set_analog_stick", [](PyRetroEmulator& em, double x, double y, unsigned stick, unsigned player) {
 			// Hidden inputs would survive neutral actions and be omitted from BK2.

@@ -1,9 +1,28 @@
 import os
 import pickle
+from unittest.mock import Mock
 
 import pytest
 
 import stable_retro as retro
+
+
+@pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
+def test_reset_without_state_uses_core_reset(generate_test_env, tmp_path):
+    json_path = os.path.join(os.path.dirname(__file__), "../dummy.json")
+    env = generate_test_env(info=json_path, scenario=json_path, record=str(tmp_path))
+    env.em = Mock(wraps=env.em)
+    env.record_movie = Mock()
+
+    observation, info = env.reset()
+
+    env.em.reset.assert_called_once_with()
+    env.em.step.assert_called_once_with()
+    env.record_movie.assert_called_once_with(
+        os.path.join(tmp_path, f"{env.gamename}-poweron-000000.bk2"),
+    )
+    assert observation in env.observation_space
+    assert info == {}
 
 
 def test_env_create(generate_test_env):

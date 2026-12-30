@@ -59,6 +59,14 @@ def test_32x_observation_pads_active_viewport():
     assert not frame[224:].any()
 
 
+def test_quake_missing_game_directory(tmp_path):
+    # A flat ROM without the accompanying id1 data cannot start TyrQuake.
+    rom = tmp_path / "rom.pak"
+    rom.write_bytes(b"placeholder")
+    with pytest.raises(RuntimeError, match="Could not load ROM"):
+        retro.RetroEmulator(str(rom))
+
+
 def test_snes_imported_save_state():
     """Optional real-game regression for the ARM64 byte-order bug."""
     import hashlib

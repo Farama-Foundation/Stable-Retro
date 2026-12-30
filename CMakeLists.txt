@@ -250,13 +250,15 @@ function(add_core platform core_name)
     )
   endif()
 
+  # Setuptools exports PLAT (e.g. linux-x86_64). TyrQuake's Makefile appends it
+  # to the library name, which must match TARGET_PATH.
   add_custom_command(
     OUTPUT "${TARGET_PATH}"
     COMMAND
-      ${CMAKE_COMMAND} -E env CFLAGS=${core_cflags} CXXFLAGS=${core_cxxflags}
-      LDFLAGS=${core_ldflags} ${core_archflags} $(MAKE) -B -f ${makefile}
-      CC="${CMAKE_C_COMPILER}" CXX="${CMAKE_CXX_COMPILER}"
-      fpic=${core_fpic_flags} ${libretro_platform}
+      ${CMAKE_COMMAND} -E env --unset=PLAT CFLAGS=${core_cflags}
+      CXXFLAGS=${core_cxxflags} LDFLAGS=${core_ldflags} ${core_archflags}
+      $(MAKE) -B -f ${makefile} CC="${CMAKE_C_COMPILER}"
+      CXX="${CMAKE_CXX_COMPILER}" fpic=${core_fpic_flags} ${libretro_platform}
     COMMAND ${CMAKE_COMMAND} -E copy "${core_name}_libretro${DYNLIB_SUFFIX}"
             "${TARGET_PATH}"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/cores/${platform}/${subdir}"
@@ -310,6 +312,7 @@ add_core(pce mednafen_pce_fast)
 add_core(32x picodrive)
 add_core(saturn mednafen_saturn)
 add_core(ds melonds)
+add_core(tyrquake tyrquake)
 
 if(APPLE)
   message(
