@@ -377,7 +377,7 @@ SV_AddGravity(edict_t *ent)
    if (val && val->_float)
       ent_gravity = val->_float;
 
-   ent->v.velocity[2] -= ent_gravity * sv_gravity.value * host_frametime;
+   ent->v.velocity[2] -= host_frametime * ent_gravity * sv_gravity.value;
 }
 
 

@@ -207,7 +207,7 @@ static void SV_AirAccelerate(vec3_t wishveloc)
    if (addspeed <= 0)
       return;
 
-   accelspeed = sv_accelerate.value * wishspeed * host_frametime;
+   accelspeed = sv_accelerate.value * host_frametime * wishspeed;
    if (accelspeed > addspeed)
       accelspeed = addspeed;
 
@@ -278,7 +278,7 @@ static void SV_WaterMove(void)
       return;
 
    VectorNormalize(wishvel);
-   accelspeed = sv_accelerate.value * wspeed * host_frametime;
+   accelspeed = sv_accelerate.value * host_frametime * wspeed;
    if (accelspeed > addspeed)
       accelspeed = addspeed;
 

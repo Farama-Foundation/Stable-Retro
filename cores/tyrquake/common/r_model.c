@@ -20,6 +20,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 /* Shared model functions for renderers */
 
+#include <math.h>
+
 #include "model.h"
 
 /*
@@ -39,7 +41,7 @@ int Mod_FindInterval(const float *intervals, int numintervals, double time)
     * the comparison loop against the (small) interval table.
     */
    float fullinterval = intervals[numintervals - 1];
-   float targettime   = (float)(time - (int)(time / fullinterval) * fullinterval);
+   float targettime   = (float)fmod(time, fullinterval);
 
    for (i = 0; i < numintervals - 1; i++)
       if (intervals[i] > targettime)

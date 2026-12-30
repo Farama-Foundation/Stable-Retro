@@ -296,23 +296,7 @@ mspriteframe_t *Mod_GetSpriteFrame(const entity_t *e, msprite_t *psprite, double
    else
    {
       mspritegroup_t *pspritegroup = (mspritegroup_t *)psprite->frames[frame].frameptr;
-      float *pintervals            = pspritegroup->intervals;
-      int numframes                = pspritegroup->numframes;
-      float fullinterval           = pintervals[numframes - 1];
-
-      /* when loading in Mod_LoadSpriteGroup, we guaranteed all interval */
-      /* values are positive, so we don't have to worry about division by 0 */
-      /* Compute (time mod fullinterval) in double so cl.time-derived */
-      /* inputs keep full precision regardless of how long the engine */
-      /* has been running, then cast the bounded result (< fullinterval) */
-      /* to float for the comparison loop against the interval table. */
-      float targettime             = (float)(time - ((int)(time / fullinterval)) * fullinterval);
-
-      for (i = 0; i < (numframes - 1); i++)
-      {
-         if (pintervals[i] > targettime)
-            break;
-      }
+      i = Mod_FindInterval(pspritegroup->intervals, pspritegroup->numframes, time);
       pspriteframe = pspritegroup->frames[i];
    }
 

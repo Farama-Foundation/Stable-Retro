@@ -19,6 +19,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 /* r_alias.c: routines for setting up to draw alias models */
 
+#include <limits.h>
+
 #include "console.h"
 #include "cvar.h"
 #include "model.h"
@@ -138,6 +140,7 @@ SW_LoadMeshData(const model_t *model, aliashdr_t *hdr, const mtriangle_t *tris,
 {
     int i;
     trivertx_t *pverts;
+    size_t pose_bytes;
     stvert_t *pstverts;
     mtriangle_t *ptris;
 
@@ -190,11 +193,15 @@ SW_LoadMeshData(const model_t *model, aliashdr_t *hdr, const mtriangle_t *tris,
     /*
      * Save the pose vertex data
      */
-    pverts = (trivertx_t*)Hunk_Alloc(hdr->numposes * hdr->numverts * sizeof(*pverts));
+    /* Hunk_Alloc takes an int, even on 64-bit hosts. */
+    if (hdr->numposes <= 0 || hdr->numverts <= 0 ||
+        (size_t)hdr->numposes > INT_MAX / sizeof(*pverts) / (size_t)hdr->numverts)
+        Sys_Error("%s: invalid pose data size for %s", __func__, model->name);
+    pose_bytes = (size_t)hdr->numposes * (size_t)hdr->numverts * sizeof(*pverts);
+    pverts = (trivertx_t*)Hunk_Alloc((int)pose_bytes);
     hdr->posedata = (byte *)pverts - (byte *)hdr;
     if (subdivided) {
-	memcpy(pverts, sub_poses,
-	       (size_t)hdr->numposes * (size_t)hdr->numverts * sizeof(*pverts));
+	memcpy(pverts, sub_poses, pose_bytes);
     } else {
 	for (i = 0; i < hdr->numposes; i++) {
 	    memcpy(pverts, verts[i], hdr->numverts * sizeof(*pverts));
@@ -1194,7 +1201,7 @@ R_AliasSetupFrame(entity_t *e, aliashdr_t *pahdr)
          float fullinterval, targettime;
          fullinterval = intervals[numposes - 1];
          time = cl.time + e->syncbase;
-         targettime = (float)(time - (int)(time / fullinterval) * fullinterval);
+         targettime = (float)fmod(time, fullinterval);
          for (i = 0; i < numposes - 1; i++)
             if (intervals[i] > targettime)
                break;
