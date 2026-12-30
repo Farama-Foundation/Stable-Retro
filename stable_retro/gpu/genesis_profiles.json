@@ -1,0 +1,79 @@
+{
+  "Airstriker-Genesis-v0": {
+    "rom_size": 119580,
+    "rom_sha1": "a8be7b0ca850119b167f9644e6a4a22e983d61a4",
+    "rom_sha256": "fed6d65a38576628db9061a7c4173ea50fbffebabad256e0654cbcd32a8c651f",
+    "peripherals": 1,
+    "states": {
+      "Level1": "915ee3eb5efe77ff692bfafbcef642820b0de371467a26cf7981d98f5fd618d1"
+    }
+  },
+  "MortalKombatII-Genesis-v0": {
+    "rom_size": 3145728,
+    "rom_sha1": "af6d2db16f2b76940ff5a9738f1e00c4e7ea485e",
+    "rom_sha256": "e8d4514ebcb91e09ffa636268660e7b3e24317e95179c3a9572f58c40866b747",
+    "peripherals": 3,
+    "states": {
+      "Level1.JaxVsBaraka": "11a6e7ce3b59ff6f66dcdc46ff9934235592be434d464533234a94c56d240038",
+      "Level1.JaxVsLiuKang": "73f6ec50dfddd3a188ad85c78700abad63344551fca078273661f955f8087813",
+      "Level1.LiuKangVsJax": "73207424b7b10b012be94c1b0e2366e5ace77fe664f1a74e71f621541b075ff1",
+      "Level1.LiuKangVsJax.2P": "17bbd71d01a72d02dba2e0c1926201ee0d4ca669ff931920aa43ff93d1746595",
+      "Level1.RydenVsRyden": "8b832b925a674bcb365d0235b511ee95200790d1d94f7be7f056a1b1401b015b",
+      "Level1.SubZeroVsRyden": "dd29d7ed20a195e081e4bea48d78d15a48f7b016eaf5bd4b0fc0df3ab1de2dc9",
+      "LiuKangVsBaraka_VeryHard_01": "d9922c6016320bf84e9b0a7316b276182a84c05c535841cbcc8ce9f5a2091d5b",
+      "LiuKangVsCage_VeryHard_09": "53626216faec1c140c791dad664b5187da1e2691aa80ceb9ba3c696cbc083abb",
+      "LiuKangVsJade_VeryHard_12": "0f5f78accf76b2e4bb20601f5cf86eea3b975268a05d3d6ca99308d035d7c0e7",
+      "LiuKangVsJax_VeryHard_03": "cbce27003d642e2b447f272a2e3d1b9d718316c8139740d87ddffb0ab55e73ee",
+      "LiuKangVsKintaro_VeryHard_14": "90f1de58a2b62037cf2ee4c1362d4af6a73e231d889e3de9539c01116aca63bd",
+      "LiuKangVsKitana_VeryHard_05": "16230f95f4ff24b866de14b43d47f4eba57bbed6b95cdd642da4879ebb6b7f61",
+      "LiuKangVsKungLao_VeryHard_10": "9f74bad406f48b7cffb441c51080d18aa7311f427cf7718aca46fcd006d0f47a",
+      "LiuKangVsLiuKang_VeryHard_06": "38be2dbc4c7177d5cd93221c487634496fde2af2b910e6a14986cedfd872dd07",
+      "LiuKangVsMileena_VeryHard_08": "ee5c80fb0b6b094bb77d64b4aadb944ec1a9b696a362153944bb77f43a65fb04",
+      "LiuKangVsRayden_VeryHard_04": "b772691e38d62f9771d039a55c746b94dc46b019d7a463061ed6543c09479c11",
+      "LiuKangVsReptile_VeryHard_02": "6f2a884a4c615f882840e605cd6296d770cf8351a59c5255fe7644ad5645187e",
+      "LiuKangVsScorpion_VeryHard_11": "d8ddf6dbd4e1c7191afd477a702ef4ccf1c4d33510eabfd6b7c39b561dfb1503",
+      "LiuKangVsShangTsung_VeryHard_13": "feb0ca74390f1e99aa182976a93a4ce1aa1b5703a70f780b041244045271cc6d",
+      "LiuKangVsShaoKahn_VeryHard_15": "eb813233810f080517740ee0061a129b866226364067fc25eda411c041482aa7",
+      "LiuKangVsSubZero_VeryHard_07": "824caf1d7cf3364f91babfccc23e4e14e5ed5a3599d85f9287eeb4037e3e5527",
+      "VeryEasy.LiuKang-02": "5b0985852f97d6ac66b91e37387dffa0355fa6ba6da545e0264da5fb9cabaaa2",
+      "VeryEasy.LiuKang-03": "192c149e3b399ceb2680956402e9d3cc8a8c3ee9f43b021651b65e13cf297646",
+      "VeryEasy.LiuKang-04": "20a3072f7c2b054ce156c93173fbb359e95e6388912a3ef89a3b47420f0e97c1",
+      "VeryEasy.LiuKang-05": "e51e515ba36b2f3695527fc0be751f769689d895557e247e99eaf81b4338f010",
+      "VeryEasy.LiuKang-06": "2b32e2d80400fc95bc2b782e6510166892b72fba1f99462d2dba51486a3e5294",
+      "VeryEasy.LiuKang-07": "4a4e78e349888d90c8afbbefafb0f3b552873ccf13be1674ac19014fec67f96f",
+      "VeryEasy.LiuKang-08": "9c37f7d4087b062255aa8b49daf122d71d57574a1ee4c82d3080a5d0583db9ed",
+      "VeryEasy.LiuKang-09": "057f9d0a3259c5e2af59d17d06752dc2ed24306bcf715b743a5f2767fa5a9a93",
+      "VeryEasy.LiuKang-10": "6322f66c4864f5f3eab9fd1a6f6c1ac2c5bbcf6fb66c7620ea023ac414002bf5",
+      "VeryEasy.LiuKang-11": "74efd98e8019d086fac54eaf5d4746b741a1addc06a7f9398b511da14c490fa5",
+      "VeryEasy.LiuKang-12": "d3138612f32f30455133e0e9dd627e1c5c57438323b7cbe05ad4e30090b762fd",
+      "VeryEasy.LiuKang-13": "a6e7c6d9a86832793b572279d074534763116cfe5f5d7738e88df3650a6ae144",
+      "VeryEasy.LiuKang-14": "f1cdc479b6b6c8a9a5029fd78799afdfe1f92ccf70a12a325f31ee23ee9d587a",
+      "VeryEasy.LiuKang-15": "8e68d91dd76ea4b522edb570021227009d083bbeaf07c39584995880ff82d120"
+    }
+  },
+  "SonicTheHedgehog-Genesis-v0": {
+    "rom_size": 524288,
+    "rom_sha1": "69e102855d4389c3fd1a8f3dc7d193f8eee5fe5b",
+    "rom_sha256": "1b7f6635bd713f37f3c2f44f302b872c2e3c5f56e63637918dad4637146900fd",
+    "peripherals": 1,
+    "states": {
+      "GreenHillZone.Act1": "fd74cf17e0f8b63e9b66491b2af444ce9d4fdd5803e642bdbde99cff0fd943d8",
+      "GreenHillZone.Act2": "d6b662d84e83051369d3d20de2b5f9ed87e4f0549302fbaf39e802848745b6de",
+      "GreenHillZone.Act3": "d30c21095cbd226c31d7cb424eba2cd157ee8b63be301af6cc026d9cdad2ed58",
+      "LabyrinthZone.Act1": "310ce2943a268601217f4463f8bc23c0021069b0daa9ffd5225681259343fda5",
+      "LabyrinthZone.Act2": "2f789c963aeb3a7f200300b4060dd3904f635c87918ac60177f9e136b1e1c1df",
+      "LabyrinthZone.Act3": "7afc43abf6e798438195d5c758dd819b4bd39e527259f5ae23691bdbb0f2e683",
+      "MarbleZone.Act1": "615d552dbc0cccc62cd5fceea094dda5bf5963966c371a780fe0a8a027ffad51",
+      "MarbleZone.Act2": "926151fc93bb12fffe7fc2108418436b75516dc31ce1249d33d97846540feda1",
+      "MarbleZone.Act3": "d633b50d670c6d7f0965154d88fc69411a29d68a31cef0313df100e463bf0440",
+      "ScrapBrainZone.Act1": "b7e4865ced4d28ecf655506ddb02dd505f9fb93580c8c25f451dda0af5d201db",
+      "ScrapBrainZone.Act2": "2a7b727f11f9e44cab94d669f06d7e86d8680b77ef08b8745738acb2540cef30",
+      "SpringYardZone.Act1": "3a06300d0dc7d4ac6184eca9d7d242c1992fecec0d0488032a827949f6d1bda5",
+      "SpringYardZone.Act2": "187ed231c06fce5e653a8ca501f2a4bed6060440e0bd9d11723b0f82343a815c",
+      "SpringYardZone.Act3": "d16cbcb43ce09dbb2db406261c3400dd36b08d7d1ac862ed9295089eb3afe763",
+      "StarLightZone.Act1": "642d231b920b84c663523c67e2446cb6cc9e81646a66af98b14a7acb2fb06eff",
+      "StarLightZone.Act2": "3064cc00279064c31e2a378d456953791eb741d6665e7b7c371320527d675f71",
+      "StarLightZone.Act3": "d28f7592815c481d500416e4e83be9fbae4efe5c6e4637a9a0b11558cfbff9c0"
+    }
+  }
+}

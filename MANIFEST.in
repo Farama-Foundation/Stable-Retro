@@ -1,4 +1,17 @@
 recursive-include third-party **
 recursive-include cores **
+include CMakeLists.txt stable_retro/cores/.keep
+include src/*.cpp src/*.h src/*.capnp
+include tests/CMakeLists.txt tests/*.cpp tests/dummy.json
+recursive-include tests/roms *
+recursive-include src/ui *.cpp *.h *.ui *.in *.icns *.ico CMakeLists.txt
+recursive-include src/gpu *.h *.c *.cpp *.cu *.inc *.py *.json CMakeLists.txt
+include stable_retro/gpu/genesis_profiles.json stable_retro/gpu/atari2600_profiles.json
+recursive-exclude stable_retro/data rom.a26 rom.gb
+prune src/gpu/gambatte-generated
+prune src/gpu/stella-generated
+prune cores/gpu/genesis/build
+prune cores/gpu/nes/build
+recursive-exclude cores/gpu *.py[cod]
 global-exclude .git* .*.yml *.o *.a *.dylib *.so *.dll
 recursive-exclude stable_retro/cores *-version
