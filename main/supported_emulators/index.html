@@ -83,7 +83,7 @@
     <meta property="og:description" content="" />
     <meta property="og:url" content="https://stable-retro.farama.org/supported_emulators/" /><meta property="og:image" content="https://stable-retro.farama.org/_static/img/stable-retro-github.svg" /><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-<link rel="alternate" type="text/markdown" href="../supported_emulators.md" /><link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Supported Games" href="../supported_games/" /><link rel="prev" title="Platforms that needs a BIOS" href="../core_bios/" />
+<link rel="alternate" type="text/markdown" href="../supported_emulators.md" /><link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="next" title="Experimental GPU emulation" href="../gpu_emulation/" /><link rel="prev" title="Platforms that needs a BIOS" href="../core_bios/" />
         <link rel="canonical" href="https://stable-retro.farama.org/supported_emulators/" />
 
     <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 9.2.0 and Celshast 0.0.5 -->
@@ -275,6 +275,13 @@
 <li class="toctree-l1"><a class="reference internal" href="../included_roms/">Included Roms</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../core_bios/">Platforms that needs a BIOS</a></li>
 <li class="toctree-l1 current current-page"><a aria-current="page" class="current reference internal" href="#">Supported Emulators</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../gpu_emulation/">Experimental GPU emulation</a><input class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="visually-hidden">Toggle navigation of Experimental GPU emulation</span><i class="icon"><svg><use href="#svg-arrow-right"></use></svg></i></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../gpu/atari2600/">Atari 2600 (Stella)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../gpu/gameboy/">Game Boy (Gambatte)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../gpu/nes/">NES (FCEUmm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../gpu/genesis/">Genesis (Genesis Plus GX)</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="../supported_games/">Supported Games</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developing/">Development</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../integration/">Game Integration</a></li>
@@ -347,6 +354,9 @@
             <section class="tex2jax_ignore mathjax_ignore" id="supported-emulators">
 <h1>Supported Emulators<a class="headerlink" href="#supported-emulators" title="Link to this heading">¶</a></h1>
 <p>This page lists the emulator cores that Stable-Retro can build, and whether they are supported on each platform.</p>
+<p>These are CPU/libretro cores. The separate <a class="reference internal" href="../gpu_emulation/"><span class="std std-doc">experimental GPU path</span></a>
+supports Pong and Berzerk on Atari 2600, Battle Bull on Game Boy, Super Mario Bros. on NES, and Airstriker, Mortal Kombat II and Sonic the
+Hedgehog on Genesis through CUDA. AMD/HIP is an unimplemented stub.</p>
 <p>Legend: ✓ supported, — not supported.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -438,12 +448,12 @@ default. See <a class="reference internal" href="../controllers/#experimental-an
         <footer>
           
           <div class="related-pages">
-            <a class="next-page" href="../supported_games/">
+            <a class="next-page" href="../gpu_emulation/">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Supported Games</div>
+                <div class="title">Experimental GPU emulation</div>
               </div>
               <svg class="furo-related-icon">
                 <use href="#svg-arrow-right"></use>
