@@ -1,6 +1,8 @@
 # Research Mentions
 
-Papers, competition proposals, and theses that mention Stable Retro. Bachelor's, master's, and PhD theses are eligible when they explicitly mention Stable Retro, are associated with an academic institution, and are publicly accessible. To suggest an addition, please [open a GitHub issue](https://github.com/Farama-Foundation/Stable-Retro/issues).
+Research papers, competition proposals, and academic theses that mention Stable Retro. Publicly accessible bachelor's, master's, and PhD theses are welcome.
+
+To suggest an addition, please [open a GitHub issue](https://github.com/Farama-Foundation/Stable-Retro/issues).
 
 ## 2026
 
@@ -9,7 +11,7 @@ Papers, competition proposals, and theses that mention Stable Retro. Bachelor's,
 - [Decodable, Not Transferable: Latent Actions Across Worlds](https://arxiv.org/abs/2612.06101)
 - [LiveAct: Towards Real-Time Multi-Agent World Models with Heterogeneous Action Interfaces](https://arxiv.org/abs/2610.29408)
 - [StatePlay: State-Aware Game World Models for Mechanics-Consistent Generation](https://arxiv.org/html/2607.26754v1)
-- [FootsiesGym: A Fighting Game Benchmark for TwoPlayer Zero-Sum Imperfect-Information Games](https://arxiv.org/pdf/2607.06514)
+- [FootsiesGym: A Fighting Game Benchmark for Two-Player Zero-Sum Imperfect-Information Games](https://arxiv.org/pdf/2607.06514)
 - [DRIVE-SAFE: Data-Driven Robustness and Informed Validation for Evolving Specifications via Formal Evaluation](https://doi.org/10.1002/adrr.202500202)
 - [Comparing Reinforcement Learning Algorithms for Super Mario World](https://doi.org/10.6084/m9.figshare.32594121)
 - [ReactiveGWM: Steering NPC in Reactive Game World Models](https://arxiv.org/pdf/2605.15256)
