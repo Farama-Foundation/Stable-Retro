@@ -49,7 +49,7 @@ TEST(ScriptLua, GetData) {
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	auto context = ScriptLua::create();
 	ASSERT_TRUE(context->init());
@@ -74,7 +74,7 @@ TEST(ScriptLua, SetData) {
 	uint8_t ram[] = { 1 };
 	data.addressSpace().addBlock(0, sizeof(ram), ram);
 	data.updateRam();
-	data.setVariable("foo", {"|u1", 0});
+	data.setVariable("foo", { "|u1", 0 });
 
 	auto context = ScriptLua::create();
 	ASSERT_TRUE(context->init());

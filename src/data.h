@@ -33,7 +33,7 @@ public:
 	const AddressSpace& addressSpace() const { return m_mem; }
 	void updateRam();
 
-	void setTypes(const std::vector<DataType> types);
+	void setTypes(std::vector<DataType> types);
 	void setButtons(const std::vector<std::string>& names);
 	std::vector<std::string> buttons() const;
 
@@ -150,6 +150,8 @@ public:
 		float calculate(int64_t value, int64_t delta) const;
 	};
 
+	using RewardVariables = std::unordered_map<std::string, RewardSpec>;
+
 	struct DoneSpec {
 		Measurement measurement;
 		Operation op;
@@ -206,7 +208,7 @@ private:
 
 	std::vector<std::pair<std::string, std::string>> m_scripts;
 
-	std::unordered_map<std::string, RewardSpec> m_rewardVars[MAX_PLAYERS];
+	RewardVariables m_rewardVars[MAX_PLAYERS];
 	RewardSpec m_rewardTime[MAX_PLAYERS];
 	std::pair<std::string, std::string> m_rewardFunc[MAX_PLAYERS];
 

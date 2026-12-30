@@ -4,29 +4,33 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stable-retro"
-description = "A maintained fork of OpenAI's gym-retro for Gymnasium."
+description = "Turn classic video games into Gymnasium environments for reinforcement learning."
 readme = "README.md"
-requires-python = ">=3.10.0,<3.15"
+requires-python = ">=3.11.0,<3.15"
 authors = [{ name = "Farama Foundation", email = "contact@farama.org" }]
 license = "MIT"
 license-files = ["LICENSE", "LICENSES.md"]
 classifiers = [
 	"Programming Language :: Python :: 3",
-	"Programming Language :: Python :: 3.10",
 	"Programming Language :: Python :: 3.11",
 	"Programming Language :: Python :: 3.12",
 	"Programming Language :: Python :: 3.13",
 	"Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-	"gymnasium>=1.0.0",
-	"pyglet>=1.5.27,<2",
+	"gymnasium>=1.1.0",
+	"pyglet>=2.1.2,<3",
+	"numpy>=2.0",
 	"farama-notifications>=0.0.1",
 ]
 dynamic = ["version"]
 
 [project.optional-dependencies]
 dev = ["autopep8", "pre-commit", "pytest"]
+pettingzoo = ["pettingzoo>=1.27.0"]
+# Keep the earlier install spelling. BUILD_GPU_GB includes the native loader.
+gpu-gameboy = []
+gpu-training = ["stable-baselines3>=2.4,<3"]
 
 [project.urls]
 Homepage = "https://github.com/Farama-Foundation/stable-retro"
@@ -39,11 +43,11 @@ version = { file = ["stable_retro/VERSION.txt"] }
 
 [tool.cibuildwheel]
 # We need to build for the following Python versions:
-build = "cp{310,311,312,313,314}-*"
+build = "cp{311,312,313,314}-*"
 
 [tool.cibuildwheel.linux]
 # Only manylinux is supported (no musl)
-build = "cp{310,311,312,313,314}-manylinux*"
+build = "cp{311,312,313,314}-manylinux*"
 
 # For manylinux_2_28 we need to install the following dependencies using yum:
 before-all = "yum install -y cmake git pkgconf-pkg-config zlib-devel libzip-devel bzip2-devel"
@@ -52,6 +56,11 @@ before-all = "yum install -y cmake git pkgconf-pkg-config zlib-devel libzip-deve
 archs = "x86_64 aarch64"
 manylinux-x86_64-image = "manylinux_2_28"
 manylinux-aarch64-image = "manylinux_2_28"
+
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_aarch64"
+# FBNeo ships x86 object files and Parallel N64 uses an x86 dynarec.
+environment = { CMAKE_ARGS = "-DBUILD_FBNEO=OFF -DBUILD_N64=OFF" }
 
 [tool.cibuildwheel.macos]
 # Wheel builds use bundled LuaJIT, the vendored libzip fallback, and keep the

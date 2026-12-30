@@ -1,0 +1,36 @@
+{
+  "crop": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "done": {
+    "variables": {
+      "p1_status": {
+        "op": "greater-than",
+        "reference": 1
+      }
+    }
+  },
+  "reward": {
+    "variables": {
+      "p1_health": {
+        "penalty": 1.0
+      },
+      "p2_health": {
+        "penalty": -1.0
+      },
+      "p1_fallen": {
+        "op": "equal",
+        "reference": 1,
+        "reward": -100.0
+      },
+      "p2_fallen": {
+        "op": "equal",
+        "reference": 1,
+        "reward": 100.0
+      }
+    }
+  }
+}

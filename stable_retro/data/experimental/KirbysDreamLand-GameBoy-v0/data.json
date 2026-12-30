@@ -1,0 +1,56 @@
+{
+  "info": {
+    "game_mode": {
+      "address": 53293,
+      "type": "|u1"
+    },
+    "game_state": {
+      "address": 53292,
+      "type": "|u1"
+    },
+    "stage": {
+      "address": 53307,
+      "type": "|u1"
+    },
+    "room": {
+      "address": 53310,
+      "type": "|u1"
+    },
+    "scroll_x": {
+      "address": 53329,
+      "type": "|u1"
+    },
+    "scroll_y": {
+      "address": 53330,
+      "type": "|u1"
+    },
+    "x": {
+      "address": 53340,
+      "type": "|u1"
+    },
+    "y": {
+      "address": 53341,
+      "type": "|u1"
+    },
+    "health": {
+      "address": 53382,
+      "type": "|u1"
+    },
+    "lives": {
+      "address": 53385,
+      "type": "|u1"
+    },
+    "score": {
+      "address": 53387,
+      "type": "<u3"
+    },
+    "boss_health": {
+      "address": 53395,
+      "type": "|u1"
+    },
+    "mouth": {
+      "address": 53396,
+      "type": "|u1"
+    }
+  }
+}

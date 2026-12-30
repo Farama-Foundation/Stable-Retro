@@ -1,6 +1,11 @@
 name: Test Stable-Retro
 
-on: [pull_request, push]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
 
 permissions:
   contents: read # to fetch code (actions/checkout)
@@ -9,8 +14,15 @@ jobs:
   build:
     runs-on: ubuntu-latest  # todo, add more OS systems to see if they work as well
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        # Dependabot merges can skip push CI on main, so test all versions on those PRs.
+        python-version: >-
+          ${{ fromJSON(
+            github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+            && '["3.11", "3.14"]'
+            || '["3.11", "3.12", "3.13", "3.14"]'
+          ) }}
 
     steps:
       - uses: actions/checkout@v7
@@ -26,8 +38,48 @@ jobs:
 
       - name: Install pip packages
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install -e '.[dev]'
+          python3 -m pip install --upgrade "pip<26.2"
+          python3 -m pip install -e '.[dev,pettingzoo]'
 
       - name: Run tests
         run: scripts/test-python.sh
+        env:
+          STABLE_RETRO_TEST_RENDERING: '1'
+
+  macos-arm64:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            python-version: '3.11'
+          - os: macos-latest
+            python-version: '3.14'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify native Apple Silicon Python
+        run: python -c "import platform; assert platform.machine() == 'arm64'"
+
+      - name: Build with bundled native dependencies
+        run: |
+          python -m pip install --upgrade "pip<26.2"
+          python -m pip install -e '.[dev]'
+        env:
+          # Exercise the libzip fallback used by macOS wheels as well.
+          CMAKE_ARGS: -DPKG_CONFIG_EXECUTABLE=/usr/bin/false -DCMAKE_DISABLE_FIND_PACKAGE_CapnProto=TRUE
+
+      - name: Test emulation, serialization, and window rendering
+        run: python -m pytest tests/test_python
+        env:
+          STABLE_RETRO_TEST_RENDERING: '1'
+
+      - name: Test native cores and host byte order
+        run: scripts/test-cpp.sh
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2

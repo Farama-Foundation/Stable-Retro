@@ -17,12 +17,12 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-            python-version: '3.10'
+            python-version: '3.13'
 
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev libbz2-dev python3-opengl
+          sudo apt-get install -y git cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev libbz2-dev libgl-dev python3-opengl
 
       - name: Install dependencies
         run: pip install -r docs/requirements.txt
@@ -36,6 +36,11 @@ jobs:
       - name: Build
         run: sphinx-build -b dirhtml -v docs _build
 
+      - name: Build Markdown
+        run: |
+          sphinx-build -b markdown -d _build/.doctrees docs _build_md
+          rsync -a --include='*/' --include='*.md' --exclude='*' --prune-empty-dirs _build_md/ _build/
+
       - name: Move 404
         run: mv _build/404/index.html _build/404.html
 
@@ -46,6 +51,7 @@ jobs:
         run: rm -r _build/.doctrees
 
       - name: Upload to GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: _build

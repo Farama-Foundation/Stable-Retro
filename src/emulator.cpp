@@ -1,8 +1,11 @@
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -84,8 +87,8 @@ static void (*retro_set_video_refresh)(retro_video_refresh_t);
 static void (*retro_set_audio_sample)(retro_audio_sample_t);
 static void (*retro_set_audio_sample_batch)(retro_audio_sample_batch_t);
 static void (*retro_set_input_poll)(retro_input_poll_t);
+static void (*retro_set_controller_port_device)(unsigned, unsigned);
 static void (*retro_set_input_state)(retro_input_state_t);
-static void (*retro_set_controller_port_device)(unsigned port, unsigned device);
 
 Emulator::Emulator() {
 }
@@ -167,18 +170,15 @@ bool Emulator::loadRom(const string& romPath) {
 		m_romData.clear();
 		return false;
 	}
-	if (m_core == "Quake" && retro_set_controller_port_device) {
-		retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
-	}
 
 #ifdef ENABLE_HW_RENDER
 	// If HW rendering was enabled during retro_load_game, now call context_reset
 	// This must be done after RETRO_ENVIRONMENT_SET_HW_RENDER has returned and
 	// the frontend callbacks are wired up
 	if (m_hwRender.isEnabled()) {
-		std::cerr << "Emulator: About to call m_hwRender.contextReset()..." << std::endl;
+		std::cerr << "Emulator: About to call m_hwRender.contextReset()..." << '\n';
 		m_hwRender.contextReset();
-		std::cerr << "Emulator: m_hwRender.contextReset() returned" << std::endl;
+		std::cerr << "Emulator: m_hwRender.contextReset() returned" << '\n';
 	}
 #endif
 
@@ -204,6 +204,10 @@ bool Emulator::loadRom(const string& romPath) {
 
 	m_romLoaded = true;
 	m_romPath = romPath;
+	if (m_core == "Quake") {
+		// TyrQuake installs its classic gamepad bindings after loading the game.
+		setControllerPortDevice(0, RETRO_DEVICE_JOYPAD);
+	}
 	return true;
 }
 
@@ -220,15 +224,12 @@ void Emulator::reset() {
 	assert(s_loadedEmulator == this);
 
 	memset(m_buttonMask, 0, sizeof(m_buttonMask));
+	memset(m_sticks, 0, sizeof(m_sticks));
 
 	retro_system_info systemInfo;
 	retro_get_system_info(&systemInfo);
-	const bool isStella = !strcmp(systemInfo.library_name, "Stella");
-	const bool isTyrQuake = !strcmp(systemInfo.library_name, "TyrQuake");
-	if (isStella) {
-		// Stella does not properly clear everything when reseting or loading a savestate
-		string romPath = m_romPath;
-
+	if (!strcmp(systemInfo.library_name, "Stella")) {
+		// Stella does not properly clear everything when resetting or loading a savestate
 #ifdef _WIN32
 		FreeLibrary(m_coreHandle);
 #else
@@ -245,7 +246,8 @@ void Emulator::reset() {
 	}
 
 	retro_reset();
-	if (isTyrQuake) {
+	if (m_core == "Quake") {
+		// Let TyrQuake process its new-game commands before reading the first observation.
 		for (int frame = 0; frame < 3; ++frame) {
 			run();
 		}
@@ -271,6 +273,7 @@ void Emulator::unloadCore() {
 #endif
 	m_coreHandle = nullptr;
 	s_loadedEmulator = nullptr;
+	m_controllerInfo.clear();
 }
 
 void Emulator::unloadRom() {
@@ -278,6 +281,7 @@ void Emulator::unloadRom() {
 		return;
 	}
 	retro_unload_game();
+	memset(m_sticks, 0, sizeof(m_sticks));
 	m_romLoaded = false;
 	m_romPath.clear();
 	m_romData.clear();
@@ -301,13 +305,12 @@ bool Emulator::unserialize(const void* data, size_t size) {
 			reset();
 		}
 
-
-			ensureInitializedForSerialization();
-			bool ok = retro_unserialize(data, size);
-			if (ok && (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE)) {
-				m_needsInitFrame = false;
-			}
-			return ok;
+		ensureInitializedForSerialization();
+		bool ok = retro_unserialize(data, size);
+		if (ok && (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE)) {
+			m_needsInitFrame = false;
+		}
+		return ok;
 	} catch (...) {
 		return false;
 	}
@@ -365,13 +368,13 @@ bool Emulator::loadCore(const string& corePath) {
 	retro_get_memory_size = reinterpret_cast<size_t (*)(unsigned int)>(GETSYM(m_coreHandle, "retro_get_memory_size"));
 	retro_cheat_reset = reinterpret_cast<void (*)()>(GETSYM(m_coreHandle, "retro_cheat_reset"));
 	retro_cheat_set = reinterpret_cast<void (*)(unsigned int, bool, const char*)>(GETSYM(m_coreHandle, "retro_cheat_set"));
+	retro_set_controller_port_device = reinterpret_cast<void (*)(unsigned, unsigned)>(GETSYM(m_coreHandle, "retro_set_controller_port_device"));
 	retro_set_environment = reinterpret_cast<void (*)(retro_environment_t)>(GETSYM(m_coreHandle, "retro_set_environment"));
 	retro_set_video_refresh = reinterpret_cast<void (*)(retro_video_refresh_t)>(GETSYM(m_coreHandle, "retro_set_video_refresh"));
 	retro_set_audio_sample = reinterpret_cast<void (*)(retro_audio_sample_t)>(GETSYM(m_coreHandle, "retro_set_audio_sample"));
 	retro_set_audio_sample_batch = reinterpret_cast<void (*)(retro_audio_sample_batch_t)>(GETSYM(m_coreHandle, "retro_set_audio_sample_batch"));
 	retro_set_input_poll = reinterpret_cast<void (*)(retro_input_poll_t)>(GETSYM(m_coreHandle, "retro_set_input_poll"));
 	retro_set_input_state = reinterpret_cast<void (*)(short (*)(unsigned int, unsigned int, unsigned int, unsigned int))>(GETSYM(m_coreHandle, "retro_set_input_state"));
-	retro_set_controller_port_device = reinterpret_cast<void (*)(unsigned int, unsigned int)>(GETSYM(m_coreHandle, "retro_set_controller_port_device"));
 
 	// The default according to the docs
 	m_imgDepth = 15;
@@ -385,9 +388,9 @@ bool Emulator::loadCore(const string& corePath) {
 	retro_set_input_state(cbInputState);
 	retro_init();
 
-		if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
-			m_needsInitFrame = true;
-		}
+	if (m_serializationQuirks & RETRO_SERIALIZATION_QUIRK_MUST_INITIALIZE) {
+		m_needsInitFrame = true;
+	}
 
 	return true;
 }
@@ -410,6 +413,9 @@ void Emulator::fixScreenSize(const string& romName) {
 		case 'g': // Game Gear
 			m_avInfo.geometry.base_width = 160;
 			m_avInfo.geometry.base_height = 144;
+			break;
+		default:
+			// Keep the geometry reported by the core.
 			break;
 		}
 	} else if (!strcmp(systemInfo.library_name, "Stella")) {
@@ -460,7 +466,7 @@ void Emulator::reconfigureAddressSpace() {
 
 // callback for logging from emulator
 // turned off by default to avoid spamming the log, only used for debugging issues within cores
-static void cbLog(enum retro_log_level level, const char *fmt, ...) {
+static void cbLog(enum retro_log_level level, const char* fmt, ...) {
 #if 0
 	char buffer[4096] = {0};
 	static const char * levelName[] = { "DEBUG", "INFO", "WARNING", "ERROR" };
@@ -481,6 +487,22 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 	assert(s_loadedEmulator);
 
 	switch (cmd) {
+	case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO: {
+		auto& info = s_loadedEmulator->m_controllerInfo;
+		info.clear();
+		const auto* ports = static_cast<const retro_controller_info*>(data);
+		if (ports) {
+			for (unsigned p = 0; p < MAX_PLAYERS && ports[p].types; ++p) {
+				info.emplace_back();
+				for (unsigned i = 0; i < ports[p].num_types; ++i) {
+					info.back()[ports[p].types[i].id] = ports[p].types[i].desc;
+				}
+			}
+		}
+		return true;
+	}
+	case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+		return true;
 	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
 		switch (*reinterpret_cast<retro_pixel_format*>(data)) {
 		case RETRO_PIXEL_FORMAT_XRGB8888:
@@ -535,7 +557,7 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 	// Logs needs to be handled even when not used, otherwise some cores (ex: mame2003_plus) will crash
 	// Also very useful when integrating new emulators to debug issues within the core itself
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE: {
-		struct retro_log_callback *cb = (struct retro_log_callback *)data;
+		struct retro_log_callback* cb = (struct retro_log_callback*) data;
 		cb->log = cbLog;
 		return true;
 	}
@@ -546,6 +568,14 @@ bool Emulator::cbEnvironment(unsigned cmd, void* data) {
 		}
 		return true;
 	}
+	case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+		if (s_loadedEmulator->m_avEnable < 0) {
+			return false;
+		}
+		if (data) {
+			*static_cast<int*>(data) = s_loadedEmulator->m_avEnable;
+		}
+		return true;
 #ifdef ENABLE_HW_RENDER
 	case RETRO_ENVIRONMENT_SET_HW_RENDER: {
 		auto* cb = static_cast<retro_hw_render_callback*>(data);
@@ -581,7 +611,7 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 		}
 	}
 	// Hardware rendering: the core is signaling that the framebuffer lives on the GPU.
-	if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+	if (data == RETRO_HW_FRAME_BUFFER_VALID) { // NOLINT(performance-no-int-to-ptr) - libretro sentinel
 #ifdef ENABLE_HW_RENDER
 		if (s_loadedEmulator->m_hwRender.isEnabled()) {
 			// Read pixels from GPU framebuffer to CPU
@@ -589,7 +619,7 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 			if (pixels) {
 				s_loadedEmulator->m_imgData = pixels;
 				s_loadedEmulator->m_imgPitch = s_loadedEmulator->m_hwRender.getReadbackPitch();
-				s_loadedEmulator->m_imgDepth = 32;  // RGBA8888
+				s_loadedEmulator->m_imgDepth = 32; // RGBA8888
 				return;
 			}
 		}
@@ -598,6 +628,25 @@ void Emulator::cbVideoRefresh(const void* data, unsigned width, unsigned height,
 		s_loadedEmulator->m_imgData = nullptr;
 		s_loadedEmulator->m_imgPitch = 0;
 		return;
+	}
+	if (s_loadedEmulator->m_core == "32x") {
+		// PicoDrive passes the active RGB565 viewport, which may be smaller
+		// than the fixed observation. A null frame repeats the previous one.
+		if (!data)
+			return;
+		const auto& geometry = s_loadedEmulator->m_avInfo.geometry;
+		if (width < geometry.base_width || height < geometry.base_height) {
+			auto& frame = s_loadedEmulator->m_paddedFrame;
+			frame.assign(size_t(geometry.base_width) * geometry.base_height, 0);
+			const size_t rowBytes = std::min<unsigned>(width, geometry.base_width) * sizeof(uint16_t);
+			const unsigned rows = std::min<unsigned>(height, geometry.base_height);
+			for (unsigned y = 0; y < rows; ++y) {
+				memcpy(frame.data() + size_t(y) * geometry.base_width,
+					static_cast<const uint8_t*>(data) + size_t(y) * pitch, rowBytes);
+			}
+			data = frame.data();
+			pitch = geometry.base_width * sizeof(uint16_t);
+		}
 	}
 	if (data) {
 		s_loadedEmulator->m_imgData = data;
@@ -623,9 +672,58 @@ void Emulator::cbInputPoll() {
 	assert(s_loadedEmulator);
 }
 
-int16_t Emulator::cbInputState(unsigned port, unsigned, unsigned, unsigned id) {
-	assert(s_loadedEmulator);
-	return s_loadedEmulator->m_buttonMask[port][id];
+void Emulator::setControllerPortDevice(unsigned port, unsigned device) {
+	if (port >= MAX_PLAYERS || (!m_controllerInfo.empty() && port >= m_controllerInfo.size())) {
+		throw std::out_of_range("controller configuration port out of bounds");
+	}
+	if (!m_romLoaded || !retro_set_controller_port_device) {
+		throw std::runtime_error("controller configuration requires a loaded core and ROM");
+	}
+	if ((m_controllerInfo.empty() && device != RETRO_DEVICE_NONE && device != RETRO_DEVICE_JOYPAD) || (!m_controllerInfo.empty() && !m_controllerInfo[port].count(device))) {
+		throw std::invalid_argument("controller device is not advertised for this port");
+	}
+	retro_set_controller_port_device(port, device);
+}
+
+void Emulator::setAnalogStick(unsigned port, unsigned stick, double x, double y) {
+	if (port >= MAX_PLAYERS || stick > RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+		throw std::out_of_range("controller port or stick out of bounds");
+	}
+	if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 1 || std::abs(y) > 1) {
+		throw std::invalid_argument("stick axes must be finite values in [-1, 1]");
+	}
+	// Both cores square and sum the axes in signed 32-bit arithmetic.
+	// A symmetric range avoids overflow at the (-1, -1) corner.
+	m_sticks[port][stick][RETRO_DEVICE_ID_ANALOG_X] = static_cast<int16_t>(std::lround(x * 32767));
+	m_sticks[port][stick][RETRO_DEVICE_ID_ANALOG_Y] = static_cast<int16_t>(std::lround(y * 32767));
+}
+
+int16_t Emulator::inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+	if (!s_loadedEmulator || port >= MAX_PLAYERS) {
+		return 0;
+	}
+	if (device == RETRO_DEVICE_ANALOG) {
+		// Other indices (including pressure-sensitive buttons) stay neutral.
+		if (index > RETRO_DEVICE_INDEX_ANALOG_RIGHT || id > RETRO_DEVICE_ID_ANALOG_Y) {
+			return 0;
+		}
+		return s_loadedEmulator->m_sticks[port][index][id];
+	}
+	if (device != RETRO_DEVICE_JOYPAD || index != 0) {
+		return 0;
+	}
+	if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
+		uint16_t mask = 0;
+		for (unsigned key = 0; key < N_BUTTONS; ++key) {
+			mask |= uint16_t(s_loadedEmulator->m_buttonMask[port][key]) << key;
+		}
+		return static_cast<int16_t>(mask);
+	}
+	return id < N_BUTTONS ? s_loadedEmulator->m_buttonMask[port][id] : 0;
+}
+
+int16_t Emulator::cbInputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+	return inputState(port, device, index, id);
 }
 
 void Emulator::configureData(GameData* data) {

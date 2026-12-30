@@ -25,6 +25,7 @@ __all__ = [
     "get_fbneo_rom_name",
     "is_fbneo_game",
     "make",
+    "make_vec",
     "RetroEnv",
 ]
 
@@ -59,7 +60,11 @@ def make(
     inttype=stable_retro.data.Integrations.DEFAULT,
     **kwargs,
 ):
-    """Create and return a ``RetroEnv`` for the requested game and options."""
+    """Create and return a ``RetroEnv`` for the requested game and options.
+
+    The ``analog=True`` option for N64 and Dreamcast is experimental. Verify
+    controls before training. BK2 recording is unavailable with this option.
+    """
     try:
         stable_retro.data.get_romfile_path(game, inttype)
     except FileNotFoundError:
@@ -70,6 +75,13 @@ def make(
                 f"Game not found: {game}. Did you make sure to import the ROM?",
             )
     return RetroEnv(game, state, inttype=inttype, **kwargs)
+
+
+def make_vec(game, num_envs, **kwargs):
+    """Create an opt-in experimental GPU batch without changing ``make()``."""
+    from stable_retro.gpu import make_vec as make_gpu_vec
+
+    return make_gpu_vec(game, num_envs, **kwargs)
 
 
 def get_fbneo_rom_name(game, inttype=stable_retro.data.Integrations.DEFAULT):

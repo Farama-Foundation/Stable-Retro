@@ -49,7 +49,39 @@ Run repository checks on changed files with:
 python -m pre_commit run --files <changed-files>
 ```
 
-Python is formatted and checked by the tools configured in `.pre-commit-config.yaml`. C++ follows `.clang-format`. The legacy `scripts/lint.sh` command rewrites files in place; inspect your diff after using it.
+Python is formatted and checked by the tools configured in `.pre-commit-config.yaml`.
+
+### Checking C++ changes
+
+On pull requests and pushes to `main`, CI checks formatting with the existing
+`.clang-format` style and runs the Clang static analyzer, bugprone checks and
+performance checks. Warnings fail CI. Neither check rewrites source files.
+
+From the repository root, check formatting on any platform with Bash and Git.
+
+```bash
+python -m pip install clang-format==22.1.8
+scripts/check-cpp.sh format
+```
+
+To reproduce the full analysis on Ubuntu 24.04, install the development
+dependencies above plus the Qt 5 and hardware rendering headers.
+
+```bash
+sudo apt-get install -y qtbase5-dev libegl-dev libx11-dev
+python -m pip install clang-tidy==22.1.8
+scripts/check-cpp.sh tidy
+```
+
+Both checks use tracked C++ files in `src/` and `tests/`, including the Qt
+editor and Python bindings. They exclude `cores/`, `third-party/`, the upstream
+`src/libretro.h` and generated files. The tidy command uses CMake's compilation
+database and checks project headers through the sources that include them.
+`src/data-capnp.cpp` gets formatting only while CMake disables its target.
+
+For one file, use `clang-format -i src/data.cpp` to apply the style and
+`clang-tidy -p build/lint src/data.cpp` to repeat the analysis after setup.
+The legacy `scripts/lint.sh` also rewrites Python files.
 
 ## Integration work
 

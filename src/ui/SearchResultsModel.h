@@ -20,10 +20,15 @@ public:
 	void setDataBacking(Retro::GameData* = nullptr);
 	Retro::GameData* getDataBacking() { return m_data; }
 	void setVariable(const QString& name);
+	int page() const { return m_page; }
+	int pageCount() const;
+	void setPage(int page);
+	Retro::TypedSearchResult resultAt(int row) const;
 	QString getVariable() const { return m_variable; }
 
 public slots:
 	void refresh();
+	void refreshValues();
 
 private:
 	void refreshImpl();
@@ -31,6 +36,6 @@ private:
 	Retro::GameData* m_data = nullptr;
 
 	Retro::Search* m_search = nullptr;
-	const std::vector<Retro::TypedSearchResult>* m_results = nullptr;
+	int m_page = 1;
 	QString m_variable;
 };

@@ -78,6 +78,9 @@ platforms = [
     "GbAdvance",
     "32x",
     "Saturn",
+    "SCD",
+    "NintendoDS",
+    "Dreamcast",
     "N64",
     "Arcade",
     "Quake",
@@ -109,9 +112,13 @@ setup(
         "stable_retro.scripts",
         "stable_retro.import",
         "stable_retro.examples",
+        "stable_retro.gpu",
         "stable_retro.testing",
     ],
+    # The Atari demo lives in tests/roms. Game integrations use locally imported cartridges.
+    exclude_package_data={"": ["*/rom.a26", "*/rom.gb"]},
     package_data={
+        "stable_retro.gpu": ["genesis_profiles.json", "atari2600_profiles.json"],
         "stable_retro": [
             "cores/*.json",
             "cores/*_libretro*",

@@ -7,6 +7,7 @@ Stable Retro is an actively developed Gymnasium-compatible fork of OpenAI Gym Re
 - `stable_retro/` is the primary Python package. `retro/` is a compatibility shim; keep both import paths working.
 - `src/` contains the native runtime, pybind11 bindings, and optional Qt integration UI.
 - `cores/<platform>/` contains vendored emulator source. Avoid broad cleanup or formatting there.
+- `cores/gpu/<platform>/` contains maintained GPU adaptations, separate from the vendored CPU cores. Shared generator tooling is in `cores/gpu/common/`; shared GPU runtime code stays in `src/gpu/`.
 - `cores/*.json` contains the source platform manifests consumed by `src/coreinfo.cpp`.
 - `stable_retro/cores/` contains generated build outputs. Do not edit its JSON, version stamps, or shared libraries directly.
 - `tests/test_python/` contains Python tests. `tests/*.cpp` contains native tests and small test ROM fixtures are under `tests/roms/`.
@@ -14,7 +15,7 @@ Stable Retro is an actively developed Gymnasium-compatible fork of OpenAI Gym Re
 
 ## Environment and build
 
-- Supported Python versions are 3.10 through 3.14. Do not require a newer Python runtime.
+- Preserve compatibility with all Python versions declared in the package metadata.
 - On Debian/Ubuntu, install `cmake capnproto zlib1g-dev build-essential pkg-config libzip-dev libbz2-dev xvfb python3-opengl libgl1-mesa-dev libglu1-mesa-dev`.
 - Install the package and development tools with `python -m pip install -e '.[dev]'`.
 - The tested native workflow uses an in-source CMake build because native tests resolve cores and ROM fixtures relative to the source tree.
