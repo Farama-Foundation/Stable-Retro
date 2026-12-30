@@ -7,7 +7,6 @@
 #include <fstream>
 #include <iostream>
 #include <map>
-#include <sstream>
 #include <unordered_map>
 #include <vector>
 
@@ -127,6 +126,22 @@ bool Emulator::loadRom(const string& romPath) {
 	if (m_coreHandle && m_core != core) {
 		unloadCore();
 	}
+
+	m_romPath = romPath;
+	if (core == "Quake") {
+		// An imported rom.pak is also stored under the layout TyrQuake expects.
+		const auto slash = m_romPath.find_last_of("/\\");
+		const auto name = slash == string::npos ? 0 : slash + 1;
+		if (m_romPath.compare(name, string::npos, "rom.pak") == 0) {
+			m_romPath.replace(name, string::npos, "id1/pak0.pak");
+		}
+	}
+	// TyrQuake cannot safely deinitialize before its game has been loaded.
+	ifstream in(m_romPath, ios::binary | ios::ate);
+	if (in.fail()) {
+		return false;
+	}
+
 	if (!m_coreHandle) {
 		string lib = libForCore(core) + "_libretro.";
 #ifdef __APPLE__
@@ -143,12 +158,6 @@ bool Emulator::loadRom(const string& romPath) {
 		m_core = core;
 	}
 
-	m_romPath = romPath;
-	ifstream in(romPath, ios::binary | ios::ate);
-	if (in.fail()) {
-		return false;
-	}
-	ostringstream out;
 	m_gameInfo.size = in.tellg();
 	if (in.fail()) {
 		return false;
@@ -183,7 +192,7 @@ bool Emulator::loadRom(const string& romPath) {
 #endif
 
 	retro_get_system_av_info(&m_avInfo);
-	fixScreenSize(romPath);
+	fixScreenSize(m_romPath);
 
 	// For some cores (notably some N64 cores), the initial AV info can be wrong.
 	// Prefer the per-frame dimensions passed to cbVideoRefresh.
@@ -203,7 +212,6 @@ bool Emulator::loadRom(const string& romPath) {
 	}
 
 	m_romLoaded = true;
-	m_romPath = romPath;
 	if (m_core == "Quake") {
 		// TyrQuake installs its classic gamepad bindings after loading the game.
 		setControllerPortDevice(0, RETRO_DEVICE_JOYPAD);

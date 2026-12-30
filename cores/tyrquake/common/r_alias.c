@@ -195,8 +195,10 @@ SW_LoadMeshData(const model_t *model, aliashdr_t *hdr, const mtriangle_t *tris,
      */
     /* Hunk_Alloc takes an int, even on 64-bit hosts. */
     if (hdr->numposes <= 0 || hdr->numverts <= 0 ||
-        (size_t)hdr->numposes > INT_MAX / sizeof(*pverts) / (size_t)hdr->numverts)
+        (size_t)hdr->numposes > INT_MAX / sizeof(*pverts) / (size_t)hdr->numverts) {
         Sys_Error("%s: invalid pose data size for %s", __func__, model->name);
+        return;
+    }
     pose_bytes = (size_t)hdr->numposes * (size_t)hdr->numverts * sizeof(*pverts);
     pverts = (trivertx_t*)Hunk_Alloc((int)pose_bytes);
     hdr->posedata = (byte *)pverts - (byte *)hdr;
