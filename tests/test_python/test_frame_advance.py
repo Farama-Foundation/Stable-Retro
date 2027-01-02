@@ -499,3 +499,19 @@ def test_frame_advance_invalid_count(generate_test_env):
         with pytest.raises(ValueError, match="positive integer"):
             env.advance_frames(count)
     assert env.em.get_state() == state
+
+
+@pytest.mark.parametrize("generate_test_env", ["Dekadence-Dekadrive"], indirect=True)
+def test_close_finishes_recording(generate_test_env, tmp_path):
+    env = generate_test_env(info=DUMMY, scenario=DUMMY, record=str(tmp_path))
+    env.reset()
+    for _ in range(3):
+        env.step(env.action_space.sample())
+    env.close()
+
+    movie = retro.Movie(str(tmp_path / "Dekadence-Dekadrive-poweron-000000.bk2"))
+    frames = 0
+    while movie.step():
+        frames += 1
+    movie.close()
+    assert frames == 4  # the neutral reset frame and three steps

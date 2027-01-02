@@ -100,6 +100,9 @@ class RetroEnv(gym.Env, EzPickle):
         self.img = None
         self.ram = None
         self.viewer = None
+        self.movie = None
+        self._movie_pending = False
+        self.movie_id = 0
         self.gamename = game
         self.statename = state
         self.initial_state = None
@@ -228,9 +231,6 @@ class RetroEnv(gym.Env, EzPickle):
             dtype=np.uint8,
         )
 
-        self.movie = None
-        self._movie_pending = False
-        self.movie_id = 0
         self.render_mode = render_mode
 
     def _make_action_space(self, players):
@@ -442,7 +442,8 @@ class RetroEnv(gym.Env, EzPickle):
             return self.viewer.isopen
 
     def close(self):
-        """Release emulator and viewer resources."""
+        """Finish an active recording and release emulator and viewer resources."""
+        self.stop_record()
         if hasattr(self, "em"):
             del self.em
         if self.viewer:
