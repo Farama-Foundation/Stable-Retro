@@ -439,21 +439,12 @@ def parse_smd(header, body):
     """Convert interleaved Super Magic Drive ROM data into linear byte order."""
     import numpy as np
 
-    try:
-        if body[0x80] != b"E" or body[0x81] != b"A":
-            return header + body
-        body2 = b""
-        for i in range(len(body) / 0x4000):
-            block = body[i * 0x4000 : (i + 1) * 0x4000]
-            if not block:
-                break
-            nb = np.fromstring(block, dtype=np.uint8)
-            nb = np.flipud(nb.reshape(2, 0x2000))
-            nb = nb.flatten(order="F")
-            body2 += nb.tostring()
-    except IndexError:
+    # Each 16 KiB block stores the odd bytes first, so the "E" and "A" of the
+    # "SEGA" header at 0x100 are at 0x80 and 0x81 of the first block.
+    if body[0x80:0x82] != b"EA" or len(body) % 0x4000:
         return header + body
-    return body2
+    blocks = np.frombuffer(body, dtype=np.uint8).reshape(-1, 2, 0x2000)
+    return np.flip(blocks, axis=1).transpose(0, 2, 1).tobytes()
 
 
 def groom_rom(rom, r):
